@@ -2454,24 +2454,17 @@ function drawSigMine() {
 /* 시장 자세히 '흐름'(2026-11-28 사용자 시안). FLOW = {top: [[이름, [1년 전, 건수], [3개월 전, 건수], [최근 3개월, 건수]]],
    gap: [[단지, [비교 단지], 3년 전, 1년 전, 지금]], cap: [[단지, 84㎡ 기준 시세, 천장]], buy: [[단지, seq, 고점, 지금]]}. 판정은 작가 숫자(③ 84 = 59)만 */
 /* 흐름 자료(2026-11-29 사용자 승인): 동네별 대장권·금액대는 공개 data.json(D.v2_flow, collector/flow.py, 매일),
-   우리 단지 줄·매수 기준은 관심 단지라 비밀 문구로 받은 거래(/api/deals, dealsY)로 화면에서 계산 */
+   매수 기준은 관심 단지라 비밀 문구로 받은 거래(/api/deals, dealsY)로 화면에서 계산 */
 let FLOW = null, flowT = 0;
 const flowRedraw = () => { clearTimeout(flowT); flowT = setTimeout(() => { if (!$('#mBox .mpane[data-p="f"]').hidden) drawFlowTab(); }, 150); };
 function flowBuild() {
   const V = D.v2_flow; if (!V || !V.lead) return null;
-  const F = { lead: V.lead, pb: V.pb || [], gold: null, goldSeq: null, buy: [] }, wk = V.w || {};
+  const F = { lead: V.lead, pb: V.pb || [], buy: [] }, wk = V.w || {};
   if (!(window.HC_WEB && HC_WEB.ok)) return F;
   const med = (a) => { const v = [...a].sort((p, q) => p - q), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
   const ok = (x) => !x[5] && String(x[3]) !== '1', mon = (x) => '20' + x[1].slice(0, 4);   // 직거래·1층 제외(기준 시세와 같은 규칙)
   const seqs = [...watch].filter(sq => /^\d{5}-/.test(sq)), rowsOf = {};
   seqs.forEach(sq => { rowsOf[sq] = dealsY(sq, flowRedraw); });
-  // 우리 단지 = 관심 단지 중 지금 시세가 가장 낮은 곳(예산에 가장 가까운 곳), 84㎡ 없으면 내 평형
-  const cand = seqs.map(sq => [sq, pxOf(sq)]).filter(x => x[1]).sort((a, b) => a[1] - b[1]);
-  const home = (store.get('v2-plan', {}) || {}).home, g = seqs.includes(home) ? home : cand[0] && cand[0][0], gr = g && rowsOf[g];   // 고른 단지(v2-plan.home) 먼저
-  F.homeOpts = seqs;
-  if (gr) { const has84 = gr.some(x => x[2] === 84 && ok(x)), ag = has84 ? 84 : +AREA, W = {};
-    for (const k of ['y', 'p', 'n']) { const v = gr.filter(x => x[2] === ag && ok(x) && (wk[k] || []).includes(mon(x))).map(x => x[4]); W[k] = v.length ? [Math.round(med(v)), v.length] : null; }
-    F.gold = [cxName(g) + (ag === 84 ? '' : ` ${ag}㎡`), false, W.y, W.p, W.n]; F.goldSeq = g; }
   // 매수 기준: 내 평형, 최근 15개월 중 3개월(그 달 포함 앞 2달) 중앙값 최고(3건+) = 고점, 지금 = 기준 시세(없으면 임시 기준·최근 거래)
   const t1 = new Date(D.asof), ms = []; for (let i = 14; i >= 0; i--) { const d = new Date(t1.getFullYear(), t1.getMonth() - i, 1); ms.push(`${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`); }
   for (const sq of seqs) { const r = rowsOf[sq]; if (!r) continue;
@@ -2501,13 +2494,11 @@ function drawFlowTab() {
   // F.lead = [[동네, 대장권 이름, 평당?, 1년 전, 3개월 전, 최근, 변화]]. 대장권 = 대장과 비슷한 가격의 이웃 대단지 묶음(2026-11-28 사용자), 변화는 단지별 비율의 중앙값
   const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu, seqs, ag]) => [`<b>${dong}</b>${ag === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${escA(nm.replace(/ · 59㎡$/, ''))}${py ? ' · 평당' : ''}</span>${askLine(seqs, ag)}`, false, y, p, n, dong, py, c, gu]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
   const chg = (x) => x[7] != null ? x[7] : x[4] && x[3] ? (x[4][0] / x[3][0] - 1) * 100 : null;
-  const RW = F.gold ? [...RP, ['__sep'], [F.gold[0] + askLine([F.goldSeq], 84), true, ...F.gold.slice(2), F.gold[0], false, null, '']] : RP;   // 맨 아래 우리 단지(관심 단지, 84㎡)
+  const RW = RP;   // 2026-11-29 사용자: 우리 단지 줄 필요 없음
   const span = (i) => { const g = RW[i][8]; if (g == null) return ''; if (i && RW[i - 1][8] === g) return null; let k = 1; while (RW[i + k] && RW[i + k][8] === g) k++; return [g, k]; };   // 2026-11-28 사용자: 왼쪽 구 열
-  $('#flTop').innerHTML = tb0(['구', '<span style="display:block;text-align:left;padding-left:6px">동네</span>', '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { if (x[0] === '__sep') return `<tr><td colspan="6" style="text-align:left;padding-top:8px;font-size:11.5px;color:var(--ink-2);border-bottom:0">우리 단지 <select id="flHome" style="font:inherit;font-size:12px;max-width:180px;margin-left:4px">${(F.homeOpts || []).map(sq => `<option value="${sq}"${sq === F.goldSeq ? ' selected' : ''}>${escA(cxName(sq))}</option>`).join('')}</select></td></tr>`; const c = chg(x), sp = span(i);
-    if (x[1] === true) x = [x[0], false, ...x.slice(2)];   // 우리 단지 줄(이름에 호가 줄 html 포함)
+  $('#flTop').innerHTML = tb0(['구', '<span style="display:block;text-align:left;padding-left:6px">동네</span>', '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { const c = chg(x), sp = span(i);
     return `<tr>${sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12.5px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>'}<td style="white-space:normal;text-align:left;padding-left:6px">${x[5] ? x[0] : escA(x[0])}${x[1] ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}</td>${td(ev(x[2], x[1] || x[6]), 1)}${td(ev(x[3], x[1] || x[6]), 1)}`
       + `${td(`<b>${ev(x[4], x[1] || x[6])}</b>${x[4] ? `<span class="muted" style="font-size:10px"> ${x[4][1]}</span>` : ''}`, 1)}${td(c == null ? '–' : x[4] && x[4][1] < 5 ? `<span style="opacity:.45">${sgn(c, 0)}</span>` : sgn(c, 0), 1, c > 1 ? 'up' : c < -1 ? 'dn' : '')}</tr>`; }));   // 거래 5건 미만은 흐리게
-  { const h = $('#flHome'); if (h) h.onchange = () => { const p = store.get('v2-plan', {}) || {}; store.set('v2-plan', { ...p, home: h.value }); drawFlowTab(); }; }   // 우리 단지 고르기(서버 저장)
   { const sh = (x) => x[5] || x[0], up = RP.filter(x => chg(x) != null && chg(x) > 1).map(sh);
     const dn = RP.filter(x => chg(x) != null && chg(x) < -1).map(sh), fl = RP.filter(x => chg(x) != null && Math.abs(chg(x)) <= 1).map(sh);
     const dg = [...new Set(RP.filter(x => chg(x) != null && chg(x) < -1).map(x => x[8]))], mi = RP.find(x => x[5] === '미사');
@@ -2517,7 +2508,7 @@ function drawFlowTab() {
     const L = Object.fromEntries((F.lead || []).map(x => [x[0], x])), pb = (F.pb || []).filter(r => r.scope === '서울' && /12~15억|9~12억/.test(r.band) && r.c3 != null);
     const s1 = pb.length ? Math.max(...pb.map(r => r.c3)) < 0 : null;
     const kd = ['명일', '고덕'].map(k => L[k] && L[k][6]).filter(v => v != null), s2 = kd.length ? Math.max(...kd) < 0 : null;
-    const ms = [...((L['미사'] || [])[8] || []).map(sq => askLow(sq, 84)), askLow(F.goldSeq, 84), askLow(F.goldSeq, 59)].filter(a => a && a.chg != null).map(a => a.chg);
+    const ms = [...((L['미사'] || [])[8] || []).map(sq => askLow(sq, 84))].filter(a => a && a.chg != null).map(a => a.chg);
     const s3 = ms.length ? median(ms) <= -3 : null, mr = ((D.macro || {}).mortgage_rate || []).slice(-1)[0], s4 = mr ? mr[1] >= 5.5 : null;
     const fmt = (v) => v == null ? '–' : sgn(v, 0);
     const R = [['서울 9~15억 3개월이 마이너스', s1, pb.map(r => `${r.band} ${fmt(r.c3)}`).join(' · ')], ['강동 대장권(명일·고덕) 마이너스', s2, kd.map(fmt).join(' · ')],
