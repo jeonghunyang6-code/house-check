@@ -2460,11 +2460,12 @@ function drawFlowTab() {
   // ① 대표 단지 흐름(2026-11-28 사용자: 압구정·반포·잠실·올림픽파크포레온·고덕그라시움, 비싼 순 = 사다리 순).
   //    F.rep = [[이름, 평당 여부, [1년 전 중앙값, 건수], [3개월 전], [최근]]]. 변화 = 최근 ÷ 3개월 전, ±1% 안은 보합(🔧)
   // F.lead = [[동네, 대장권 이름, 평당?, 1년 전, 3개월 전, 최근, 변화]]. 대장권 = 대장과 비슷한 가격의 이웃 대단지 묶음(2026-11-28 사용자), 변화는 단지별 비율의 중앙값
-  const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c]) => [`<b>${dong}</b><br><span class="muted" style="font-size:10.5px">${escA(nm)}${py ? ' · 평당' : ''}</span>`, false, y, p, n, dong, py, c]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
+  const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu]) => [`<b>${dong}</b><br><span class="muted" style="font-size:10.5px">${escA(nm)}${py ? ' · 평당' : ''}</span>`, false, y, p, n, dong, py, c, gu]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
   const chg = (x) => x[7] != null ? x[7] : x[4] && x[3] ? (x[4][0] / x[3][0] - 1) * 100 : null;
-  const RW = F.gold ? [...RP, ['__sep'], F.gold] : RP;   // 맨 아래 우리 단지(관심 단지, 84㎡)
-  $('#flTop').innerHTML = tb0(['동네', '1년', '3개월', '최근', '변화'], RW.map((x, i) => { if (x[0] === '__sep') return `<tr><td colspan="5" style="text-align:left;padding-top:8px;font-size:11.5px;color:var(--ink-2);border-bottom:0">우리 단지</td></tr>`; const c = chg(x);
-    return `<tr><td style="white-space:normal">${x[5] ? x[0] : escA(x[0])}${x[1] ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}</td>${td(ev(x[2], x[1] || x[6]), 1)}${td(ev(x[3], x[1] || x[6]), 1)}`
+  const RW = F.gold ? [...RP, ['__sep'], [...F.gold, null, null, null, null, '']] : RP;   // 맨 아래 우리 단지(관심 단지, 84㎡)
+  const span = (i) => { const g = RW[i][8]; if (g == null) return ''; if (i && RW[i - 1][8] === g) return null; let k = 1; while (RW[i + k] && RW[i + k][8] === g) k++; return [g, k]; };   // 2026-11-28 사용자: 왼쪽 구 열
+  $('#flTop').innerHTML = tb0(['구', '<span style="display:block;text-align:left;padding-left:6px">동네</span>', '1년', '3개월', '최근', '변화'], RW.map((x, i) => { if (x[0] === '__sep') return `<tr><td colspan="6" style="text-align:left;padding-top:8px;font-size:11.5px;color:var(--ink-2);border-bottom:0">우리 단지</td></tr>`; const c = chg(x), sp = span(i);
+    return `<tr>${sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12.5px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>'}<td style="white-space:normal;text-align:left;padding-left:6px">${x[5] ? x[0] : escA(x[0])}${x[1] ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}</td>${td(ev(x[2], x[1] || x[6]), 1)}${td(ev(x[3], x[1] || x[6]), 1)}`
       + `${td(`<b>${ev(x[4], x[1] || x[6])}</b>${x[4] ? `<span class="muted" style="font-size:10px"> ${x[4][1]}</span>` : ''}`, 1)}${td(c == null ? '–' : sgn(c, 0), 1, c > 1 ? 'up' : c < -1 ? 'dn' : '')}</tr>`; }));
   { const sh = (x) => x[5] || x[0], up = RP.filter(x => chg(x) != null && chg(x) > 1).map(sh);
     const dn = RP.filter(x => chg(x) != null && chg(x) < -1).map(sh), fl = RP.filter(x => chg(x) != null && Math.abs(chg(x)) <= 1).map(sh);
