@@ -239,7 +239,21 @@ def _rentp():
     a, b = q(ms), q(pv)
     return {'m': [ms[0], ms[-1]], 'v': {rc: [int(r['nn']), int(b[rc]['nn']), int(r['nr']), int(r['nw']), int(r['nj']), int(b[rc]['nw']), int(b[rc]['nj'])]
                                         for rc, r in a.items() if rc in b and b[rc]['nn']}}
-out['v2_rentp'] = _rentp()   # rc → [신규, 1년 전 신규, 갱신, 월세, 전세, 1년 전 월세, 1년 전 전세]
+out['v2_rentp'] = _rentp()
+# 시장 탭 '흐름'(2026-11-29 사용자 승인): 동네별 대장권 3달 흐름 + 시나리오 신호용 서울 84㎡ 금액대 3달 변화 (collector/flow.py)
+def _flow():
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Z
+    from collector import flow as _F
+    today = _dt.now(_Z('Asia/Seoul')).date(); w = _F.windows(today)
+    seqs = sorted({s for g in _F.GROUPS for s in g[5]})
+    base = "deal_type = '중개' AND NOT is_cancelled AND floor IS DISTINCT FROM 1"
+    lead = select(db, f"""SELECT apt_seq, area_m2, area_group, contract_month, price_10k FROM deals WHERE {base}
+      AND apt_seq IN ({','.join("'" + s + "'" for s in seqs)}) AND contract_month >= '{w['y'][0]}'""")
+    band = select(db, f"""SELECT apt_seq, contract_month, price_10k FROM deals WHERE {base} AND region_code LIKE '11%'
+      AND area_group = 84 AND contract_month >= '{w['p'][0]}'""")
+    return {'lead': _F.lead_rows(lead, today), 'pb': _F.band_rows(band, today), 'w': w}
+out['v2_flow'] = _flow()   # rc → [신규, 1년 전 신규, 갱신, 월세, 전세, 1년 전 월세, 1년 전 전세]
 out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM rone_weekly WHERE stat = 'sale_supply' AND cls_id = {cid} ORDER BY 1")]
                     for nm, cid in (('서울', 50008), ('수도권', 50002), ('동남권', 50015))}
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),

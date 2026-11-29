@@ -909,7 +909,8 @@ const PSHORT = { '2026-10-01|세금': '조정지역 일시적 2주택 처분 3�
 (function marketTabs() {
   const pick = (v) => { $$('#mSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $$('#mBox .mpane').forEach(p => { p.hidden = p.dataset.p !== v; }); };
   pick(store.get('v2-mtab', 'p'));
-  $('#mSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-mtab', b.dataset.v); pick(b.dataset.v); });
+  $('#mSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-mtab', b.dataset.v); pick(b.dataset.v); if (b.dataset.v === 'f') drawFlowTab(); });
+  if (store.get('v2-mtab', 'p') === 'f') setTimeout(() => drawFlowTab(), 0);   // 흐름 칸은 열 때 그림(관심 단지 거래를 받아야 해서)
 })();
 /* 반등·상승 신호(2026-11-22 사용자): 매주 계산만 하던 A4·D5 를 심리·거래 탭 맨 위에.
    A4 급매 체결 비중 — 서울 최근 4주 중개 거래(1층 제외) 중 직전 시세보다 5% 이상 싸게. 급매가 소진되고 하단이 오르면 반등(📖 p.245~247).
@@ -2452,9 +2453,35 @@ function drawSigMine() {
 }
 /* 시장 자세히 '흐름'(2026-11-28 사용자 시안). FLOW = {top: [[이름, [1년 전, 건수], [3개월 전, 건수], [최근 3개월, 건수]]],
    gap: [[단지, [비교 단지], 3년 전, 1년 전, 지금]], cap: [[단지, 84㎡ 기준 시세, 천장]], buy: [[단지, seq, 고점, 지금]]}. 판정은 작가 숫자(③ 84 = 59)만 */
-let FLOW = null;
+/* 흐름 자료(2026-11-29 사용자 승인): 동네별 대장권·금액대는 공개 data.json(D.v2_flow, collector/flow.py, 매일),
+   우리 단지 줄·매수 기준은 관심 단지라 비밀 문구로 받은 거래(/api/deals, dealsY)로 화면에서 계산 */
+let FLOW = null, flowT = 0;
+const flowRedraw = () => { clearTimeout(flowT); flowT = setTimeout(() => { if (!$('#mBox .mpane[data-p="f"]').hidden) drawFlowTab(); }, 150); };
+function flowBuild() {
+  const V = D.v2_flow; if (!V || !V.lead) return null;
+  const F = { lead: V.lead, pb: V.pb || [], gold: null, goldSeq: null, buy: [] }, wk = V.w || {};
+  if (!(window.HC_WEB && HC_WEB.ok)) return F;
+  const med = (a) => { const v = [...a].sort((p, q) => p - q), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
+  const ok = (x) => !x[5] && String(x[3]) !== '1', mon = (x) => '20' + x[1].slice(0, 4);   // 직거래·1층 제외(기준 시세와 같은 규칙)
+  const seqs = [...watch].filter(sq => /^\d{5}-/.test(sq)), rowsOf = {};
+  seqs.forEach(sq => { rowsOf[sq] = dealsY(sq, flowRedraw); });
+  // 우리 단지 = 관심 단지 중 지금 시세가 가장 낮은 곳(예산에 가장 가까운 곳), 84㎡ 없으면 내 평형
+  const cand = seqs.map(sq => [sq, pxOf(sq)]).filter(x => x[1]).sort((a, b) => a[1] - b[1]);
+  const home = (store.get('v2-plan', {}) || {}).home, g = seqs.includes(home) ? home : cand[0] && cand[0][0], gr = g && rowsOf[g];   // 고른 단지(v2-plan.home) 먼저
+  F.homeOpts = seqs;
+  if (gr) { const has84 = gr.some(x => x[2] === 84 && ok(x)), ag = has84 ? 84 : +AREA, W = {};
+    for (const k of ['y', 'p', 'n']) { const v = gr.filter(x => x[2] === ag && ok(x) && (wk[k] || []).includes(mon(x))).map(x => x[4]); W[k] = v.length ? [Math.round(med(v)), v.length] : null; }
+    F.gold = [cxName(g) + (ag === 84 ? '' : ` ${ag}㎡`), false, W.y, W.p, W.n]; F.goldSeq = g; }
+  // 매수 기준: 내 평형, 최근 15개월 중 3개월(그 달 포함 앞 2달) 중앙값 최고(3건+) = 고점, 지금 = 기준 시세(없으면 임시 기준·최근 거래)
+  const t1 = new Date(D.asof), ms = []; for (let i = 14; i >= 0; i--) { const d = new Date(t1.getFullYear(), t1.getMonth() - i, 1); ms.push(`${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`); }
+  for (const sq of seqs) { const r = rowsOf[sq]; if (!r) continue;
+    const by = {}; r.filter(x => x[2] === +AREA && ok(x)).forEach(x => (by[mon(x)] = by[mon(x)] || []).push(x[4]));
+    let hi = null; ms.forEach((m, i) => { if (i < 2) return; const v = [ms[i - 2], ms[i - 1], m].flatMap(k => by[k] || []); if (v.length >= 3) { const q = med(v); if (hi == null || q > hi) hi = q; } });
+    const now = pxOf(sq); if (hi && now) F.buy.push([cxName(sq), sq, Math.round(hi), now]); }
+  return F;
+}
 function drawFlowTab() {
-  const F = FLOW; if (!F || !$('#flTop')) return;
+  const F = FLOW || flowBuild(); if (!F || !$('#flTop')) return;
   const tb0 = (head, rows) => `<table class="per" style="width:100%"><tr>${head.map((h, i) => `<th style="white-space:nowrap${i ? ';text-align:right' : ''}">${h}</th>`).join('')}</tr>${rows.join('')}</table>`;
   const tb = (head, rows, k = 5) => tb0(head, rows.slice(0, k)) + (rows.length > k ? `<details class="more-f"><summary>나머지 ${rows.length - k}곳</summary>${tb0(head, rows.slice(k))}</details>` : '');   // 긴 표는 5줄만(2026-11-28)
   const td = (x, i, cls) => `<td${i ? ` class="num${cls ? ' ' + cls : ''}" style="text-align:right"` : ' style="max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"'}>${x}</td>`;
@@ -2476,10 +2503,11 @@ function drawFlowTab() {
   const chg = (x) => x[7] != null ? x[7] : x[4] && x[3] ? (x[4][0] / x[3][0] - 1) * 100 : null;
   const RW = F.gold ? [...RP, ['__sep'], [F.gold[0] + askLine([F.goldSeq], 84), true, ...F.gold.slice(2), F.gold[0], false, null, '']] : RP;   // 맨 아래 우리 단지(관심 단지, 84㎡)
   const span = (i) => { const g = RW[i][8]; if (g == null) return ''; if (i && RW[i - 1][8] === g) return null; let k = 1; while (RW[i + k] && RW[i + k][8] === g) k++; return [g, k]; };   // 2026-11-28 사용자: 왼쪽 구 열
-  $('#flTop').innerHTML = tb0(['구', '<span style="display:block;text-align:left;padding-left:6px">동네</span>', '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { if (x[0] === '__sep') return `<tr><td colspan="6" style="text-align:left;padding-top:8px;font-size:11.5px;color:var(--ink-2);border-bottom:0">우리 단지</td></tr>`; const c = chg(x), sp = span(i);
+  $('#flTop').innerHTML = tb0(['구', '<span style="display:block;text-align:left;padding-left:6px">동네</span>', '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { if (x[0] === '__sep') return `<tr><td colspan="6" style="text-align:left;padding-top:8px;font-size:11.5px;color:var(--ink-2);border-bottom:0">우리 단지 <select id="flHome" style="font:inherit;font-size:12px;max-width:180px;margin-left:4px">${(F.homeOpts || []).map(sq => `<option value="${sq}"${sq === F.goldSeq ? ' selected' : ''}>${escA(cxName(sq))}</option>`).join('')}</select></td></tr>`; const c = chg(x), sp = span(i);
     if (x[1] === true) x = [x[0], false, ...x.slice(2)];   // 우리 단지 줄(이름에 호가 줄 html 포함)
     return `<tr>${sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12.5px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>'}<td style="white-space:normal;text-align:left;padding-left:6px">${x[5] ? x[0] : escA(x[0])}${x[1] ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}</td>${td(ev(x[2], x[1] || x[6]), 1)}${td(ev(x[3], x[1] || x[6]), 1)}`
       + `${td(`<b>${ev(x[4], x[1] || x[6])}</b>${x[4] ? `<span class="muted" style="font-size:10px"> ${x[4][1]}</span>` : ''}`, 1)}${td(c == null ? '–' : x[4] && x[4][1] < 5 ? `<span style="opacity:.45">${sgn(c, 0)}</span>` : sgn(c, 0), 1, c > 1 ? 'up' : c < -1 ? 'dn' : '')}</tr>`; }));   // 거래 5건 미만은 흐리게
+  { const h = $('#flHome'); if (h) h.onchange = () => { const p = store.get('v2-plan', {}) || {}; store.set('v2-plan', { ...p, home: h.value }); drawFlowTab(); }; }   // 우리 단지 고르기(서버 저장)
   { const sh = (x) => x[5] || x[0], up = RP.filter(x => chg(x) != null && chg(x) > 1).map(sh);
     const dn = RP.filter(x => chg(x) != null && chg(x) < -1).map(sh), fl = RP.filter(x => chg(x) != null && Math.abs(chg(x)) <= 1).map(sh);
     const dg = [...new Set(RP.filter(x => chg(x) != null && chg(x) < -1).map(x => x[8]))], mi = RP.find(x => x[5] === '미사');
@@ -2501,7 +2529,8 @@ function drawFlowTab() {
   // ② 내 매수 기준까지(관심 단지 중 지금 시세 낮은 순 = 예산에 가까운 곳 5곳, 나머지는 펼치기)
   const pct = Math.max(1, Math.min(60, +$('#flPct').value || 15));
   const e1 = (v) => (v / 1e4).toFixed(1);
-  $('#flBuy').innerHTML = tb(['59㎡ (억)', '고점', '기준가', '지금', '남음'], F.buy.map(([n, sq, hi, now]) => { const b = hi * (1 - pct / 100), left = (1 - b / now) * 100; return [left, n, hi, b, now]; })
+  if (!F.buy.length) { $('#flBuy').innerHTML = `<p class="muted" style="font-size:12.5px;margin:6px 0">${window.HC_WEB && HC_WEB.ok ? '관심 단지 거래를 불러오는 중이에요.' : '관심 단지 기준은 비밀 문구로 연 화면에서 보여요.'}</p>`; return; }
+  $('#flBuy').innerHTML = tb([`${AREA}㎡ (억)`, '고점', '기준가', '지금', '남음'], F.buy.map(([n, sq, hi, now]) => { const b = hi * (1 - pct / 100), left = (1 - b / now) * 100; return [left, n, hi, b, now]; })
     .sort((a, b) => a[4] - b[4]).map(([left, n, hi, b, now]) => `<tr>${td(short(n), 0)}${td(e1(hi), 1)}${td(e1(b), 1)}${td(e1(now), 1)}${td(left <= 0 ? '<span class="pill good" style="font-size:11px;padding:0 6px">도달</span>' : '−' + left.toFixed(0) + '%', 1)}</tr>`));
 }
 $('#flPct') && $('#flPct').addEventListener('change', () => { const p = store.get('v2-plan', {}) || {}; store.set('v2-plan', { ...p, buyPct: $('#flPct').value }); drawFlowTab(); });
