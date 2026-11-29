@@ -366,8 +366,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       </div>
         </div>
         <div class="mpane" data-p="f" hidden>
-      <div class="msub"><h2>① 동네별 대장 흐름 <small>84㎡ 기준</small></h2><p id="flBandHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="flTop"></div>
-        <p class="src">3달 묶음 중개 중앙값(억), 비슷한 가격 이웃 대단지 합침·압구정은 평당. 흐린 숫자 = 거래 5건 미만. ▶ 대장이 먼저(송희구 11/24)</p></div>
+      <div class="msub"><h2>① 동네별 대장 흐름 <small>84㎡ 기준</small></h2><div class="row spanrow" style="justify-content:space-between;gap:8px;margin:0 0 6px"><p id="flBandHead" style="margin:0;font-size:14px;font-weight:700"></p><span class="seg sm" id="flMode" style="flex:none"><button type="button" data-v="d" aria-pressed="true">실거래</button><button type="button" data-v="a" aria-pressed="false">호가</button></span></div><div id="flTop"></div><div id="flSave"></div>
+        <p class="src" id="flSrc"></p></div>
       <div class="msub"><h2>② 시나리오 점검 <small>27년 봄 하락이 오나</small></h2><p id="flScHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="flSc"></div>
         <p class="src">외부 전망(남덕현 26-11-27 "27년 봄 하락")이 우리 가격대로 오는지. 🔧 경계 −3%·5.5%, 예측 아님.</p></div>
       <div class="msub"><h2>③ 내 매수 기준까지 <small>최근 1년 고점 대비</small></h2>
@@ -2483,26 +2483,51 @@ function drawFlowTab() {
   //    F.rep = [[이름, 평당 여부, [1년 전 중앙값, 건수], [3개월 전], [최근]]]. 변화 = 최근 ÷ 3개월 전, ±1% 안은 보합(🔧)
   // 호가 하단(2026-11-29 사용자: 실거래보다 호가가 먼저) — 저장한 호가(v2-naver)만. 최근 저장일 vs 21일 이상 앞선 저장일의 같은 면적 매매 최저가·매물 수
   const NV = store.get('v2-naver', {}) || {}, t0 = new Date(D.asof).getTime();
-  const askLow = (seq, ag) => { const A = NV[seq] || {}, ds = Object.keys(A).sort(); if (!ds.length || !ag) return null;
-    const one = (d) => { const v = (A[d] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p); return v.length ? [Math.min(...v), v.length] : null; };
+  // 호가 하단 = 같은 면적 매매 호가 중 싼 쪽 3개의 가운데 값(급매·미끼 매물 하나에 안 흔들리게 🔧, 2026-11-29). py = 평당(압구정, 면적 무관)
+  const askLow = (seq, ag, py) => { const A = NV[seq] || {}, ds = Object.keys(A).sort(); if (!ds.length || !ag) return null;
+    const one = (d) => { const v = (A[d] || []).filter(x => x.t === '매매' && x.ex != null && (py || Math.abs(Math.floor(x.ex) - ag) <= 1)).map(x => py ? x.p / x.ex * 3.3058 : x.p).sort((a, b) => a - b);
+      return v.length ? [v.length >= 3 ? v[1] : v[0], v.length] : null; };
     const L = ds[ds.length - 1], la = one(L); if (!la) return null;
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= 21), ea = E ? one(E) : null;
     return { lo: la[0], n: la[1], d: L, chg: ea ? (la[0] / ea[0] - 1) * 100 : null, dn: ea ? la[1] - ea[1] : null }; };
-  const askLine = (seqs, ag) => { for (const sq of seqs || []) { const a = askLow(sq, ag); if (!a) continue;
-      return `<br><span style="font-size:10.5px;color:var(--ink-2)">호가 ${(a.lo / 1e4).toFixed(1)}${a.chg != null ? ` <span class="${a.chg > 0 ? 'up' : a.chg < 0 ? 'dn' : ''}">${sgn(a.chg, 0)}</span>` : ''} · 매물 ${a.n}${a.dn ? `(${a.dn > 0 ? '+' : ''}${a.dn})` : ''}</span>`; }   // 360px: 줄바꿈 허용·짧게
-    return ''; };
   // F.lead = [[동네, 대장권 이름, 평당?, 1년 전, 3개월 전, 최근, 변화]]. 대장권 = 대장과 비슷한 가격의 이웃 대단지 묶음(2026-11-28 사용자), 변화는 단지별 비율의 중앙값
-  const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu, seqs, ag]) => [`<b>${dong}</b>${ag === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${escA(nm.replace(/ · 59㎡$/, ''))}${py ? ' · 평당' : ''}</span>${askLine(seqs, ag)}`, false, y, p, n, dong, py, c, gu]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
+  const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu, seqs, ag]) => [`<b>${dong}</b>${ag === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${escA(nm.replace(/ · 59㎡$/, ''))}${py ? ' · 평당' : ''}</span>`, false, y, p, n, dong, py, c, gu, seqs, ag]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
   const chg = (x) => x[7] != null ? x[7] : x[4] && x[3] ? (x[4][0] / x[3][0] - 1) * 100 : null;
   const RW = RP;   // 2026-11-29 사용자: 우리 단지 줄 필요 없음
   const span = (i) => { const g = RW[i][8]; if (g == null) return ''; if (i && RW[i - 1][8] === g) return null; let k = 1; while (RW[i + k] && RW[i + k][8] === g) k++; return [g, k]; };   // 2026-11-28 사용자: 왼쪽 구 열
-  $('#flTop').innerHTML = tb0(['구', '<span style="display:block;text-align:left;padding-left:6px">동네</span>', '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { const c = chg(x), sp = span(i);
-    return `<tr>${sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12.5px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>'}<td style="white-space:normal;text-align:left;padding-left:6px">${x[5] ? x[0] : escA(x[0])}${x[1] ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}</td>${td(ev(x[2], x[1] || x[6]), 1)}${td(ev(x[3], x[1] || x[6]), 1)}`
+  const mode = store.get('v2-flmode', 'd') === 'a' ? 'a' : 'd';   // 2026-11-29 사용자: 하락은 호가가 먼저 → 실거래·호가 전환
+  document.querySelectorAll('#flMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
+  $('#flMode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-flmode', b.dataset.v); drawFlowTab(); };
+  const guTd = (sp) => sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12.5px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>';
+  const hd = '<span style="display:block;text-align:left;padding-left:6px">동네</span>';
+  if (mode === 'a') {   // 호가: 동네마다 저장한 단지 하나(대장 먼저)의 하단, 최근 저장 vs 3주 이상 앞선 저장
+    const AR = RP.map(x => { const sq = (x[9] || []).find(q => askLow(q, x[10], x[6])), a = sq ? askLow(sq, x[10], x[6]) : null; return { x, sq, a }; });
+    const NMR = Object.fromEntries(Object.entries(NMAP).map(([no, sq]) => [sq, no])), dd = (d) => d ? `${+d.slice(5, 7)}.${+d.slice(8, 10)}` : '';
+    const old = (d) => !d || (t0 - new Date(d).getTime()) / 864e5 > 14;
+    $('#flTop').innerHTML = tb0(['구', hd, '4주 전', '지금', '변화', '매물'], AR.map(({ x, sq, a }, i) => { const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1);
+      const e = a && a.chg != null ? a.lo / (1 + a.chg / 100) : null;
+      return `<tr>${guTd(span(i))}<td style="white-space:normal;text-align:left;padding-left:6px"><b>${x[5]}</b>${x[10] === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${a ? `<span${old(a.d) ? ' style="color:var(--warn)"' : ''}>${dd(a.d)} 저장</span>` : '저장 없음'}${py ? ' · 평당' : ''}</span></td>`
+        + `${td(e ? f(e) : '–', 1)}${td(a ? `<b>${f(a.lo)}</b>` : '–', 1)}${td(a && a.chg != null ? sgn(a.chg, 0) : '–', 1, a && a.chg > 1 ? 'up' : a && a.chg < -1 ? 'dn' : '')}${td(a ? `${a.n}${a.dn ? `<span class="muted" style="font-size:10px"> ${a.dn > 0 ? '+' : ''}${a.dn}</span>` : ''}` : '–', 1)}</tr>`; }));
+    const up = AR.filter(r => r.a && r.a.chg > 1).length, dn = AR.filter(r => r.a && r.a.chg < -1).length, no = AR.filter(r => !r.a || r.a.chg == null).length;
+    $('#flBandHead').innerHTML = `호가 <span class="dn">하락 ${dn}곳</span> · <span class="up">상승 ${up}곳</span>${no ? ` <span class="muted" style="font-weight:400;font-size:12px">· 비교 없음 ${no}곳</span>` : ''}`;
+    // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색
+    const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
+    const need = SV.filter(r => old(r.d)).length;
+    $('#flSave').innerHTML = `<details class="more-f" style="margin-top:6px"><summary>호가 저장할 단지 ${SV.length}곳 · ${need ? `<b style="color:var(--warn)">${need}곳 2주 넘음</b>` : '모두 2주 안'}</summary>`
+      + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 매물')}`;
+        return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
+      + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
+    $('#flSrc').textContent = '매매 호가 싼 쪽 3개의 가운데 값(억). 4주 전 = 3주 이상 앞선 저장. 저장한 단지만(비밀 문구 화면). 🔧';
+  } else {
+  $('#flSave').innerHTML = ''; $('#flSrc').textContent = '3달 묶음 중개 중앙값(억), 비슷한 가격 이웃 대단지 합침·압구정은 평당. 흐린 숫자 = 거래 5건 미만. ▶ 대장이 먼저(송희구 11/24)';
+  $('#flTop').innerHTML = tb0(['구', hd, '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { const c = chg(x), sp = span(i);
+    return `<tr>${guTd(sp)}<td style="white-space:normal;text-align:left;padding-left:6px">${x[5] ? x[0] : escA(x[0])}${x[1] ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}</td>${td(ev(x[2], x[1] || x[6]), 1)}${td(ev(x[3], x[1] || x[6]), 1)}`
       + `${td(`<b>${ev(x[4], x[1] || x[6])}</b>${x[4] ? `<span class="muted" style="font-size:10px"> ${x[4][1]}</span>` : ''}`, 1)}${td(c == null ? '–' : x[4] && x[4][1] < 5 ? `<span style="opacity:.45">${sgn(c, 0)}</span>` : sgn(c, 0), 1, c > 1 ? 'up' : c < -1 ? 'dn' : '')}</tr>`; }));   // 거래 5건 미만은 흐리게
   { const sh = (x) => x[5] || x[0], up = RP.filter(x => chg(x) != null && chg(x) > 1).map(sh);
     const dn = RP.filter(x => chg(x) != null && chg(x) < -1).map(sh), fl = RP.filter(x => chg(x) != null && Math.abs(chg(x)) <= 1).map(sh);
     const dg = [...new Set(RP.filter(x => chg(x) != null && chg(x) < -1).map(x => x[8]))], mi = RP.find(x => x[5] === '미사');
     $('#flBandHead').innerHTML = `<span class="dn">하락 ${dn.length}곳</span> <span class="muted" style="font-weight:400;font-size:12px">${dg.join('·')}</span> · <span class="up">상승 ${up.length}곳</span>${mi && chg(mi) != null ? ` · 미사 ${sgn(chg(mi), 0)}` : ''}`; }
+  }
   // ③ 시나리오 점검(2026-11-29 사용자): 하락이 우리 가격대까지 번지는지 4신호. 켜짐 = 예
   { const median = (a) => { const v = [...a].sort((p, q) => p - q), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
     const L = Object.fromEntries((F.lead || []).map(x => [x[0], x])), pb = (F.pb || []).filter(r => r.scope === '서울' && /12~15억|9~12억/.test(r.band) && r.c3 != null);
