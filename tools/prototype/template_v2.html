@@ -2489,10 +2489,11 @@ function drawFlowTab() {
       return v.length ? [v.length >= 3 ? v[1] : v[0], v.length] : null; };
     const L = ds[ds.length - 1], la = one(L); if (!la) return null;
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= 21), ea = E ? one(E) : null;
+    const f0d = ds.find(d => one(d)), f0 = f0d ? one(f0d)[0] : null;   // 팔로잉 시작 = 처음 저장한 날의 하단
     const ser = ds.filter(d => (new Date(L) - new Date(d)) / 864e5 <= 183).map(d => [d, one(d)]).filter(x => x[1]);   // 표 안 작은 그래프: 최근 6개월 저장
-    return { lo: la[0], n: la[1], d: L, chg: ea ? (la[0] / ea[0] - 1) * 100 : null, dn: ea ? la[1] - ea[1] : null, e: ea ? ea[0] : null, ed: E, ser }; };
+    return { lo: la[0], n: la[1], d: L, chg: ea ? (la[0] / ea[0] - 1) * 100 : null, dn: ea ? la[1] - ea[1] : null, e: ea ? ea[0] : null, ed: E, ser, f0, f0d }; };
   // F.lead = [[동네, 대장권 이름, 평당?, 1년 전, 3개월 전, 최근, 변화]]. 대장권 = 대장과 비슷한 가격의 이웃 대단지 묶음(2026-11-28 사용자), 변화는 단지별 비율의 중앙값
-  const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu, seqs, ag, roll, ser]) => [`<b>${dong}</b>${ag === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${escA(nm.replace(/ · 59㎡$/, ''))}${py ? ' · 평당' : ''}</span>`, false, y, p, n, dong, py, c, gu, seqs, ag, roll || {}, ser || []]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
+  const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu, seqs, ag, ser]) => [`<b>${dong}</b>${ag === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${escA(nm.replace(/ · 59㎡$/, ''))}${py ? ' · 평당' : ''}</span>`, false, y, p, n, dong, py, c, gu, seqs, ag, ser || []]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
   const chg = (x) => x[7] != null ? x[7] : x[4] && x[3] ? (x[4][0] / x[3][0] - 1) * 100 : null;
   const RW = RP;   // 2026-11-29 사용자: 우리 단지 줄 필요 없음
   const span = (i) => { const g = RW[i][8]; if (g == null) return ''; if (i && RW[i - 1][8] === g) return null; let k = 1; while (RW[i + k] && RW[i + k][8] === g) k++; return [g, k]; };   // 2026-11-28 사용자: 왼쪽 구 열
@@ -2520,16 +2521,13 @@ function drawFlowTab() {
     const AR = RP.map(x => { const sq = (x[9] || []).find(q => askLow(q, x[10], x[6])), a = sq ? askLow(sq, x[10], x[6]) : null; return { x, sq, a }; });
     const NMR = Object.fromEntries(Object.entries(NMAP).map(([no, sq]) => [sq, no])), dd = (d) => d ? `${+d.slice(5, 7)}.${+d.slice(8, 10)}` : '';
     const old = (d) => !d || (t0 - new Date(d).getTime()) / 864e5 > 14;
-    // 실거래 갭 = 호가 하단 ÷ 그 단지 3개월 이동 중앙값(저장한 달, 없으면 그 앞 달) − 1, ← 4주 전 저장 때 갭. 크기보다 방향
-    const dealAt = (x, sq, d) => { const r = (x[11] || {})[sq] || [], ym = d.slice(0, 4) + d.slice(5, 7); let v = null; for (const q of r) if (q[0] <= ym) v = q; return v; };
-    const gap = (x, sq, d, v) => { const r = d && dealAt(x, sq, d); return r && v ? [(v / r[1] - 1) * 100, r[2]] : null; };
     $('#flTop').innerHTML = grid(AR.map(({ x, sq, a }, i) => { const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1);
       if (!a) return card(spark([], '', ''), false, nmOf(x), '<span class="muted" style="font-size:12px;font-weight:400">저장 없음</span>', []);
-      const c = a.chg, P = a.ser.map(q => [new Date(q[0]).getTime(), q[1][0]]), t1 = P[P.length - 1][0], gn = gap(x, sq, a.d, a.lo), ge = gap(x, sq, a.ed, a.e);   // 가로 = 최근 6개월(날짜), 저장이 쌓일수록 왼쪽으로 길어짐
+      const c = a.chg, P = a.ser.map(q => [new Date(q[0]).getTime(), q[1][0]]), t1 = P[P.length - 1][0];   // 가로 = 최근 6개월(날짜), 저장이 쌓일수록 왼쪽으로 길어짐
       return card(spark(P, colOf(c), 'fla' + i, t1 - 182 * 864e5, t1), false, nmOf(x),
         `${f(a.lo)} <span class="${clsOf(c)}" style="font-size:12px;font-weight:600">${c == null ? '<span class="muted" style="font-weight:400;font-size:11px">비교 전</span>' : sgn(c, 1)}</span>`,
-        [`매물 ${a.n}${a.dn ? ` <span class="${a.dn > 0 ? 'dn' : 'up'}">${a.dn > 0 ? '+' : ''}${a.dn}</span>` : ''}`,
-         `<span${gn && gn[1] < 3 ? ' style="opacity:.55"' : ''}>${gn ? `갭 ${p1(gn[0])}${ge ? ` ← ${p1(ge[0])}` : ''}` : '실거래 없음'}</span>${old(a.d) ? ` · <span style="color:var(--warn)">${dd(a.d)}</span>` : ''}`]); }));
+        [`매물 ${a.n}${a.dn ? ` <span class="${a.dn > 0 ? 'dn' : 'up'}">${a.dn > 0 ? '+' : ''}${a.dn}</span>` : ''}${old(a.d) ? ` · <span style="color:var(--warn)">${dd(a.d)}</span>` : ''}`,
+         `시작 ${f(a.f0)} · ${dd(a.f0d)}`]); }));   // 2026-11-30 사용자: 갭 대신 팔로잉 시작 가격
     head(AR.map(r => [...r.x.slice(0, 8), r.x[8], r.a]), (r) => r[9] && r[9].chg, `<br>${mt(`매물 늘어난 곳 ${AR.filter(r => r.a && r.a.dn > 0).length}곳`)}`);
     // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색
     const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
@@ -2538,10 +2536,10 @@ function drawFlowTab() {
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 매물')}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 그래프 = 저장마다 하단, 최근 6개월. % = 4주 전(3주 이상 앞선 저장) 대비. 갭 = 호가 ÷ 그 단지 실거래 3개월 − 1(← 4주 전), 크기보다 방향을 봄. 저장 2주 넘으면 날짜. 🔧 판정 없음';
+    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 그래프 = 저장마다 하단, 최근 6개월. % = 4주 전(3주 이상 앞선 저장) 대비. 시작 = 처음 저장한 날의 값. 저장 2주 넘으면 날짜. 🔧 판정 없음';
   } else {   // 실거래 카드: 그래프 = 묶음 1년, 숫자 = 3달 전 → 지금(2026-11-30 사용자: 아래 줄은 3달 전)
     $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년. % = 3달 전 대비(단지별 비율). 흐린 그래프·% = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
-    $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[12] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
+    $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[11] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
       return card(spark(P, colOf(c), 'flg' + i, 0, Math.max(1, P.length - 1)), few, nmOf(x),
         `${ev(n, py)} <span class="${clsOf(c)}" style="font-size:12px;font-weight:600${few ? ';opacity:.45' : ''}">${c == null ? '–' : sgn(c, 1)}</span>`,
         [`3달 전 ${p ? ev(p, py) : '없음'} · ${n ? n[1] : 0}건`]); }));

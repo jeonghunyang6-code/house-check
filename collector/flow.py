@@ -12,7 +12,7 @@ from collections import defaultdict
 from datetime import date
 from statistics import median
 
-# [동네, 표시 이름, 평당?, 구, 면적군(0 = 평당 전체), 단지들]. lead_rows 결과 끝에 단지별 3개월 이동 중앙값(_roll)·묶음 3개월 이동 중앙값 13개월(그래프)
+# [동네, 표시 이름, 평당?, 구, 면적군(0 = 평당 전체), 단지들]. lead_rows 결과 끝에 묶음 3개월 이동 중앙값 13개월(카드 그래프)
 GROUPS = [
     ["압구정", "현대 1~14차", True, "강남", 0, [f"11680-{n}" for n in range(415, 429)]],
     ["대치", "은마 (재건축)", False, "강남", 84, ["11680-218"]],
@@ -73,28 +73,7 @@ def lead_rows(rows: list[dict], today: date) -> list[list]:
         ratios = [p / median(W[s]["p"]) for s in W if W[s]["p"] for p in W[s]["n"]]
         chg = round((median(ratios) - 1) * 100, 1) if ratios else None
         out.append([dong, label, ppy, *[[round(median(pool[k])), len(pool[k])] if pool[k] else None for k in "ypn"], chg, gu, seqs, ag or 84,
-                    _roll(rows, ss, ag, ppy, today), ser])
-    return out
-
-
-def _roll(rows: list[dict], ss: set[str], ag: int, ppy: bool, today: date) -> dict[str, list[list]]:
-    """단지별 3개월 이동 중앙값(그 달 포함 앞 2달), 최근 6개월: {단지: [[YYYYMM, 중앙값, 건수]]}. 호가와 실거래 갭을 저장한 날 기준으로 보려고(2026-11-30)."""
-    ym = (today.year, today.month)
-    ms = [_shift(ym, k) for k in range(7, -1, -1)]   # M-7..M
-    by: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
-    for r in rows:
-        if r["apt_seq"] in ss and (not ag or int(r["area_group"]) == ag) and r["contract_month"] in ms:
-            p = int(r["price_10k"])
-            by[r["apt_seq"]][r["contract_month"]].append(p / float(r["area_m2"]) * 3.3058 if ppy else p)
-    out = {}
-    for s, d in by.items():
-        v = []
-        for i in range(2, len(ms)):
-            xs = [p for m in ms[i - 2:i + 1] for p in d.get(m, [])]
-            if xs:
-                v.append([ms[i], round(median(xs)), len(xs)])
-        if v:
-            out[s] = v
+                    ser])
     return out
 
 
