@@ -2508,11 +2508,11 @@ function drawFlowTab() {
     // 실거래 갭 = 호가 하단 ÷ 그 단지 3개월 이동 중앙값(저장한 달, 없으면 그 앞 달) − 1. 거래 3건 미만은 흐리게
     const dealAt = (x, sq, d) => { const r = (x[11] || {})[sq] || [], ym = d.slice(0, 4) + d.slice(5, 7); let v = null; for (const q of r) if (q[0] <= ym) v = q; return v; };
     const spark = (a, x, sq, col) => { const W = 40, H = 30, P = a.ser, rl = P.map(([d]) => dealAt(x, sq, d)).map(v => v && v[1]);
-      const ys = [...P.map(q => q[1][0]), ...rl.filter(Boolean)], lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1;
-      const t = P.map(([d]) => new Date(d).getTime()), t1 = t[t.length - 1], t0b = Math.min(t[0], t1 - 56 * 864e5), X = (v) => 2 + (W - 4) * (v - t0b) / (t1 - t0b || 1), Y = (v) => H - 3 - (H - 6) * (v - lo) / rg;
+      const ys = [...P.map(q => q[1][0]), ...rl.filter(Boolean), ...(a.e ? [a.e] : [])], lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1;
+      const t = P.map(([d]) => new Date(d).getTime()), t1 = t[t.length - 1], tE = a.ed ? new Date(a.ed).getTime() : null, t0b = Math.min(t[0], t1 - 56 * 864e5, tE ?? Infinity), X = (v) => 2 + (W - 4) * (v - t0b) / (t1 - t0b || 1), Y = (v) => H - 3 - (H - 6) * (v - lo) / rg;
       const ln = P.map((q, i) => `${X(t[i]).toFixed(1)},${Y(q[1][0]).toFixed(1)}`).join(' '), dl = rl.map((v, i) => v ? `${X(t[i]).toFixed(1)},${Y(v).toFixed(1)}` : null).filter(Boolean).join(' ');
       return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="flex:none;overflow:visible" aria-hidden="true">${dl ? `<polyline points="${dl}" fill="none" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 2"/>` : ''}`
-        + `${P.length > 1 ? `<polyline points="${ln}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>` : ''}<circle cx="${X(t1).toFixed(1)}" cy="${Y(P[P.length - 1][1][0]).toFixed(1)}" r="2" fill="${col}"/></svg>`; };
+        + `${P.length > 1 ? `<polyline points="${ln}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>` : ''}${tE ? `<circle cx="${X(tE).toFixed(1)}" cy="${Y(a.e).toFixed(1)}" r="2.3" fill="var(--surface)" stroke="${col}" stroke-width="1.2"/>` : ''}<circle cx="${X(t1).toFixed(1)}" cy="${Y(P[P.length - 1][1][0]).toFixed(1)}" r="2" fill="${col}"/></svg>`; };
     $('#flTop').innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px">` + AR.map(({ x, sq, a }) => {
       const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1), nm = `<b>${x[5]}</b>${x[10] === 59 ? '<span class="muted" style="font-size:10px"> 59㎡</span>' : py ? '<span class="muted" style="font-size:10px"> 평당</span>' : ''}`;
       if (!a) return `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px">${nm}<span class="muted" style="font-size:11px">저장 없음</span></div>`;
@@ -2532,7 +2532,7 @@ function drawFlowTab() {
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 매물')}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억), 변화는 3주 이상 앞선 저장 대비. 점선 = 그 단지 실거래 3개월 중앙값, 갭 = 호가 ÷ 실거래 − 1(← 4주 전). 매물 늘면 파랑. 저장 2주 넘으면 날짜. 🔧 숫자만, 판정 없음';
+    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 그래프 8주, 빈 동그라미 = 변화 기준(3주+ 앞선 저장). 점선 = 실거래 3개월 중앙값. 갭 = 호가 ÷ 실거래 − 1(← 4주 전), 크기보다 방향을 봄. 지난 하락은 실거래 탭. 🔧 판정 없음';
   } else {
   $('#flSave').innerHTML = ''; $('#flSrc').textContent = '3달 묶음 중개 중앙값(억), 비슷한 가격 이웃 대단지 합침·압구정은 평당. 흐린 숫자 = 거래 5건 미만. ▶ 대장이 먼저(송희구 11/24)';
   $('#flTop').innerHTML = tb0(['구', hd, '1년 전', '3달 전', '지금', '변화'], RW.map((x, i) => { const c = chg(x), sp = span(i);
