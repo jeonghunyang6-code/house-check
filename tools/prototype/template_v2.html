@@ -2041,8 +2041,12 @@ $('#askSave').addEventListener('click', () => {
   if (seq !== dSeq) { dSeq = seq; drawDaily(); } else drawAsks();
 });
 /* 네이버 단지 이름 → 우리 단지(이름·K-apt 이름 띄어쓰기 무시, 관심 단지 먼저, 하나로 정해질 때만) */
-function nameSeq(nm) {
-  const q = (nm || '').replace(/[\s()·.\-]/g, '').toLowerCase(); if (q.length < 3) return null;
+function nameSeq(nm) {   // 네이버가 차수를 묶은 이름('현대1,2차')은 앞 차수('현대1차')로도 찾는다(2026-11-30 압구정)
+  const q0 = (nm || '').replace(/[\s()·.\-]/g, '').toLowerCase(), q1 = q0.replace(/(\d+)(?:,\d+)+차/, '$1차');
+  return nameSeq1(q0) || (q1 !== q0 ? nameSeq1(q1) : null);
+}
+function nameSeq1(q) {
+  if (q.length < 3) { const ex = [...new Set([...flowRep(), ...watch])].filter(x => cxName(x).replace(/[\s()·.\-]/g, '').toLowerCase() === q); return ex.length === 1 ? ex[0] : null; }   // '은마'처럼 짧은 이름은 대장·관심 단지와 똑같을 때만
   const hit = searchList().filter(([seq]) => { const n = (cxName(seq) + ' ' + ((SR[seq] || {}).n || '')).replace(/[\s()·.\-]/g, '').toLowerCase(); return n.includes(q) || q.includes(cxName(seq).replace(/[\s()·.\-]/g, '').toLowerCase()); }).map(x => x[0]);
   const w = hit.filter(s => watch.has(s) || flowRep().includes(s)); return w.length === 1 ? w[0] : hit.length === 1 ? hit[0] : null;   // 관심 단지·흐름 칸 대장 단지 먼저
 }
@@ -2308,12 +2312,13 @@ function importAskHash() {
   const seq = (d.no && NMAP[String(d.no)]) || nameSeq(d.nm);
   if (seq) { const msg = saveAsk(d, seq); dSeq = seq; drawDaily(); $('#askMsg').textContent = msg || ''; toast(msg ? '✅ ' + msg : '매물을 읽지 못했습니다'); return; }
   // 처음 보는 단지: 이름이 비슷한 단지 + 관심 단지 중에서 고르기
-  const q = (d.nm || '').replace(/\s+/g, ''), cands = [...new Set([...searchList().filter(([, t]) => q && (t.includes(q.slice(0, 4)))).map(x => x[0]).slice(0, 8), ...watch, ...flowRep()])];
+  const q = (d.nm || '').replace(/\s+/g, '').replace(/(\d+)(?:,\d+)+차/, '$1차'), cands = [...new Set([...searchList().filter(([, t]) => q && (t.includes(q.slice(0, 4)))).map(x => x[0]).slice(0, 8), ...flowRep(), ...watch])];
   const box = $('#askPick'); box.hidden = false;
   box.innerHTML = `<b>이 호가는 어느 단지인가요?</b><span class="muted">네이버: ${d.nm || '이름 없음'}${d.no ? ' (' + d.no + ')' : ''} · 매물 ${askItems(d).length}개</span>
-    <select id="askPickSel" class="icon-btn" style="width:100%;text-align:left">${cands.map(s => `<option value="${s}">${cxName(s)}</option>`).join('')}</select>
-    <button type="button" class="more" id="askPickGo">이 단지로 저장</button>`;
-  $('#askPickGo').addEventListener('click', () => { const s = $('#askPickSel').value, msg = saveAsk(d, s); box.hidden = true; dSeq = s; drawDaily(); $('#askMsg').textContent = msg || ''; toast(msg ? '✅ ' + msg : '저장 실패'); });
+    <select id="askPickSel" class="icon-btn" style="width:100%;text-align:left"><option value="">단지를 고르세요</option>${cands.map(s => `<option value="${s}">${cxName(s)}</option>`).join('')}</select>
+    <button type="button" class="more" id="askPickGo" disabled>이 단지로 저장</button>`;   // 2026-11-30: 첫 칸이 관심 단지라 그대로 누르면 다른 단지에 저장될 뻔함 → 고르기 전엔 막음
+  $('#askPickSel').addEventListener('change', (e) => { $('#askPickGo').disabled = !e.target.value; });
+  $('#askPickGo').addEventListener('click', () => { const s = $('#askPickSel').value; if (!s) return; const msg = saveAsk(d, s); box.hidden = true; dSeq = s; drawDaily(); $('#askMsg').textContent = msg || ''; toast(msg ? '✅ ' + msg : '저장 실패'); });
 }
 function toast(t) { const el2 = $('#toast'); el2.textContent = t; el2.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el2.hidden = true; }, 4000); }
 addEventListener('hashchange', importAskHash);
