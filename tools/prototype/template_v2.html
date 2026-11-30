@@ -2050,6 +2050,17 @@ function nameSeq1(q) {
   const hit = searchList().filter(([seq]) => { const n = (cxName(seq) + ' ' + ((SR[seq] || {}).n || '')).replace(/[\s()·.\-]/g, '').toLowerCase(); return n.includes(q) || q.includes(cxName(seq).replace(/[\s()·.\-]/g, '').toLowerCase()); }).map(x => x[0]);
   const w = hit.filter(s => watch.has(s) || flowRep().includes(s)); return w.length === 1 ? w[0] : hit.length === 1 ? hit[0] : null;   // 관심 단지·흐름 칸 대장 단지 먼저
 }
+/* 네이버 새 부동산(fin.land) 단지 매물 화면 주소(2026-11-30 사용자: 옛 new.land 는 없어질 예정). 새 화면은 단지를 주소 layer= 에
+   [{"id":"complex_detail","params":{"complexId":번호},…}] 를 lz-string(주소용)으로 압축해 넣는다 — 사용자 주소(래미안원베일리 142155)와 글자까지 같게 만든 것 확인 */
+function lzc(u) { const K = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$', D = {}, C = {}, out = []; let w = '', ds = 3, nb = 2, en = 2, val = 0, pos = 0;
+  const has = (k) => Object.prototype.hasOwnProperty.call(D, k), put = (v, n) => { for (let i = 0; i < n; i++) { val = (val << 1) | (v & 1); if (pos === 5) { pos = 0; out.push(K.charAt(val)); val = 0; } else pos++; v >>= 1; } };
+  const step = () => { if (!--en) { en = 1 << nb; nb++; } };
+  const emit = () => { if (C[w]) { const c = w.charCodeAt(0); if (c < 256) { put(0, nb); put(c, 8); } else { put(1, nb); put(c, 16); } step(); delete C[w]; } else put(D[w], nb); step(); };
+  for (let i = 0; i < u.length; i++) { const c = u.charAt(i); if (!has(c)) { D[c] = ds++; C[c] = true; } const wc = w + c; if (has(wc)) w = wc; else { emit(); D[wc] = ds++; w = c; } }
+  if (w !== '') emit();
+  put(2, nb); for (;;) { val <<= 1; if (pos === 5) { out.push(K.charAt(val)); break; } pos++; }
+  return out.join(''); }
+const finLandUrl = (no) => 'https://fin.land.naver.com/map?zoom=16&tradeTypes=A1&layer=' + encodeURIComponent(lzc(JSON.stringify([{ id: 'complex_detail', params: { complexId: +no }, searchParams: { tab: 'article', articleTradeTypes: 'A1' }, returnable: true }])));
 const flowRep = () => ((D.v2_flow || {}).lead || []).map(x => (x[8] || [])[0]).filter(Boolean);   // 흐름 칸 '호가 저장할 단지'(동네마다 대장 1곳)
 function askLadder(seq) {   // ① 호가 매물 맨 위: 저장 매물 하나하나를 급매선·기준·설명 가능선 위에(○ = 지난 저장보다 내림)
   const ref = cxRef(seq), r = areaRow(seq), a = ref && r && asksOf(seq, r.ag); if (!a || !a.xs.length) return '';
@@ -2544,7 +2555,7 @@ function drawFlowTab() {
     const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
     const need = SV.filter(r => old(r.d)).length;
     $('#flSave').innerHTML = `<details class="more-f" style="margin-top:6px"><summary>호가 저장할 단지 ${SV.length}곳 · ${need ? `<b style="color:var(--warn)">${need}곳 2주 넘음</b>` : '모두 2주 안'}</summary>`
-      + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(`${r.dong} ${nm.replace(/\(.*\)$/, '')} 아파트`)}`;
+      + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(`${r.dong} ${nm.replace(/\(.*\)$/, '')} 아파트`)}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
     $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억, 같은 가격·층·동은 한 번, 압구정은 평당 가운데 값). 그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단. %·매물 증감 = 시작 값 대비(팔로잉 시작 때 값). 2주마다 텔레그램 알림. 저장 2주 넘으면 날짜. 🔧 판정 없음';
