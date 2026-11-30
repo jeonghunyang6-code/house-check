@@ -496,6 +496,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="card">
         <h2>호가 매물 <small id="askAsof"></small></h2>
         <div class="kpis" id="askSum"></div>
+        <p style="margin:8px 0 0;font-size:13px;text-align:right"><a id="askOpen" target="_blank" rel="noopener">네이버 부동산에서 매물 열기 ↗</a></p>
         <div id="askLadder" style="margin-top:10px"></div>
         <details class="more-f" id="askTrendWrap" hidden><summary>주마다 호가 흐름 (8주·6개월)</summary>
         <div id="askTrendBox" hidden>
@@ -2080,6 +2081,8 @@ function askLadder(seq) {   // ① 호가 매물 맨 위: 저장 매물 하나�
 }
 function drawAsks() {
   $('#askLadder').innerHTML = askLadder(dSeq);
+  { const no = Object.keys(NMAP).find(k => NMAP[k] === dSeq), nm = (cxName(dSeq) || '').replace(/\(.*\)$/, '');   // 2026-11-30 사용자: 흐름 칸 '열기'처럼 상세 탭에서도 네이버 매물 바로(번호를 알면 새 부동산 단지 화면, 모르면 검색)
+    $('#askOpen').href = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 아파트')}`; }
   const A = store.get('v2-naver', {})[dSeq] || {}, dates = Object.keys(A).sort(), ref = cxRef(dSeq), r = areaRow(dSeq), ag = r ? r.ag : +AREA;
   const inArea = (x) => x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1;
   const snap = (d) => (A[d] || []).filter(inArea), last = dates[dates.length - 1], now = last ? snap(last) : [], prevD = dates[dates.length - 2];
