@@ -1,0 +1,38 @@
+# 흐름 칸 대장 단지 호가 저장 알림(jobs/notify.py flowask, 2026-11-30 사용자: 2주마다).
+# 토요일 오전에 돌고, 마지막 저장이 13일 넘은 대장 단지가 있을 때만 텔레그램을 보낸다 → 저장하면 2주 뒤 다시 옴.
+# 필요한 시크릿: TELEGRAM_BOT_TOKEN, DATABASE_URL (notify.yml 과 같음)
+name: ask_remind
+
+on:
+  schedule:
+    - cron: "17 1 * * 6"   # 토 10:17 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify
+  cancel-in-progress: false
+
+jobs:
+  ask_remind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: psql 확인
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - name: 호가 저장 알림
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HC_SITE_URL: ${{ vars.HC_SITE_URL }}
+          HC_DB_BACKEND: psql
+          PYTHONUNBUFFERED: "1"
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then echo "TELEGRAM_BOT_TOKEN 없음 → 건너뜀"; exit 0; fi
+          python -m jobs.notify flowask

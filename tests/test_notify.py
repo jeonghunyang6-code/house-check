@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 
 from collector import telegram as T
+from jobs import notify as N
 from jobs.notify import eok, tag
 
 
@@ -117,3 +118,26 @@ def test_ask_diff_same_rules_as_site():
            {"dong": "147", "tot": 14, "fl": "중", "ex": 59.7, "p": 230000}, {"dong": "147", "tot": 14, "fl": "중", "ex": 59, "p": 210000}]
     assert ask_diff(prev, now) == {"dn": 1, "up": 0, "new": 1, "gone": 0}
     assert ask_diff(now, prev) == {"dn": 0, "up": 1, "new": 0, "gone": 1}
+
+
+def test_flow_ask_due_only(monkeypatch):
+    """흐름 칸 대장 단지 호가: 마지막 저장 13일+ 또는 저장 없음만, 모두 최근이면 안 보냄."""
+    from datetime import date
+    from collector.flow import GROUPS
+    reps = [g[5][0] for g in GROUPS]
+    nv = {s: {"2026-12-10": []} for s in reps}
+    nv[reps[0]] = {"2026-11-20": [], "2026-11-29": []}   # 압구정 14일 전
+    del nv[reps[1]]                                    # 대치 저장 없음
+
+    def sel(db, sql):
+        if "v2-naver" in sql:
+            return [{"v": json.dumps(nv)}]
+        if "site_url" in sql:
+            return [{"v": "https://x"}]
+        return [{"s": s, "n": "현대1차(12,13동)" if s == reps[0] else "은마"} for s in reps[:2]]
+    monkeypatch.setattr(N, "select", sel)
+    monkeypatch.setattr(N, "SITE", "")
+    t = N.flow_ask(None, date(2026, 12, 13))
+    assert "2/14곳" in t and "대치 은마 · 처음" in t and "압구정 현대1차 · 11/29 저장" in t and "https://x" in t
+    nv[reps[0]] = {"2026-12-01": []}; nv[reps[1]] = {"2026-12-12": []}
+    assert N.flow_ask(None, date(2026, 12, 13)) is None
