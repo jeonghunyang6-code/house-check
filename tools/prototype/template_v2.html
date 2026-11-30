@@ -2565,7 +2565,7 @@ function drawFlowTab() {
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(`${r.dong} ${nm.replace(/\(.*\)$/, '')} 아파트`)}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억, 같은 가격·층·동은 한 번, 압구정은 평당 가운데 값). 그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단. %·매물 증감 = 시작 값 대비(팔로잉 시작 때 값). 2주마다 텔레그램 알림. 저장 2주 넘으면 날짜. 🔧 판정 없음';
+    $('#flSrc').innerHTML = '호가 = 매매 싼 쪽 3개 가운데 값<br>그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단.';   // 2026-11-30 사용자 문구(중복 매물 한 번·압구정 평당 가운데 값·시작 대비·2주 알림은 코드 주석과 HANDOFF)
   } else {   // 실거래 카드: 그래프 = 묶음 1년, 숫자 = 3달 전 → 지금(2026-11-30 사용자: 아래 줄은 3달 전)
     $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년. % = 3달 전 대비(단지별 비율). 흐린 % = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
     $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[11] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
