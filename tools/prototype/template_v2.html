@@ -2492,8 +2492,11 @@ function drawFlowTab() {
   const NV = store.get('v2-naver', {}) || {}, t0 = new Date(D.asof).getTime();
   // 호가 하단 = 같은 면적 매매 호가 중 싼 쪽 3개의 가운데 값(급매·미끼 매물 하나에 안 흔들리게 🔧, 2026-11-29). py = 평당(압구정, 면적 무관)
   const askLow = (seq, ag, py) => { const A = NV[seq] || {}, ds = Object.keys(A).sort(); if (!ds.length || !ag) return null;
-    const one = (d) => { const v = (A[d] || []).filter(x => x.t === '매매' && x.ex != null && (py || Math.abs(Math.floor(x.ex) - ag) <= 1)).map(x => py ? x.p / x.ex * 3.3058 : x.p).sort((a, b) => a - b);
-      return v.length ? [v.length >= 3 ? v[1] : v[0], v.length] : null; };
+    // 2026-11-30 사용자: 같은 집을 중개사 여러 곳이 올린 것(같은 가격·층·동)은 한 번만(은마 31.0억 두 번 → 하단이 사실상 최저가가 됨). 매물 수는 네이버 표시와 같게 그대로.
+    //   평당(압구정)은 평형·저층이 섞여 싼 쪽이 작은 평형에 끌려가 가운데 값(중앙값)
+    const one = (d) => { const xs = (A[d] || []).filter(x => x.t === '매매' && x.ex != null && (py || Math.abs(Math.floor(x.ex) - ag) <= 1)); if (!xs.length) return null;
+      const u = [...new Map(xs.map(x => [`${x.p}|${x.fl || ''}|${x.dong || ''}|${x.ex}`, x])).values()].map(x => py ? x.p / x.ex * 3.3058 : x.p).sort((a, b) => a - b);
+      return [py ? (u.length % 2 ? u[u.length >> 1] : (u[u.length / 2 - 1] + u[u.length / 2]) / 2) : u.length >= 3 ? u[1] : u[0], xs.length]; };
     const L = ds[ds.length - 1], la = one(L); if (!la) return null;
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= 21), ea = E ? one(E) : null;
     // 팔로잉 시작(2026-11-30 사용자: 모든 단지 같은 날로 맞춤) = FLOW_ASK_START. 시작 값 = 그날 이전 마지막 저장(없으면 그 뒤 첫 저장), 그래프 = 시작 날부터 저장마다
@@ -2544,7 +2547,7 @@ function drawFlowTab() {
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(`${r.dong} ${nm.replace(/\(.*\)$/, '')} 아파트`)}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단. %·매물 증감 = 시작 값 대비(팔로잉 시작 때 값). 2주마다 텔레그램 알림. 저장 2주 넘으면 날짜. 🔧 판정 없음';
+    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억, 같은 가격·층·동은 한 번, 압구정은 평당 가운데 값). 그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단. %·매물 증감 = 시작 값 대비(팔로잉 시작 때 값). 2주마다 텔레그램 알림. 저장 2주 넘으면 날짜. 🔧 판정 없음';
   } else {   // 실거래 카드: 그래프 = 묶음 1년, 숫자 = 3달 전 → 지금(2026-11-30 사용자: 아래 줄은 3달 전)
     $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년. % = 3달 전 대비(단지별 비율). 흐린 % = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
     $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[11] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
