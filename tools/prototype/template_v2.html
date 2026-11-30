@@ -2532,11 +2532,11 @@ function drawFlowTab() {
         [`매물 ${a.n}${a.cn ? ` <span class="${a.cn > 0 ? 'dn' : 'up'}">${a.cn > 0 ? '+' : ''}${a.cn}</span>` : ''}${old(a.d) ? ` · <span style="color:var(--warn)">${dd(a.d)}</span>` : ''}`,
          `시작 ${f(a.f0)}`]); }));   // 2026-11-30 사용자: 갭 대신 팔로잉 시작 가격
     head(AR.map(r => [...r.x.slice(0, 8), r.x[8], r.a]), (r) => r[9] && r[9].cs, `<br>${mt(`시작보다 매물 늘어난 곳 ${AR.filter(r => r.a && r.a.cn > 0).length}곳`)}`);
-    // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색
+    // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색('동네 단지이름 아파트', 괄호 동 번호 빼야 부동산 칸이 뜸 — 2026-11-30 사용자 화면)
     const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
     const need = SV.filter(r => old(r.d)).length;
     $('#flSave').innerHTML = `<details class="more-f" style="margin-top:6px"><summary>호가 저장할 단지 ${SV.length}곳 · ${need ? `<b style="color:var(--warn)">${need}곳 2주 넘음</b>` : '모두 2주 안'}</summary>`
-      + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 매물')}`;
+      + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(`${r.dong} ${nm.replace(/\(.*\)$/, '')} 아파트`)}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
     $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단. %·매물 증감 = 시작 값 대비(팔로잉 시작 때 값). 2주마다 텔레그램 알림. 저장 2주 넘으면 날짜. 🔧 판정 없음';
