@@ -2489,7 +2489,7 @@ function drawFlowTab() {
       return v.length ? [v.length >= 3 ? v[1] : v[0], v.length] : null; };
     const L = ds[ds.length - 1], la = one(L); if (!la) return null;
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= 21), ea = E ? one(E) : null;
-    const ser = ds.filter(d => (new Date(L) - new Date(d)) / 864e5 <= 56).map(d => [d, one(d)]).filter(x => x[1]);   // 카드 그래프: 최근 8주 저장
+    const ser = ds.filter(d => (new Date(L) - new Date(d)) / 864e5 <= 183).map(d => [d, one(d)]).filter(x => x[1]);   // 표 안 작은 그래프: 최근 6개월 저장
     return { lo: la[0], n: la[1], d: L, chg: ea ? (la[0] / ea[0] - 1) * 100 : null, dn: ea ? la[1] - ea[1] : null, e: ea ? ea[0] : null, ed: E, ser }; };
   // F.lead = [[동네, 대장권 이름, 평당?, 1년 전, 3개월 전, 최근, 변화]]. 대장권 = 대장과 비슷한 가격의 이웃 대단지 묶음(2026-11-28 사용자), 변화는 단지별 비율의 중앙값
   const RP = (F.lead || []).map(([dong, nm, py, y, p, n, c, gu, seqs, ag, roll, ser]) => [`<b>${dong}</b>${ag === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${escA(nm.replace(/ · 59㎡$/, ''))}${py ? ' · 평당' : ''}</span>`, false, y, p, n, dong, py, c, gu, seqs, ag, roll || {}, ser || []]), ev = (x, py) => !x ? '–' : py ? (x[0] / 1e4).toFixed(2) : (x[0] / 1e4).toFixed(1);
@@ -2508,10 +2508,18 @@ function drawFlowTab() {
     const old = (d) => !d || (t0 - new Date(d).getTime()) / 864e5 > 14;
     // 실거래 갭 = 호가 하단 ÷ 그 단지 3개월 이동 중앙값(저장한 달, 없으면 그 앞 달) − 1. 거래 3건 미만은 흐리게. 크기보다 방향(← 4주 전)
     const dealAt = (x, sq, d) => { const r = (x[11] || {})[sq] || [], ym = d.slice(0, 4) + d.slice(5, 7); let v = null; for (const q of r) if (q[0] <= ym) v = q; return v; };
+    // 작은 그래프(2026-11-30 사용자: 호가도 추세): 저장마다 하단, 가로 = 날짜(최근 6개월 칸), 1번뿐이면 점 + '1회'. 마지막 저장 2주 넘으면 주황 날짜
+    const mini = (P, col, stale) => { const W = 64, H = 16, t = P.map(q => new Date(q[0]).getTime()), t1 = t[t.length - 1], tb = t1 - 182 * 864e5;
+      const ys = P.map(q => q[1][0]), lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1, X = (v) => 1 + (W - 4) * (v - tb) / (t1 - tb), Y = (v) => H - 2 - (H - 4) * (v - lo) / rg;
+      const pt = P.map((q, i) => `${X(t[i]).toFixed(1)},${Y(q[1][0]).toFixed(1)}`).join(' '), L = P[P.length - 1];
+      return `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible;vertical-align:middle" aria-hidden="true"><line x1="1" y1="${H - 0.5}" x2="${W - 3}" y2="${H - 0.5}" stroke="var(--line)" stroke-width="1"/>`
+        + `${P.length > 1 ? `<polyline points="${pt}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"/>` : ''}<circle cx="${X(t1).toFixed(1)}" cy="${Y(L[1][0]).toFixed(1)}" r="1.8" fill="${col}"/></svg>`
+        + `${P.length < 2 ? '<span class="muted" style="font-size:10px">1회</span>' : ''}${stale ? `<span style="font-size:10px;color:var(--warn)">${dd(L[0])}</span>` : ''}</span>`; };
     const gap = (x, sq, d, v) => { const r = d && dealAt(x, sq, d); return r && v ? [(v / r[1] - 1) * 100, r[2]] : null; };
     $('#flTop').innerHTML = tb0(['구', hd, '지금', '4주', '갭', '매물'], AR.map(({ x, sq, a }, i) => { const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1);
       const gn = a && gap(x, sq, a.d, a.lo), ge = a && gap(x, sq, a.ed, a.e);
-      return `<tr>${guTd(span(i))}<td style="white-space:normal;text-align:left;padding-left:6px"><b>${x[5]}</b>${x[10] === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : ''}<br><span class="muted" style="font-size:10.5px">${a ? `<span${old(a.d) ? ' style="color:var(--warn)"' : ''}>${dd(a.d)} 저장</span>` : '저장 없음'}${py ? ' · 평당' : ''}</span></td>`
+      const col = a && a.chg > 1 ? 'var(--up2)' : a && a.chg < -1 ? 'var(--dn2)' : 'var(--ink-3)';
+      return `<tr>${guTd(span(i))}<td style="white-space:normal;text-align:left;padding-left:6px"><b>${x[5]}</b>${x[10] === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : py ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}<br>${a ? mini(a.ser, col, old(a.d)) : '<span class="muted" style="font-size:10.5px">저장 없음</span>'}</td>`
         + `${td(a ? `<b>${f(a.lo)}</b>` : '–', 1)}${td(a && a.chg != null ? p1(a.chg) : '–', 1, a && a.chg > 1 ? 'up' : a && a.chg < -1 ? 'dn' : '')}`
         + `${td(gn ? `<span${gn[1] < 3 ? ' style="opacity:.5"' : ''}>${p1(gn[0])}${ge ? `<br><span class="muted" style="font-size:10px">← ${p1(ge[0])}</span>` : ''}</span>` : '–', 1)}`
         + `${td(a ? `${a.n}${a.dn ? `<br><span class="${a.dn > 0 ? 'dn' : 'up'}" style="font-size:10px">${a.dn > 0 ? '+' : ''}${a.dn}</span>` : ''}` : '–', 1)}</tr>`; }));
@@ -2524,14 +2532,16 @@ function drawFlowTab() {
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 매물')}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 4주 = 3주 이상 앞선 저장 대비. 갭 = 호가 ÷ 그 단지 실거래 3개월 − 1(아래 ← 4주 전), 크기보다 방향을 봄. 지난 하락은 실거래 탭. 🔧 판정 없음';
+    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 작은 그래프 = 저장마다 하단, 최근 6개월. 4주 = 3주 이상 앞선 저장 대비. 갭 = 호가 ÷ 그 단지 실거래 3개월 − 1(아래 ← 4주 전), 크기보다 방향을 봄. 지난 하락은 실거래 탭. 🔧 판정 없음';
   } else {   // 실거래 카드(2026-11-30 사용자: 시세 카드처럼 작은 그래프, 토스처럼 아래 그라데이션)
-    $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 13개월(1년 전 → 지금). 변화 = 3달 전 대비(단지별 비율). 흐린 그래프·% = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
+    $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년, 진한 부분 = 변화 % 구간(3달 전 → 지금, 단지별 비율). 흐린 그래프·% = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
+    const pm = ((D.v2_flow || {}).w || {}).p, pEnd = pm && pm[pm.length - 1];   // 3달 전 창 마지막 달 = % 기준점
     const spark = (P, col, id) => { const W = 50, H = 32; if (P.length < 2) return `<svg width="${W}" height="${H}" style="flex:none" aria-hidden="true"></svg>`;
       const ys = P.map(q => q[1]), lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1, X = (i) => 1 + (W - 4) * i / (P.length - 1), Y = (v) => H - 3 - (H - 6) * (v - lo) / rg;
-      const pt = P.map((q, i) => `${X(i).toFixed(1)},${Y(q[1]).toFixed(1)}`);
-      return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="flex:none;overflow:visible" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`
-        + `<polygon points="${X(0).toFixed(1)},${H} ${pt.join(' ')} ${X(P.length - 1).toFixed(1)},${H}" fill="url(#${id})"/><polyline points="${pt.join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`
+      const pt = P.map((q, i) => `${X(i).toFixed(1)},${Y(q[1]).toFixed(1)}`), k0 = P.findIndex(q => q[0] === pEnd), k = k0 >= 0 ? k0 : Math.max(0, P.length - 4), seg = pt.slice(k);
+      return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="flex:none;overflow:visible" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`
+        + `<polyline points="${pt.slice(0, k + 1).join(' ')}" fill="none" stroke="${col}" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round"/>`
+        + `<polygon points="${X(k).toFixed(1)},${H} ${seg.join(' ')} ${X(P.length - 1).toFixed(1)},${H}" fill="url(#${id})"/><polyline points="${seg.join(' ')}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>`
         + `<circle cx="${X(P.length - 1).toFixed(1)}" cy="${Y(P[P.length - 1][1]).toFixed(1)}" r="2" fill="${col}"/></svg>`; };
     $('#flTop').innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px">` + RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], y = x[2];
       const cls = c > 1 ? 'up' : c < -1 ? 'dn' : '', col = c > 1 ? 'var(--up2)' : c < -1 ? 'var(--dn2)' : 'var(--ink-3)';
