@@ -125,19 +125,21 @@ def test_flow_ask_due_only(monkeypatch):
     from datetime import date
     from collector.flow import GROUPS
     reps = [g[5][0] for g in GROUPS]
+    rep = {g[0]: g[5][0] for g in GROUPS}   # 화면 순서가 바뀌어도 동네 이름으로
+    apg, dc = rep["압구정"], rep["대치"]
     nv = {s: {"2026-12-10": []} for s in reps}
-    nv[reps[0]] = {"2026-11-20": [], "2026-11-29": []}   # 압구정 14일 전
-    del nv[reps[1]]                                    # 대치 저장 없음
+    nv[apg] = {"2026-11-20": [], "2026-11-29": []}   # 압구정 14일 전
+    del nv[dc]                                         # 대치 저장 없음
 
     def sel(db, sql):
         if "v2-naver" in sql:
             return [{"v": json.dumps(nv)}]
         if "site_url" in sql:
             return [{"v": "https://x"}]
-        return [{"s": s, "n": "현대1차(12,13동)" if s == reps[0] else "은마"} for s in reps[:2]]
+        return [{"s": apg, "n": "현대1차(12,13동)"}, {"s": dc, "n": "은마"}]
     monkeypatch.setattr(N, "select", sel)
     monkeypatch.setattr(N, "SITE", "")
     t = N.flow_ask(None, date(2026, 12, 13))
     assert "2/14곳" in t and "대치 은마 · 처음" in t and "압구정 현대1차 · 11/29 저장" in t and "https://x" in t
-    nv[reps[0]] = {"2026-12-01": []}; nv[reps[1]] = {"2026-12-12": []}
+    nv[apg] = {"2026-12-01": []}; nv[dc] = {"2026-12-12": []}
     assert N.flow_ask(None, date(2026, 12, 13)) is None
