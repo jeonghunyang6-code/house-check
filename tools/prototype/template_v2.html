@@ -2533,15 +2533,15 @@ function drawFlowTab() {
   const colOf = (c) => c > 1 ? 'var(--up2)' : c < -1 ? 'var(--dn2)' : 'var(--ink-3)', clsOf = (c) => c > 1 ? 'up' : c < -1 ? 'dn' : '';
   // 카드 그래프(2026-11-30 사용자: 시세 카드처럼, 토스처럼 아래 그라데이션). P = [[x, y]], x0·x1 = 가로 범위
   // dots = 저장마다 점(호가, 2026-11-30 사용자: 저장이 쌓일수록 점·꺾은선이 생기게)
-  const spark = (P, col, id, x0, x1, dots) => { const W = 50, H = 32; if (!P.length) return `<svg width="${W}" height="${H}" style="flex:none" aria-hidden="true"></svg>`;
+  const spark = (P, col, id, x0, x1, dots) => { const W = innerWidth <= 380 ? 40 : 48, H = 32;   // 360px 폭에서 아래 줄이 넘치지 않게 if (!P.length) return `<svg width="${W}" height="${H}" style="flex:none" aria-hidden="true"></svg>`;
     const ys = P.map(q => q[1]), lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1, X = (v) => 1 + (W - 4) * (v - x0) / (x1 - x0 || 1), Y = (v) => P.length < 2 ? H / 2 : H - 3 - (H - 6) * (v - lo) / rg;
     const pt = P.map(q => `${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`), L = P[P.length - 1];
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="flex:none;overflow:visible" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`
       + (P.length > 1 ? `<polygon points="${X(P[0][0]).toFixed(1)},${H} ${pt.join(' ')} ${X(L[0]).toFixed(1)},${H}" fill="url(#${id})"/><polyline points="${pt.join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>` : '')
       + (dots ? P.slice(0, -1).map(q => `<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="1.4" fill="var(--surface)" stroke="${col}" stroke-width="1"/>`).join('') : '')
       + `<circle cx="${X(L[0]).toFixed(1)}" cy="${Y(L[1]).toFixed(1)}" r="2" fill="${col}"/></svg>`; };
-  const card = (sp, faded, nm, big, lines) => `<div style="display:flex;gap:7px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-width:0"><span style="display:flex${faded ? ';opacity:.5' : ''}">${sp}</span><div style="min-width:0;flex:1;line-height:1.3">`
-    + `<div style="font-size:13px;white-space:nowrap">${nm}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${big}</div>${lines.map(t => `<div class="muted" style="font-size:10.5px;white-space:nowrap">${t}</div>`).join('')}</div></div>`;
+  const card = (sp, faded, nm, big, lines) => `<div style="display:flex;gap:5px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-width:0"><span style="display:flex${faded ? ';opacity:.5' : ''}">${sp}</span><div style="min-width:0;flex:1;line-height:1.3">`
+    + `<div style="font-size:13px;white-space:nowrap">${nm}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${big}</div>${lines.map(t => `<div class="muted" style="font-size:clamp(9px, 2.6vw, 10.5px);white-space:nowrap">${t}</div>`).join('')}</div></div>`;
   const grid = (cs) => `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px">${cs.join('')}</div>`;
   const nmOf = (x) => `<b>${x[5]}</b><span class="muted" style="font-size:10px"> ${x[8]}${x[10] === 59 ? ' 59㎡' : x[6] ? ' 평당' : ''}</span>`;
   const head = (rows, val, extra) => { const gs = (f) => [...new Set(rows.filter(r => val(r) != null && f(val(r))).map(r => r[8]))].join('·'), n = (f) => rows.filter(r => val(r) != null && f(val(r))).length;
@@ -2551,12 +2551,11 @@ function drawFlowTab() {
     const NMR = Object.fromEntries(Object.entries(NMAP).map(([no, sq]) => [sq, no])), dd = (d) => d ? `${+d.slice(5, 7)}.${+d.slice(8, 10)}` : '';
     const old = (d) => !d || (t0 - new Date(d).getTime()) / 864e5 > 14;
     $('#flTop').innerHTML = grid(AR.map(({ x, sq, a }, i) => { const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1);
-      if (!a) return card(spark([], '', ''), false, nmOf(x), '<span class="muted" style="font-size:12px;font-weight:400">저장 없음</span>', []);
+      if (!a) return card(spark([], '', ''), false, nmOf(x), '<span class="muted" style="font-size:12px;font-weight:400">저장 없음</span>', ['시작 – · 매물 –']);
       const c = a.cs, P = a.ser.map(q => [new Date(q[0]).getTime(), q[1][0]]), t1 = P[P.length - 1][0];   // 가로 = 팔로잉 시작 → 마지막 저장(모든 단지 왼쪽 끝 = 같은 시작 날)
       return card(spark(P, colOf(c), 'fla' + i, P[0][0], t1, true), false, nmOf(x),
         `${f(a.lo)} <span class="${clsOf(c)}" style="font-size:12px;font-weight:600">${c == null ? '<span class="muted" style="font-weight:400;font-size:11px">시작</span>' : sgn(c, 1)}</span>`,
-        [`매물 ${a.n}${a.cn ? ` <span class="${a.cn > 0 ? 'dn' : 'up'}">${a.cn > 0 ? '+' : ''}${a.cn}</span>` : ''}${old(a.d) ? ` · <span style="color:var(--warn)">${dd(a.d)}</span>` : ''}`,
-         `시작 ${f(a.f0)}`]); }));   // 2026-11-30 사용자: 갭 대신 팔로잉 시작 가격
+        [`시작 ${f(a.f0)} · 매물 ${a.n}${a.cn ? `<span class="${a.cn > 0 ? 'dn' : 'up'}">${a.cn > 0 ? '+' : ''}${a.cn}</span>` : ''}`]); }));   // 2026-11-30 사용자: 실거래 카드와 높이 맞추게 한 줄(저장 날짜는 아래 '호가 저장할 단지')
     head(AR.map(r => [...r.x.slice(0, 8), r.x[8], r.a]), (r) => r[9] && r[9].cs, `<br>${mt(`시작보다 매물 늘어난 곳 ${AR.filter(r => r.a && r.a.cn > 0).length}곳`)}`);
     // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색('동네 단지이름 아파트', 괄호 동 번호 빼야 부동산 칸이 뜸 — 2026-11-30 사용자 화면)
     const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
