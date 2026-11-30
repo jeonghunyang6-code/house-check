@@ -2501,30 +2501,36 @@ function drawFlowTab() {
   $('#flMode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-flmode', b.dataset.v); drawFlowTab(); };
   const guTd = (sp) => sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12.5px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>';
   const hd = '<span style="display:block;text-align:left;padding-left:6px">동네</span>';
-  const p1 = (v) => sgn(v, Math.abs(v) < 1 ? 1 : 0);
-  if (mode === 'a') {   // 호가 표(2026-11-30 사용자: 호가는 표로): 동네마다 저장한 단지 하나(대장 먼저)의 하단, 최근 저장 vs 3주 이상 앞선 저장
+  const p1 = (v) => sgn(v, Math.abs(v) < 1 ? 1 : 0), mt = (t) => `<span class="muted" style="font-weight:400;font-size:12px">${t}</span>`;
+  const colOf = (c) => c > 1 ? 'var(--up2)' : c < -1 ? 'var(--dn2)' : 'var(--ink-3)', clsOf = (c) => c > 1 ? 'up' : c < -1 ? 'dn' : '';
+  // 카드 그래프(2026-11-30 사용자: 시세 카드처럼, 토스처럼 아래 그라데이션). P = [[x, y]], x0·x1 = 가로 범위
+  const spark = (P, col, id, x0, x1) => { const W = 50, H = 32; if (!P.length) return `<svg width="${W}" height="${H}" style="flex:none" aria-hidden="true"></svg>`;
+    const ys = P.map(q => q[1]), lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1, X = (v) => 1 + (W - 4) * (v - x0) / (x1 - x0 || 1), Y = (v) => H - 3 - (H - 6) * (v - lo) / rg;
+    const pt = P.map(q => `${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`), L = P[P.length - 1];
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="flex:none;overflow:visible" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`
+      + (P.length > 1 ? `<polygon points="${X(P[0][0]).toFixed(1)},${H} ${pt.join(' ')} ${X(L[0]).toFixed(1)},${H}" fill="url(#${id})"/><polyline points="${pt.join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>` : '')
+      + `<circle cx="${X(L[0]).toFixed(1)}" cy="${Y(L[1]).toFixed(1)}" r="2" fill="${col}"/></svg>`; };
+  const card = (sp, faded, nm, big, lines) => `<div style="display:flex;gap:7px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-width:0"><span style="display:flex${faded ? ';opacity:.5' : ''}">${sp}</span><div style="min-width:0;flex:1;line-height:1.3">`
+    + `<div style="font-size:13px;white-space:nowrap">${nm}</div><div style="font-size:15px;font-weight:700;white-space:nowrap">${big}</div>${lines.map(t => `<div class="muted" style="font-size:10.5px;white-space:nowrap">${t}</div>`).join('')}</div></div>`;
+  const grid = (cs) => `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px">${cs.join('')}</div>`;
+  const nmOf = (x) => `<b>${x[5]}</b><span class="muted" style="font-size:10px"> ${x[8]}${x[10] === 59 ? ' 59㎡' : x[6] ? ' 평당' : ''}</span>`;
+  const head = (rows, val, extra) => { const gs = (f) => [...new Set(rows.filter(r => val(r) != null && f(val(r))).map(r => r[8]))].join('·'), n = (f) => rows.filter(r => val(r) != null && f(val(r))).length;
+    $('#flBandHead').innerHTML = `<span class="dn">하락 ${n(v => v < -1)}곳</span> ${mt(gs(v => v < -1))}<br><span class="up">상승 ${n(v => v > 1)}곳</span> ${mt(gs(v => v > 1))}${extra || ''}`; };   // 2026-11-30 사용자: 하락·상승 각 줄에 구
+  if (mode === 'a') {   // 호가 카드(2026-11-30 사용자: 실거래 탭과 같은 양식): 동네마다 저장한 단지 하나(대장 먼저)의 하단
     const AR = RP.map(x => { const sq = (x[9] || []).find(q => askLow(q, x[10], x[6])), a = sq ? askLow(sq, x[10], x[6]) : null; return { x, sq, a }; });
     const NMR = Object.fromEntries(Object.entries(NMAP).map(([no, sq]) => [sq, no])), dd = (d) => d ? `${+d.slice(5, 7)}.${+d.slice(8, 10)}` : '';
     const old = (d) => !d || (t0 - new Date(d).getTime()) / 864e5 > 14;
-    // 실거래 갭 = 호가 하단 ÷ 그 단지 3개월 이동 중앙값(저장한 달, 없으면 그 앞 달) − 1. 거래 3건 미만은 흐리게. 크기보다 방향(← 4주 전)
+    // 실거래 갭 = 호가 하단 ÷ 그 단지 3개월 이동 중앙값(저장한 달, 없으면 그 앞 달) − 1, ← 4주 전 저장 때 갭. 크기보다 방향
     const dealAt = (x, sq, d) => { const r = (x[11] || {})[sq] || [], ym = d.slice(0, 4) + d.slice(5, 7); let v = null; for (const q of r) if (q[0] <= ym) v = q; return v; };
-    // 작은 그래프(2026-11-30 사용자: 호가도 추세): 저장마다 하단, 가로 = 날짜(최근 6개월 칸), 1번뿐이면 점 + '1회'. 마지막 저장 2주 넘으면 주황 날짜
-    const mini = (P, col, stale) => { const W = 64, H = 16, t = P.map(q => new Date(q[0]).getTime()), t1 = t[t.length - 1], tb = t1 - 182 * 864e5;
-      const ys = P.map(q => q[1][0]), lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1, X = (v) => 1 + (W - 4) * (v - tb) / (t1 - tb), Y = (v) => H - 2 - (H - 4) * (v - lo) / rg;
-      const pt = P.map((q, i) => `${X(t[i]).toFixed(1)},${Y(q[1][0]).toFixed(1)}`).join(' '), L = P[P.length - 1];
-      return `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible;vertical-align:middle" aria-hidden="true"><line x1="1" y1="${H - 0.5}" x2="${W - 3}" y2="${H - 0.5}" stroke="var(--line)" stroke-width="1"/>`
-        + `${P.length > 1 ? `<polyline points="${pt}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"/>` : ''}<circle cx="${X(t1).toFixed(1)}" cy="${Y(L[1][0]).toFixed(1)}" r="1.8" fill="${col}"/></svg>`
-        + `${P.length < 2 ? '<span class="muted" style="font-size:10px">1회</span>' : ''}${stale ? `<span style="font-size:10px;color:var(--warn)">${dd(L[0])}</span>` : ''}</span>`; };
     const gap = (x, sq, d, v) => { const r = d && dealAt(x, sq, d); return r && v ? [(v / r[1] - 1) * 100, r[2]] : null; };
-    $('#flTop').innerHTML = tb0(['구', hd, '지금', '4주', '갭', '매물'], AR.map(({ x, sq, a }, i) => { const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1);
-      const gn = a && gap(x, sq, a.d, a.lo), ge = a && gap(x, sq, a.ed, a.e);
-      const col = a && a.chg > 1 ? 'var(--up2)' : a && a.chg < -1 ? 'var(--dn2)' : 'var(--ink-3)';
-      return `<tr>${guTd(span(i))}<td style="white-space:normal;text-align:left;padding-left:6px"><b>${x[5]}</b>${x[10] === 59 ? ' <span class="muted" style="font-size:10.5px">59㎡</span>' : py ? ' <span class="muted" style="font-size:10.5px">평당</span>' : ''}<br>${a ? mini(a.ser, col, old(a.d)) : '<span class="muted" style="font-size:10.5px">저장 없음</span>'}</td>`
-        + `${td(a ? `<b>${f(a.lo)}</b>` : '–', 1)}${td(a && a.chg != null ? p1(a.chg) : '–', 1, a && a.chg > 1 ? 'up' : a && a.chg < -1 ? 'dn' : '')}`
-        + `${td(gn ? `<span${gn[1] < 3 ? ' style="opacity:.5"' : ''}>${p1(gn[0])}${ge ? `<br><span class="muted" style="font-size:10px">← ${p1(ge[0])}</span>` : ''}</span>` : '–', 1)}`
-        + `${td(a ? `${a.n}${a.dn ? `<br><span class="${a.dn > 0 ? 'dn' : 'up'}" style="font-size:10px">${a.dn > 0 ? '+' : ''}${a.dn}</span>` : ''}` : '–', 1)}</tr>`; }));
-    const up = AR.filter(r => r.a && r.a.chg > 1).length, dn = AR.filter(r => r.a && r.a.chg < -1).length, mu = AR.filter(r => r.a && r.a.dn > 0).length;
-    $('#flBandHead').innerHTML = `<span class="dn">하락 ${dn}곳</span> · <span class="up">상승 ${up}곳</span> <span class="muted nw" style="font-weight:400;font-size:12px">· 매물↑ ${mu}곳</span>`;
+    $('#flTop').innerHTML = grid(AR.map(({ x, sq, a }, i) => { const py = x[6], f = (v) => py ? (v / 1e4).toFixed(2) : (v / 1e4).toFixed(1);
+      if (!a) return card(spark([], '', ''), false, nmOf(x), '<span class="muted" style="font-size:12px;font-weight:400">저장 없음</span>', []);
+      const c = a.chg, P = a.ser.map(q => [new Date(q[0]).getTime(), q[1][0]]), t1 = P[P.length - 1][0], gn = gap(x, sq, a.d, a.lo), ge = gap(x, sq, a.ed, a.e);   // 가로 = 최근 6개월(날짜), 저장이 쌓일수록 왼쪽으로 길어짐
+      return card(spark(P, colOf(c), 'fla' + i, t1 - 182 * 864e5, t1), false, nmOf(x),
+        `${f(a.lo)} <span class="${clsOf(c)}" style="font-size:12px;font-weight:600">${c == null ? '<span class="muted" style="font-weight:400;font-size:11px">비교 전</span>' : sgn(c, 1)}</span>`,
+        [`매물 ${a.n}${a.dn ? ` <span class="${a.dn > 0 ? 'dn' : 'up'}">${a.dn > 0 ? '+' : ''}${a.dn}</span>` : ''}`,
+         `<span${gn && gn[1] < 3 ? ' style="opacity:.55"' : ''}>${gn ? `갭 ${p1(gn[0])}${ge ? ` ← ${p1(ge[0])}` : ''}` : '실거래 없음'}</span>${old(a.d) ? ` · <span style="color:var(--warn)">${dd(a.d)}</span>` : ''}`]); }));
+    head(AR.map(r => [...r.x.slice(0, 8), r.x[8], r.a]), (r) => r[9] && r[9].chg, `<br>${mt(`매물 늘어난 곳 ${AR.filter(r => r.a && r.a.dn > 0).length}곳`)}`);
     // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색
     const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
     const need = SV.filter(r => old(r.d)).length;
@@ -2532,28 +2538,14 @@ function drawFlowTab() {
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? `https://new.land.naver.com/complexes/${no}` : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 매물')}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 작은 그래프 = 저장마다 하단, 최근 6개월. 4주 = 3주 이상 앞선 저장 대비. 갭 = 호가 ÷ 그 단지 실거래 3개월 − 1(아래 ← 4주 전), 크기보다 방향을 봄. 지난 하락은 실거래 탭. 🔧 판정 없음';
-  } else {   // 실거래 카드(2026-11-30 사용자: 시세 카드처럼 작은 그래프, 토스처럼 아래 그라데이션)
-    $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년, 진한 부분 = 변화 % 구간(3달 전 → 지금, 단지별 비율). 흐린 그래프·% = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
-    const pm = ((D.v2_flow || {}).w || {}).p, pEnd = pm && pm[pm.length - 1];   // 3달 전 창 마지막 달 = % 기준점
-    const spark = (P, col, id) => { const W = 50, H = 32; if (P.length < 2) return `<svg width="${W}" height="${H}" style="flex:none" aria-hidden="true"></svg>`;
-      const ys = P.map(q => q[1]), lo = Math.min(...ys), hi = Math.max(...ys), rg = hi - lo || hi * 0.02 || 1, X = (i) => 1 + (W - 4) * i / (P.length - 1), Y = (v) => H - 3 - (H - 6) * (v - lo) / rg;
-      const pt = P.map((q, i) => `${X(i).toFixed(1)},${Y(q[1]).toFixed(1)}`), k0 = P.findIndex(q => q[0] === pEnd), k = k0 >= 0 ? k0 : Math.max(0, P.length - 4), seg = pt.slice(k);
-      return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="flex:none;overflow:visible" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`
-        + `<polyline points="${pt.slice(0, k + 1).join(' ')}" fill="none" stroke="${col}" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round"/>`
-        + `<polygon points="${X(k).toFixed(1)},${H} ${seg.join(' ')} ${X(P.length - 1).toFixed(1)},${H}" fill="url(#${id})"/><polyline points="${seg.join(' ')}" fill="none" stroke="${col}" stroke-width="1.8" stroke-linejoin="round"/>`
-        + `<circle cx="${X(P.length - 1).toFixed(1)}" cy="${Y(P[P.length - 1][1]).toFixed(1)}" r="2" fill="${col}"/></svg>`; };
-    $('#flTop').innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px">` + RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], y = x[2];
-      const cls = c > 1 ? 'up' : c < -1 ? 'dn' : '', col = c > 1 ? 'var(--up2)' : c < -1 ? 'var(--dn2)' : 'var(--ink-3)';
-      const nm = `<b>${x[5]}</b><span class="muted" style="font-size:10px"> ${x[8]}${x[10] === 59 ? ' 59㎡' : py ? ' 평당' : ''}</span>`;
-      return `<div style="display:flex;gap:7px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);min-width:0"><span style="display:flex${n && n[1] < 5 ? ';opacity:.5' : ''}">${spark(x[12] || [], col, 'flg' + i)}</span><div style="min-width:0;flex:1;line-height:1.3">`
-        + `<div style="font-size:13px;white-space:nowrap">${nm}</div>`
-        + `<div style="font-size:15px;font-weight:700;white-space:nowrap">${ev(n, py)} <span class="${cls}" style="font-size:12px;font-weight:600${n && n[1] < 5 ? ';opacity:.45' : ''}">${c == null ? '–' : sgn(c, 1)}</span></div>`
-        + `<div class="muted" style="font-size:10.5px;white-space:nowrap">1년 전 ${y ? ev(y, py) : '없음'} · ${n ? n[1] : 0}건</div></div></div>`; }).join('') + '</div>';
-    { const sh = (x) => x[5] || x[0], up = RP.filter(x => chg(x) != null && chg(x) > 1).map(sh);
-      const dn = RP.filter(x => chg(x) != null && chg(x) < -1).map(sh);
-      const gs = (f) => [...new Set(RP.filter(x => chg(x) != null && f(chg(x))).map(x => x[8]))].join('·'), m = (t) => `<span class="muted" style="font-weight:400;font-size:12px">${t}</span>`;   // 2026-11-30 사용자: 하락·상승 각 줄에 구
-      $('#flBandHead').innerHTML = `<span class="dn">하락 ${dn.length}곳</span> ${m(gs(v => v < -1))}<br><span class="up">상승 ${up.length}곳</span> ${m(gs(v => v > 1))}`; }
+    $('#flSrc').textContent = '호가 = 매매 싼 쪽 3개 가운데 값(억). 그래프 = 저장마다 하단, 최근 6개월. % = 4주 전(3주 이상 앞선 저장) 대비. 갭 = 호가 ÷ 그 단지 실거래 3개월 − 1(← 4주 전), 크기보다 방향을 봄. 저장 2주 넘으면 날짜. 🔧 판정 없음';
+  } else {   // 실거래 카드: 그래프 = 묶음 1년, 숫자 = 3달 전 → 지금(2026-11-30 사용자: 아래 줄은 3달 전)
+    $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년. % = 3달 전 대비(단지별 비율). 흐린 그래프·% = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
+    $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[12] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
+      return card(spark(P, colOf(c), 'flg' + i, 0, Math.max(1, P.length - 1)), few, nmOf(x),
+        `${ev(n, py)} <span class="${clsOf(c)}" style="font-size:12px;font-weight:600${few ? ';opacity:.45' : ''}">${c == null ? '–' : sgn(c, 1)}</span>`,
+        [`3달 전 ${p ? ev(p, py) : '없음'} · ${n ? n[1] : 0}건`]); }));
+    head(RP.map(x => [...x.slice(0, 8), x[8], chg(x)]), (r) => r[9]);
   }
   // ③ 시나리오 점검(2026-11-29 사용자): 하락이 우리 가격대까지 번지는지 4신호. 켜짐 = 예
   { const median = (a) => { const v = [...a].sort((p, q) => p - q), h = v.length >> 1; return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2; };
