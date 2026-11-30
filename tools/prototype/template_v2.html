@@ -2068,7 +2068,9 @@ function lzc(u) { const K = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy
   if (w !== '') emit();
   put(2, nb); for (;;) { val <<= 1; if (pos === 5) { out.push(K.charAt(val)); break; } pos++; }
   return out.join(''); }
-const finLandUrl = (no) => 'https://fin.land.naver.com/map?zoom=16&tradeTypes=A1&layer=' + encodeURIComponent(lzc(JSON.stringify([{ id: 'complex_detail', params: { complexId: +no }, searchParams: { tab: 'article', articleTradeTypes: 'A1' }, returnable: true }])));
+// 거래 종류: A1 매매·B1 전세·B2 월세·B3 단기임대 모두(2026-11-30 사용자: 전세 물량도 모아 두기). 여러 개는 '-' 로 이음(네이버 주소 tradeTypes=A1-B1 과 같은 방식)
+const FIN_TT = 'A1-B1-B2-B3';
+const finLandUrl = (no) => `https://fin.land.naver.com/map?zoom=16&tradeTypes=${FIN_TT}&layer=` + encodeURIComponent(lzc(JSON.stringify([{ id: 'complex_detail', params: { complexId: +no }, searchParams: { tab: 'article', articleTradeTypes: FIN_TT }, returnable: true }])));
 const flowRep = () => ((D.v2_flow || {}).lead || []).map(x => (x[8] || [])[0]).filter(Boolean);   // 흐름 칸 '호가 저장할 단지'(동네마다 대장 1곳)
 function askLadder(seq) {   // ① 호가 매물 맨 위: 저장 매물 하나하나를 급매선·기준·설명 가능선 위에(○ = 지난 저장보다 내림)
   const ref = cxRef(seq), r = areaRow(seq), a = ref && r && asksOf(seq, r.ag); if (!a || !a.xs.length) return '';
