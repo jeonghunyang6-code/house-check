@@ -13,8 +13,21 @@
   const L = document.body.innerText.split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const TY = /^(매매|전세|월세)$/, PR = /^(매매|전세|월세)\s*([0-9][0-9억만,\s/]*?)\s*(?:~.*|\s*(?![억만])[가-힣]{1,4})?$/, NUM = /^[0-9][0-9억만,\s/]*(?:~.*)?$/;
   const q = new URLSearchParams(location.search), href = location.pathname + location.search;
+  /* 2026-11-30 지도 화면 fin.land.naver.com/map 은 단지 번호가 주소 layer= 안에 압축돼 있다(lz-string 주소용, 풀면 [{"id":"complex_detail","params":{"complexId":142155}}]) → 풀어서 읽음 */
+  const lzu = (s) => { const K = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$'; s = s.replace(/ /g, '+');
+    const v = (i) => K.indexOf(s.charAt(i)); let val = v(0), pos = 32, idx = 1;
+    const rd = (n) => { let b = 0; for (let p = 1, k = 0; k < n; k++, p <<= 1) { const r = val & pos; pos >>= 1; if (!pos) { pos = 32; val = v(idx++); } if (r) b |= p; } return b; };
+    const D = [0, 1, 2]; let en = 4, ds = 4, nb = 3, w, c, e; const out = [];
+    const t = rd(2); if (t === 2) return ''; c = String.fromCharCode(rd(t ? 16 : 8)); D[3] = c; w = c; out.push(c);
+    for (;;) { if (idx > s.length) return ''; c = rd(nb);
+      if (c === 2) return out.join('');
+      if (c < 2) { D[ds++] = String.fromCharCode(rd(c ? 16 : 8)); c = ds - 1; en--; }
+      if (!en) { en = 1 << nb; nb++; }
+      if (D[c] != null && c > 2) e = D[c]; else if (c === ds) e = w + w.charAt(0); else return null;
+      out.push(e); D[ds++] = w + e.charAt(0); en--; w = e; if (!en) { en = 1 << nb; nb++; } } };
+  const layerNo = () => { try { const ly = q.get('layer'); if (!ly) return null; const j = JSON.parse(lzu(ly) || '[]'); const f = (Array.isArray(j) ? j : [j]).map(x => x && x.params && x.params.complexId).filter(Boolean); return f.length ? String(f[f.length - 1]) : null; } catch (e) { return null; } };
   const no = (location.pathname.match(/complexes\/(\d+)/) || [])[1] || q.get('complexNumber') || q.get('complexNo') || q.get('complex')
-    || (href.match(/complex(?:es|No|Number)?[=/](\d+)/i) || [])[1] || null;
+    || (href.match(/complex(?:es|No|Number)?[=/](\d+)/i) || [])[1] || layerNo() || null;
   /* 2026-11-09 옛 화면 new.land '아파트83A-2/59m²'(래미안솔베뉴 84건 중 51건) 의 '-2' 를 공급면적으로 읽던 것 → 주택형 뒤 '-숫자' 는 건너뜀.
      전용면적: 새 화면 '아파트116B1㎡ (전용84.62B1)'(2026-11-03, 'B1㎡' 의 1 을 면적으로 읽던 것) > '공급/전용㎡' 작은 값 > 'N㎡' > 주택형 '84A'. '평' 단위 화면이면 ㎡ 로 */
   const area = (w) => { let v = null; const e = w.match(/(?:^|[^/])전용\s*(?:면적)?\s*(\d+(?:\.\d+)?)/); if (e) v = +e[1];
