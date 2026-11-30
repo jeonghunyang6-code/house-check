@@ -682,7 +682,12 @@ function chips(id, opts, cur, cb, lab, disp) {   // lab = 줄 이름표, disp = 
   if (box.classList.contains('one')) { const f = () => { box.classList.toggle('ovf', box.scrollWidth > box.clientWidth + 1); box.classList.toggle('end', box.scrollLeft + box.clientWidth >= box.scrollWidth - 2); };
     box.addEventListener('scroll', f, { passive: true }); new ResizeObserver(f).observe(box); }
 }
-const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.hcSync) window.hcSync(k, v); } };   // 웹(build_v2.py --web)에서는 서버에도 저장
+/* 2026-11-30 렉: 저장 호가(v2-naver)가 1.2MB 로 커져 관심 화면(asksOf)이 읽을 때마다 JSON 을 다시 풀어 화면 여는 데 54초 → 큰 키는 푼 값을 기억(store.set·다른 탭 저장 때 지움).
+   v2-naver 를 고치는 곳은 모두 store.set 으로 다시 저장한다(saveAsk·직접 입력·단지 번호 바뀜) */
+const STORE_CACHE = new Set(['v2-naver']);
+const store = { _c: new Map(), get(k, d) { if (this._c.has(k)) return this._c.get(k) ?? d; try { const v = JSON.parse(localStorage.getItem(k)); if (STORE_CACHE.has(k)) this._c.set(k, v); return v ?? d; } catch (e) { return d; } },
+  set(k, v) { this._c.delete(k); try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.hcSync) window.hcSync(k, v); } };
+addEventListener('storage', (e) => { if (e.key == null) store._c.clear(); else store._c.delete(e.key); });   // 웹(build_v2.py --web)에서는 서버에도 저장
 const S = D.signals || {};
 const dt = (s) => s ? s.slice(2).replace(/-/g, '.') : '';
 const YEAR = +D.asof.slice(0, 4);
