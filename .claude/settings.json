@@ -1,5 +1,8 @@
 {
-  "enabledMcpjsonServers": ["rea"],
+  "enabledMcpjsonServers": [
+    "rea",
+    "richgo"
+  ],
   "hooks": {
     "SessionStart": [
       {

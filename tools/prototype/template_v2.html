@@ -525,6 +525,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="card" id="dRmCard" hidden><h2>정비 진행 현황 <small>재건축·리모델링</small></h2><div id="dRemodel"></div></div>
       <div class="card" id="dAuthCard" hidden><h2>작가 기준 점검 <small id="dAuthSub"></small></h2><div id="dAuth"></div>
         <p class="src">전고점 21.01~22.06 · 저점 22.07~23.06 기준. 판정이 아니라 참고예요.</p></div>
+      <div class="card" id="dRivalCard" hidden><h2>라이벌 격차 <small id="dRivalSub"></small></h2><p id="dRivalHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRival"></div>
+        <p class="src">격차 = 이 단지 ÷ 라이벌 − 1(반기 실거래 중간값). 평소 = 지난 반기들, 지금 = 이번 반기. 라이벌 = 같은 생활권·시세 ±7%·500세대+. 격차가 평소보다 줄면 이 단지가 덜 올랐거나 더 빠진 것. 송희구 L16(같은 생활권 대체 단지)과 같이 보기. 🔧 판정 없음</p></div>
     </div>
   </section>
 
@@ -1341,6 +1343,20 @@ function authHtml(seq, then) {
   } else if (!ok) h += '<p class="muted" style="margin:8px 0 0;font-size:12.5px">생활권 대비·주변 시세·바로 위 급지·거래는 비밀 문구로 연 화면에서 보여요.</p>';
   return h;
 }
+/* 라이벌 격차(2026-12-02 사용자, 리치고 '라이벌 레이스' 참고): /api/metrics 의 rv(작가 기준 점검과 같은 요청·비밀 문구). 반기 거래가 적으면 흔들림 → 건수 함께 */
+function drawRival(seq) {
+  const r = areaRow(seq), m = r && (AUM[seq] || []).find(z => z.area_group === r.ag), rv = (m && m.rv) || [];
+  $('#dRivalCard').hidden = !rv.length; if (!rv.length) return;
+  const nm = (n) => n.replace(/\s*아파트$/, '').replace(/^미사강변\s*/, ''), half = (h) => `${h.slice(2, 4)} ${h.endsWith('H1') ? '상반기' : '하반기'}`, pct = (v) => (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+  const dd = rv.map(x => x[2] - x[1]), avg = dd.reduce((a, b) => a + b, 0) / dd.length;
+  $('#dRivalSub').textContent = `${r.ag}㎡ · 반기 실거래 중간값`;
+  $('#dRivalHead').innerHTML = (avg < -1 ? '<span class="dn">라이벌보다 싸지는 중</span>' : avg > 1 ? '<span class="up">라이벌보다 비싸지는 중</span>' : '평소 격차대로')
+    + ` <span class="muted" style="font-weight:400;font-size:12px">· 라이벌 ${rv.length}곳</span>`;
+  const th = (h, i) => `<th style="white-space:nowrap;text-align:${i ? 'right' : 'left'}">${h}</th>`, td = (x, i, c) => `<td style="text-align:${i ? 'right' : 'left'}"${c ? ` class="${c}"` : ''}>${x}</td>`;
+  $('#dRival').innerHTML = `<table class="per" style="width:100%"><tr>${['라이벌', '평소', '지금', '변화'].map(th).join('')}</tr>`
+    + rv.map(([n, u, w, h, nr, nm2]) => { const d = w - u;
+      return `<tr>${td(`<b>${escA(nm(n))}</b><br><span class="muted" style="font-size:10.5px">${half(h)} ${nr}건 · 이 단지 ${nm2}건</span>`, 0)}${td(pct(u), 1)}${td(`<b>${pct(w)}</b>`, 1)}${td(`${d > 0 ? '+' : ''}${d.toFixed(1)}%p`, 1, d > 1 ? 'up' : d < -1 ? 'dn' : '')}</tr>`; }).join('') + '</table>';
+}
 function priceHtml(seq) {
   const ref = cxRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA;
   if (!ref) return '';
@@ -1979,7 +1995,7 @@ function drawDaily() {
     || `<p class="muted">최근 ${SPN} 거래가 없습니다.</p>`;
   if (RGM) $('#dDeals').insertAdjacentHTML('beforeend', '<p class="src" style="margin-top:6px">계약 60일 넘게 등기 전(노랑)이면 잔금 전이거나 해제됐을 수 있어요.</p>');
   drawAsks(); drawMap(seq); $('#dDev').innerHTML = devHtml(seq); $('#dFacts').innerHTML = factsHtml(seq); { const h = remodelHtml(seq); $('#dRemodel').innerHTML = h; $('#dRmCard').hidden = !h; }
-  { const h = authHtml(seq, () => { if (dSeq === seq) drawDaily(); }); $('#dAuth').innerHTML = h; $('#dAuthCard').hidden = !h; $('#dAuthSub').textContent = areaRow(seq) ? `${areaRow(seq).ag}㎡` : ''; }   // 2026-11-21 사용자: 상세 탭 맨 아래
+  { const h = authHtml(seq, () => { if (dSeq === seq) drawDaily(); }); $('#dAuth').innerHTML = h; $('#dAuthCard').hidden = !h; drawRival(seq); $('#dAuthSub').textContent = areaRow(seq) ? `${areaRow(seq).ag}㎡` : ''; }   // 2026-11-21 사용자: 상세 탭 맨 아래
   { const h = priceHtml(seq), r = areaRow(seq); $('#dPrice').innerHTML = h; $('#dPriceCard').hidden = !h; $('#dPriceSub').textContent = r ? `${r.ag}㎡ · 작가 기준` : ''; }
 }
 /* 호가: 네이버 부동산 '호가 저장' 버튼(tools/pc/naver_ask_bookmarklet.js) 붙여넣기 + 직접 기록. 단지 → 날짜 → 매물 목록 */
