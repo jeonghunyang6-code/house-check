@@ -318,6 +318,14 @@ out['v2_poi'] = {
 _eix = {r['school_id']: i for i, r in enumerate(select(db, "SELECT school_id FROM elem_school ORDER BY school_id"))}
 # 상세 지도를 열 수 있는 단지(v2_info·v2_srch)만 — 전부 넣으면 첫 화면 데이터가 약 90KB(압축) 늘어남
 _open = set(out['v2_info']) | {r[0] for r in out['v2_srch']}
+# 공시가격(2026-12-04 사용자: 계획 탭 '해마다 내는 세금'): {단지: [[면적군, 공시가격 중앙값(만원)], …]} — 59·84 언저리(57~62, 82~86)만.
+# 원자료 = 국토부 주택 공시가격(공공데이터포털 3073746, jobs/gongsi.py → complex_gongsi 0091), 가장 최근 해
+_gy = select(db, "SELECT max(year) y FROM complex_gongsi")
+out['v2_gongsi'] = {'_y': _gy[0]['y'] if _gy else None}   # '_y' = 공시 기준 해
+for r in select(db, f"SELECT apt_seq, area_group ag, med_10k FROM complex_gongsi WHERE year = {int(out['v2_gongsi']['_y'] or 0)} "
+                    "AND (area_group BETWEEN 57 AND 62 OR area_group BETWEEN 82 AND 86) ORDER BY apt_seq, area_group"):
+    if r['apt_seq'] in _open:
+        out['v2_gongsi'].setdefault(r['apt_seq'], []).append([r['ag'], r['med_10k']])
 out['v2_elemz'] = {r['apt_seq']: _eix[r['sid']] for r in select(db, "SELECT apt_seq, elem_assigned->0->>'id' sid FROM complexes WHERE elem_assigned IS NOT NULL")
                    if r['sid'] in _eix and r['apt_seq'] in _open}
 # 단지 → 학교군 안 가장 가까운 중학교(complexes.mid_near 첫째)의 v2_poi.mid 순번. 서울 등은 학교군 안 추첨이라 '배정'이 아니라 '가까운'

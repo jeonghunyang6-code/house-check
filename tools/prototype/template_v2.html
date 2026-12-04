@@ -555,6 +555,11 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div id="pWhenTab"></div>
         <p class="src">대출·금리·소득은 찾기 탭 '내 예산' 값. 월 상환은 원리금 균등 첫 달, 소득 40% 넘으면 은행 DSR 심사에서 막힐 수 있어요. '오르면' = 지난 1년 흐름이 이어진다는 가정.</p>
       </div>
+      <div class="card" id="pTax">
+        <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
+        <div id="pTaxBody"></div>
+        <p class="src" id="pTaxSrc"></p>
+      </div>
       <div class="card">
         <h2>기다림 비용 <small>지난 1년 흐름 그대로라면</small></h2>
         <div class="seg" id="waitSeg"><button type="button" data-v="6" aria-pressed="false">6개월</button><button type="button" data-v="12" aria-pressed="true">1년</button><button type="button" data-v="18" aria-pressed="false">1년 반</button><button type="button" data-v="24" aria-pressed="false">2년</button></div>
@@ -1447,6 +1452,41 @@ $('#pSave').value = (store.get('v2-plan', {}) || {}).save ?? 250;
   show(cur); }
 $('#pSave').addEventListener('input', () => { store.set('v2-plan', { ...(store.get('v2-plan', {}) || {}), save: $('#pSave').value }); drawWhen(); });
 watchChanged.push(drawWhen);
+/* 해마다 내는 세금(2026-12-04 사용자 '2번 반영'): 관심 단지 공시가격(D.v2_gongsi, 국토부 주택 공시가격 단지·면적군 중앙값)으로
+   1세대 1주택 재산세(+도시지역분·지방교육세)와 종부세 해당 여부. 손 관리 사실, 출처 2곳+:
+   - 공정시장가액비율 공시가 3억 이하 43%·6억 이하 44%·초과 45%(2026): 파이낸셜뉴스 2026-04-21(202604211810276742), taxtimes.co.kr 274811
+   - 1주택 특례세율(공시가 9억 이하) 0.05·0.1·0.2·0.35%, 일반 0.1·0.15·0.25·0.4%: 지방세법 제111조·제111조의2
+   - 도시지역분 과표 0.14%(서울시 안내), 지방교육세 재산세 20%. 공시가 6억 → 78.72만 = 계산나라 예시와 같음(2026-12-04 대조)
+   - 종부세 1주택 기본공제 실거주 14억·비거주 12억: 2026-12-02 국회 통과(collector/policy.py S_2026_12_TAX 외 3곳) */
+function propTax(g) {   // 공시가격(만원) → 재산세 + 도시지역분 + 지방교육세(만원). 세부담상한 빼고
+  const b = g * (g <= 30000 ? .43 : g <= 60000 ? .44 : .45);
+  const t = g <= 90000 ? (b <= 6000 ? b * .0005 : b <= 15000 ? 3 + (b - 6000) * .001 : b <= 30000 ? 12 + (b - 15000) * .002 : 42 + (b - 30000) * .0035)
+    : (b <= 6000 ? b * .001 : b <= 15000 ? 6 + (b - 6000) * .0015 : b <= 30000 ? 19.5 + (b - 15000) * .0025 : 57 + (b - 30000) * .004);
+  return t * 1.2 + b * .0014;
+}
+function gongsiOf(seq) {   // 기준 평형(areaRow 대표 면적군)과 같은 면적군, 없으면 같은 띠(59 = 57~62, 84 = 82~86)에서 가장 가까운 것
+  const L = (D.v2_gongsi || {})[seq]; if (!L) return null;
+  const r = areaRow(seq), want = r ? r.ag : +AREA, band = AREA === '59' ? [57, 62] : [82, 86];
+  const c = L.filter(([ag]) => ag >= band[0] && ag <= band[1]).sort((x, y) => Math.abs(x[0] - want) - Math.abs(y[0] - want));
+  return c.length ? c[0][1] : null;
+}
+function drawTax() {
+  const rows = [...watch].map(s => { const g = gongsiOf(s); return g ? { nm: cxName(s).replace(/아파트$/, ''), g, t: propTax(g) } : null; }).filter(Boolean).sort((a, b) => a.g - b.g);
+  const miss = [...watch].length - rows.length, J = 140000, J2 = 120000;
+  $('#pTaxSub').textContent = `1주택 실거주 · ${AREA}㎡`;
+  const jong = (g) => g > J ? '<b class="up">대상</b>' : g > J2 ? '없음*' : '<span class="muted">없음</span>';
+  const tr = (r) => `<tr><td>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}</td><td>${eok(r.g)}</td><td>${Math.round(r.t)}만</td><td>${jong(r.g)}</td><td><b>${Math.round(r.t / 12)}만</b></td></tr>`;
+  const head = '<tr><th>관심 단지</th><th>공시가격</th><th>재산세</th><th>종부세</th><th>한 달</th></tr>';
+  $('#pTaxBody').innerHTML = rows.length
+    ? `<p class="rmnext" style="margin:2px 0 6px">재산세 한 해 <b>${Math.round(rows[0].t)}만~${Math.round(rows[rows.length - 1].t)}만 원</b> · 종부세 ${rows.some(r => r.g > J) ? `<b class="up">${rows.filter(r => r.g > J).length}곳 대상</b>` : '모두 없음'}</p>`
+      + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}</table>`
+      + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}</table></details>` : '')
+    : '<p class="muted">관심 단지(♡)에 공시가격 자료가 있어야 계산해요.</p>';
+  $('#pTaxSrc').textContent = `공시가격 = 국토부 ${(D.v2_gongsi || {})._y || ''}년 1월 1일 공시가격, 같은 평형 호들의 중앙값, 층·향에 따라 달라요. 재산세 = 1세대 1주택 특례세율 + 도시지역분 + 지방교육세(세부담상한 빼고, 7·9월 반씩). `
+    + `종부세 = 실거주 1주택 공제 14억(2026-12-02 국회 통과, '내년부터'라는 기사 기준·법 본문 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? ', * 12억 넘음: 실거주가 아니면 대상' : '')
+    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss > 0 ? ` 공시가격 못 찾은 단지 ${miss}곳은 뺐어요.` : '');
+}
+watchChanged.push(drawTax);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:
    - 토허 허가 신청 → 허가 → 계약 → 잔금 → 등기, 무허가 계약은 무효·처벌: 서울시 주택분야 누리집(news.seoul.go.kr/citybuild/?p=512421), 비즈워치 2025-03-28, 다음(뉴스1) 2025-03-29
    - 등기일부터 2년 실거주, 그동안 임대·매도 불가(세입자 있으면 전세 끝난 뒤에야 실거주): 비즈워치 2025-03-28, 다음 2025-03-29, 서울시 누리집
@@ -2730,6 +2770,6 @@ function drawPeriods() {
 document.getElementById('perKind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; perSt.kind = b.dataset.v;
   document.querySelectorAll('#perKind button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawPeriods(); });
 watchChanged.push(drawPeriods);
-syncArea(); drawWatch(); window.runBudget(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawDrops(); drawRise(); drawWhen();
+syncArea(); drawWatch(); window.runBudget(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawDrops(); drawRise(); drawWhen(); drawTax();
 if (location.hash.startsWith('#ask=')) importAskHash(); else go((location.hash || '').slice(1) || store.get('v2-tab', 'home'));
 </script>
