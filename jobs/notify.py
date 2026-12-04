@@ -3,7 +3,7 @@
     python -m jobs.notify daily     # 매일 수집(daily-snapshot) 끝난 뒤: 관심 단지 새 실거래(급매·신고가 표시). 없으면 안 보냄
     python -m jobs.notify weekly    # 금요일 19시: 서울·경기·수도권 주간 매매 변동, 관심 단지 이번 주 거래, 정책 후보
     python -m jobs.notify test      # 연결 확인 한 줄
-    python -m jobs.notify flowask   # 토요일 오전: 흐름 칸 대장 단지 호가 저장할 때(마지막 저장 13일+ 곳이 있을 때만) — ask_remind.yml
+    python -m jobs.notify flowask   # 토요일 오전: 흐름 칸 대장 단지 호가 저장할 때(마지막 저장 12일+ 곳이 있을 때만) — ask_remind.yml
 
 관심 단지 = 웹 화면에서 ♡ 한 단지(user_state 'v2-watch2'). 급매 = 그 단지·평형 기준 시세보다 5% 이상 싸게(1층·직거래 제외),
 신고가 = 신고 당시 그 평형 최고가(prev_high_10k)보다 비싸게. 기준은 화면과 같다.
@@ -368,7 +368,7 @@ def ask_reminder(info: dict[str, dict], seqs: list[str], today) -> list[str]:
     return out
 
 
-FLOW_ASK_DAYS = 13   # 흐름 칸 대장 단지 호가는 2주마다 저장(2026-11-30 사용자). 토요일에 마지막 저장이 이보다 오래된 곳이 있으면 알림 🔧
+FLOW_ASK_DAYS = 12   # 흐름 칸 대장 단지 호가는 2주마다 저장(2026-11-30 사용자). 12-04: 13일이면 토요일 저장 뒤 3주째에 와서 12일로. 토요일에 마지막 저장이 이보다 오래된 곳이 있으면 알림 🔧
 
 
 def flow_ask(db: Db, today=None) -> str | None:

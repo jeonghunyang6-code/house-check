@@ -141,5 +141,5 @@ def test_flow_ask_due_only(monkeypatch):
     monkeypatch.setattr(N, "SITE", "")
     t = N.flow_ask(None, date(2026, 12, 13))
     assert "2/14곳" in t and "대치 은마 · 처음" in t and "압구정 현대1차 · 11/29 저장" in t and "https://x" in t
-    nv[apg] = {"2026-12-01": []}; nv[dc] = {"2026-12-12": []}
+    nv[apg] = {"2026-12-02": []}; nv[dc] = {"2026-12-12": []}   # 11일 전·1일 전 → 안 보냄(기준 12일)
     assert N.flow_ask(None, date(2026, 12, 13)) is None
