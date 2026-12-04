@@ -229,6 +229,12 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 /* 정비 진행 현황(2026-11-15 사용자 시안 확정): 단계 막대 10칸 + 지난 단계 목록 + 남은 단계 접기 */
 .rmhd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .rmhd b { font-size: 15px; }
+.evl { position: relative; margin: 6px 0 2px 8px; border-left: 2px solid var(--line); padding-left: 14px; }
+.evl > div { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 6px; padding: 4px 0; font-size: 13px; }
+.evl i { position: absolute; left: -21px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-3); box-sizing: border-box; }
+.evl .done i { background: var(--ink-3); }
+.evl .now i { background: var(--accent); border-color: var(--accent); }
+.evl .now span { color: var(--accent); font-weight: 700; }
 .rmbar { display: grid; gap: 3px; margin: 2px 0 4px; }
 .rmbar i { height: 8px; border-radius: 2px; background: var(--line); }
 .rmbar i.on { background: var(--accent); } .rmbar i.now { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
@@ -1586,6 +1592,27 @@ function factsHtml(seq) {
   // 점수·가중치·순위를 매기지 않는다(M3 📖 p.356: 실거래가가 최종 점수). 화면 문구는 2026-11-10 사용자 요청으로 뺐지만 원칙은 그대로
   return out.join('') || '<p class="muted">이 단지는 입지 자료가 없습니다.</p>';
 }
+/* 다음 이벤트 줄: [정렬값, 날짜 글, 내용, 'done'|'now'|'plan'].
+   전망 글의 '착공 목표 2027 상반기'·'개통 목표 2031~2032'·'2028-08' 꼴만 쓰고, 날짜가 없으면 '미발표'(글에 미발표) 또는 '미정'으로 맨 뒤. 취소·예타 탈락 뺌 */
+const EVRX = /(착공|개통) 목표 (\d{4})(?:-(\d{2}))?(?: ([상하])반기)?(?:~(\d{4}))?/g;
+function evLine(by, ps) {
+  const yy = (y) => String(y).slice(2), ev = [];
+  if (by) ev.push([+by, `${by}`, '준공', 'done']);
+  const now = new Date(), ny = now.getFullYear(), nm = now.getMonth() + 1;
+  ev.push([ny + (nm - 1) / 12, `${yy(ny)}.${String(nm).padStart(2, '0')}`, '지금', 'now']);
+  ps.forEach(([p, b]) => {
+    if (/취소|탈락/.test(p.status)) return;
+    const nm0 = p.name.split('(')[0].trim().split(' ').filter(w => !/[~·]/.test(w)).join(' '), st = b ? ` <span class="muted">${(b[1] / 1000).toFixed(1)}km</span>` : '';
+    if (p.status === '개통') { if (p.status_date) ev.push([+p.status_date.slice(0, 4) + (+p.status_date.slice(5, 7) - 1) / 12, `${p.status_date.slice(0, 4)}.${p.status_date.slice(5, 7)}`, `${nm0} 개통${st}`, 'done']); return; }
+    const ms = [...(p.outlook || '').matchAll(EVRX)];
+    if (!ms.length) { ev.push([9999, /미발표/.test(p.outlook || '') ? '미발표' : '미정', `${nm0} 개통${st}`, 'plan']); return; }
+    ms.forEach(m => ev.push([+m[2] + (m[3] ? (+m[3] - 1) / 12 : m[4] === '하' ? 0.5 : m[4] === '상' ? 0 : 0.99) - (m[1] === '착공' ? 0.001 : 0),
+      `${yy(m[2])}${m[3] ? '.' + m[3] : ''}${m[4] ? ` ${m[4]}반기` : ''}${m[5] ? '~' + yy(m[5]) : ''}`, `${nm0} ${m[1]}${m[1] === '개통' ? st : ''}`, 'plan']));
+  });
+  ev.sort((a, c) => a[0] - c[0]);
+  return `<div class="evl">${ev.map(([, d, t, k]) => `<div class="${k}"><i></i><b>${d}</b><span>${t}</span></div>`).join('')}</div>`
+    + `<p class="src">앞으로 날짜는 모두 목표(언론사 2곳 이상 확인한 전망 글, 늦어질 수 있음). km = 가장 가까운 역까지(가칭 역 포함). 역 1.5km 안(같은 시군구는 3km 안) 사업. 학교 개교는 아직 자료 없음</p>`;
+}
 function devHtml(seq) {
   const inf = infoOf(seq), rc = inf[1] || (main(seq) || {}).rc, umd = inf[2] || (main(seq) || {}).umd, la = inf[3], lo = inf[4];
   let near = (D.v2_proj || []).map(p => {
@@ -1598,16 +1625,21 @@ function devHtml(seq) {
     return { p, best, inReg };
   });
   // 역 좌표가 있으면 반경 1.5km 안만. 새 역 좌표가 없는 사업(위례신사선 등)은 같은 시군구여도 거리를 몰라 따로 흐리게
-  const far = near.filter(x => !x.best && x.inReg).map(x => x.p);
+  const far = near.filter(x => !x.best && x.inReg).map(x => x.p), nearAll = near;
   near = near.filter(x => x.best && x.best[1] <= 1500).sort((a, b) => a.best[1] - b.best[1]);
   const zones = (D.v2_redev || []).filter(z => z.rc === rc);
   const sameDong = zones.filter(z => z.umd === umd), byStage = {};
   zones.forEach(z => { byStage[z.stage] = (byStage[z.stage] || 0) + 1; });
-  return `<p style="font-weight:700;font-size:13.5px">교통 호재</p>` + (near.length ? near.map(({ p, best }) => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
+  // 다음 이벤트(2026-12-04 사용자, 리치고 '다음 이벤트' 참고): 준공 → 지금 → 철도 착공·개통 목표를 시간 순 한 줄로. 목표는 전망 글(collector/projects.py, 출처 2곳+)에서 뽑은 것만
+  // 줄에는 같은 시군구 3km 안 사업도(미사 9호선 5단계 신미사역 1.6km 등, 3km 🔧)
+  const evs = evLine(inf[15], near.map(x => [x.p, x.best]).concat(nearAll.filter(x => x.inReg && x.best && x.best[1] > 1500 && x.best[1] <= 3000).map(x => [x.p, x.best]), far.map(p => [p, null])));
+  const list = (near.length ? near.map(({ p, best }) => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
       <span class="o">${best[0]}역${best[2] ? '(가칭)' : ''} ${Math.round(best[1]).toLocaleString()}m · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('') : '<p class="muted">반경 1.5km 안에 역이 생기거나 지나는 철도 사업이 없습니다.</p>')
     // 같은 시군구인데 새 역 좌표가 없는 사업도 단계·전망을 같이(2026-11-10 사용자: 사실표엔 '확정'이 있는데 여기는 왜 없나)
     + far.map(p => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
-      <span class="o">새 역 위치 미확인 · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('')
+      <span class="o">새 역 위치 미확인 · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('');
+  return `<p style="font-weight:700;font-size:13.5px">다음 이벤트</p>${evs}`
+    + (near.length + far.length ? `<details class="more-f"><summary>교통 호재 자세히 ${near.length + far.length}개</summary>${list}</details>` : '')
     + `<p style="font-weight:700;font-size:13.5px;margin-top:10px">주변 정비사업 <span class="muted" style="font-weight:400">${rn(rc)} ${zones.length}곳</span></p>`
     + (zones.length ? `<div class="row">${Object.entries(byStage).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill none">${k} ${n}</span>`).join('')}</div>` : '')
     + (sameDong.length ? sameDong.slice(0, 6).map(z => `<div class="proj"><span class="pill ${z.stage_no >= 3 ? 'acc' : 'warn'}">${z.stage}</span><span>${z.zone_nm} <span class="muted">${z.biz_type || ''}</span></span><span class="o">${redevNote(z)}</span></div>`).join('')
