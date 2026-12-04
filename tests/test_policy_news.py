@@ -61,3 +61,22 @@ def test_off_topic_and_non_capital():
     t = "세종시는 금남면 일원을 31일부터 토지거래허가구역으로 재지정한다고 24일 밝혔다."
     assert decisions(t, d) == {"토허": set()}
     assert candidates([{"id": f"https://{p}/a", "pub": d, "text": t} for p in ("a.kr", "b.kr", "c.kr")], d) == []
+
+
+def test_legislature_passed():
+    # 2026-12-02 종부세법 개정안 국회 통과를 못 잡음(이슈 #206) → 통과·가결 문장과 날짜 없는 '국회 통과' 제목도 결정으로
+    d = date(2026, 12, 2)
+    assert decisions("실거주 1주택자의 종부세 기본공제를 14억원으로 높이는 종부세법 개정안이 2일 국회 본회의를 통과했다.", d) == {"세금": set()}
+    assert decisions("국회는 2일 본회의에서 종합부동산세법 개정안을 가결했다.", d) == {"세금": set()}
+    assert decisions("[속보]종부세법 개정안 국회 본회의 통과…실거주 1주택 공제 12억→14억", d) == {"세금": set()}
+    # 통과 전·조건·지난 일·제출은 결정이 아니다
+    assert decisions("종부세법 개정안이 국회 문턱을 넘지 못하고 계류 중이다.", d) == {}
+    assert decisions("종부세법 개정안이 국회를 통과하면 내년부터 시행된다.", d) == {}
+    assert decisions("지난해 국회를 통과한 종부세 개편으로 세 부담이 줄었다.", d) == {}
+    assert decisions("종부세 개편안 국회 통과 불발…연말 처리 무산", d) == {}
+    assert decisions("정부는 종부세 개정안을 국회에 제출했다.", d) == {}
+
+
+def test_queries_cover_holding_tax():
+    from collector.policy_news import QUERIES
+    assert any("종부세" in q for q in QUERIES) and any("국회" in q for q in QUERIES)
