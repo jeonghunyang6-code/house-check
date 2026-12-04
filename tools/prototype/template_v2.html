@@ -1472,19 +1472,23 @@ function gongsiOf(seq) {   // 기준 평형(areaRow 대표 면적군)과 같은 
 }
 function drawTax() {
   const rows = [...watch].map(s => { const g = gongsiOf(s); return g ? { nm: cxName(s).replace(/아파트$/, ''), g, t: propTax(g) } : null; }).filter(Boolean).sort((a, b) => a.g - b.g);
-  const miss = [...watch].length - rows.length, J = 140000, J2 = 120000;
+  // 공시가격 없는 관심 단지는 빼지 않고 맨 아래(2026-12-04 사용자 '3번': 더샵강동센트럴시티 2025-12 사용승인 → 2026-01-01 공시 파일에 없음, 리치고도 '공시가격 없음')
+  const gy = (D.v2_gongsi || {})._y || 0, J = 140000, J2 = 120000;
+  const NEW = new Set((D.v2_gongsi || {})._new || []);
+  const miss = [...watch].filter(s => !gongsiOf(s)).map(s => ({ nm: cxName(s).replace(/아파트$/, ''), why: NEW.has(s) ? `새 아파트 · ${gy}년 공시 파일에 없음` : '공시가격 못 찾음' }));
   $('#pTaxSub').textContent = `1주택 실거주 · ${AREA}㎡`;
   const jong = (g) => g > J ? '<b class="up">대상</b>' : g > J2 ? '없음*' : '<span class="muted">없음</span>';
   const tr = (r) => `<tr><td>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}</td><td>${eok(r.g)}</td><td>${Math.round(r.t)}만</td><td>${jong(r.g)}</td><td><b>${Math.round(r.t / 12)}만</b></td></tr>`;
   const head = '<tr><th>관심 단지</th><th>공시가격</th><th>재산세</th><th>종부세</th><th>한 달</th></tr>';
+  const mtr = miss.map(m => `<tr><td>${m.nm.length > 8 ? m.nm.slice(0, 8) + '…' : m.nm}</td><td colspan="4" class="muted" style="text-align:left">${m.why}</td></tr>`).join('');
   $('#pTaxBody').innerHTML = rows.length
     ? `<p class="rmnext" style="margin:2px 0 6px">재산세 한 해 <b>${Math.round(rows[0].t)}만~${Math.round(rows[rows.length - 1].t)}만 원</b> · 종부세 ${rows.some(r => r.g > J) ? `<b class="up">${rows.filter(r => r.g > J).length}곳 대상</b>` : '모두 없음'}</p>`
-      + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}</table>`
-      + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}</table></details>` : '')
+      + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}${rows.length > 6 ? '' : mtr}</table>`
+      + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6 + miss.length}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}${mtr}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 공시가격 자료가 있어야 계산해요.</p>';
   $('#pTaxSrc').textContent = `공시가격 = 국토부 ${(D.v2_gongsi || {})._y || ''}년 1월 1일 공시가격, 같은 평형 호들의 중앙값, 층·향에 따라 달라요. 재산세 = 1세대 1주택 특례세율 + 도시지역분 + 지방교육세(세부담상한 빼고, 7·9월 반씩). `
     + `종부세 = 실거주 1주택 공제 14억(2026-12-02 국회 통과, '내년부터'라는 기사 기준·법 본문 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? ', * 12억 넘음: 실거주가 아니면 대상' : '')
-    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss > 0 ? ` 공시가격 못 찾은 단지 ${miss}곳은 뺐어요.` : '');
+    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss.some(m => m.why.startsWith('새 아파트')) ? ' 새 아파트는 6월 1일 기준 추가 공시나 다음 해 공시에 나와요(이 파일엔 1월 1일 기준만).' : '');
 }
 watchChanged.push(drawTax);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:

@@ -326,6 +326,9 @@ for r in select(db, f"SELECT apt_seq, area_group ag, med_10k FROM complex_gongsi
                     "AND (area_group BETWEEN 57 AND 62 OR area_group BETWEEN 82 AND 86) ORDER BY apt_seq, area_group"):
     if r['apt_seq'] in _open:
         out['v2_gongsi'].setdefault(r['apt_seq'], []).append([r['ag'], r['med_10k']])
+# 공시 파일에 없는 새 아파트(준공 = 공시 해 또는 그 전해, 수도권 약 120곳): 계획 탭에서 '새 아파트 · 공시 파일에 없음'으로
+out['v2_gongsi']['_new'] = [r['apt_seq'] for r in select(db, f"SELECT apt_seq FROM complexes c WHERE build_year >= {int(out['v2_gongsi']['_y'] or 0) - 1} "
+                            "AND NOT EXISTS (SELECT 1 FROM complex_gongsi g WHERE g.apt_seq = c.apt_seq) ORDER BY apt_seq")]
 out['v2_elemz'] = {r['apt_seq']: _eix[r['sid']] for r in select(db, "SELECT apt_seq, elem_assigned->0->>'id' sid FROM complexes WHERE elem_assigned IS NOT NULL")
                    if r['sid'] in _eix and r['apt_seq'] in _open}
 # 단지 → 학교군 안 가장 가까운 중학교(complexes.mid_near 첫째)의 v2_poi.mid 순번. 서울 등은 학교군 안 추첨이라 '배정'이 아니라 '가까운'
