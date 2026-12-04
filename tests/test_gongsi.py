@@ -1,0 +1,53 @@
+"""jobs/gongsi.py 공시가격 집계, 계획 탭 propTax(재산세) 계산."""
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from jobs.gongsi import aggregate, jibun_key, norm_jibun, summarize
+
+TMPL = Path(__file__).resolve().parent.parent / "tools/prototype/template_v2.html"
+
+
+def test_norm_jibun():
+    assert norm_jibun("1162") == "1162"
+    assert norm_jibun("0693-0001") == "693-1"
+    assert norm_jibun("693-0") == "693"
+    assert norm_jibun("산12-3") is None
+    assert norm_jibun(None) is None
+    assert jibun_key("1174010900", "0693", "0001") == ("1174010900", "693-1")
+    assert jibun_key("1174010900", "0693", "0000") == ("1174010900", "693")
+
+
+def test_aggregate_summarize():
+    want = {("1174010900", "693-1"): ["A"]}
+    rows = [
+        {"법정동코드": "1174010900", "특수지코드": "0", "본번": "0693", "부번": "0001", "전용면적": "59.97", "공시가격": "600000000"},
+        {"법정동코드": "1174010900", "특수지코드": "0", "본번": "0693", "부번": "0001", "전용면적": "59.5", "공시가격": "640000000"},
+        {"법정동코드": "1174010900", "특수지코드": "0", "본번": "0693", "부번": "0001", "전용면적": "84.9", "공시가격": "900000000"},
+        {"법정동코드": "1174010900", "특수지코드": "2", "본번": "0693", "부번": "0001", "전용면적": "59.9", "공시가격": "1"},   # 산 지번 빼기
+        {"법정동코드": "2611010100", "특수지코드": "0", "본번": "0693", "부번": "0001", "전용면적": "59.9", "공시가격": "1"},   # 수도권 밖
+        {"법정동코드": "1174010900", "특수지코드": "0", "본번": "0700", "부번": "0000", "전용면적": "59.9", "공시가격": "1"},   # 모르는 지번
+    ]
+    assert summarize(aggregate(rows, want), 2026) == [("A", 59, 2026, 2, 62000, 60000, 64000), ("A", 84, 2026, 1, 90000, 90000, 90000)]
+
+
+def _prop_tax():
+    s = TMPL.read_text(encoding="utf-8")
+    return re.search(r"function propTax\(g\) \{.*?\n\}", s, re.S).group(0)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node 없음")
+def test_prop_tax_matches_worked_example():
+    # 계산나라 예시(2026-12-04 대조): 1세대 1주택 공시가 6억 → 재산세 34.8만 + 지방교육세 6.96만 + 도시지역분 36.96만 = 78.72만
+    code = _prop_tax() + "; console.log(JSON.stringify([60000, 30000, 95000].map(propTax)))"
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
+    six, three, ninefive = __import__("json").loads(out)
+    assert round(six, 2) == 78.72
+    # 3억: 과표 12,900만 → 3 + 6,900×0.1% = 9.9만 ×1.2 = 11.88 + 도시 18.06 = 29.94
+    assert round(three, 2) == 29.94
+    # 9.5억(특례 밖): 과표 42,750만 → 57 + 12,750×0.4% = 108 ×1.2 = 129.6 + 도시 59.85 = 189.45
+    assert round(ninefive, 2) == 189.45
