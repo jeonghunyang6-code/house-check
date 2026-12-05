@@ -438,7 +438,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--today", help="테스트용 기준일 YYYY-MM-DD")
     a = ap.parse_args(argv)
     today = date.fromisoformat(a.today) if a.today else datetime.now(KST).date()
-    db, store = connect(a.db), open_store(a.archive)
+    db, store = connect(a.db, keep=True), open_store(a.archive)   # psql 하나를 계속(2026-12-05)
     t0 = time.monotonic()
     if a.mode == "backfill":
         if not a.months:
