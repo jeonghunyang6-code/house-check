@@ -12,18 +12,17 @@ import argparse
 import csv
 import glob
 import gzip
-import json
 import os
+import subprocess
 import sys
 import time
-import urllib.request
 from collections import Counter, defaultdict
 from statistics import mean, median
 
 from collector import lifezone as lz
 from collector.db import Db, DbError, connect, lit, select
 
-RELEASE_API = "https://api.github.com/repos/jeonghunyang6-code/house-check/releases/tags/raw-data"
+REPO, RELEASE_TAG = "jeonghunyang6-code/house-check", "raw-data"
 
 
 def _quarter(ym: str) -> str:
@@ -35,10 +34,9 @@ def _hist_files(hist_dir: str | None) -> list[str]:
         return sorted(glob.glob(os.path.join(hist_dir, "deals_hist_*.csv.gz")))
     out_dir = hist_dir or "data/raw/hist"
     os.makedirs(out_dir, exist_ok=True)
-    with urllib.request.urlopen(RELEASE_API, timeout=60) as r:
-        assets = [a for a in json.load(r)["assets"] if a["name"].startswith("deals_hist_")]
-    for a in assets:
-        urllib.request.urlretrieve(a["browser_download_url"], os.path.join(out_dir, a["name"]))
+    # 저장소 비공개여도 되게 gh(GH_TOKEN 인증)로 받는다. 로그인 없는 api.github.com 조회는 비공개면 404(2026-12-05)
+    subprocess.run(["gh", "release", "download", RELEASE_TAG, "--repo", os.environ.get("GITHUB_REPOSITORY", REPO),
+                    "-p", "deals_hist_*", "-D", out_dir, "--clobber"], check=True)
     return sorted(glob.glob(os.path.join(out_dir, "deals_hist_*.csv.gz")))
 
 
