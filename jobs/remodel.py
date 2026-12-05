@@ -40,7 +40,7 @@ def run(db: Db) -> int:
                 continue
             new.append(f"({lit(seq)}, {lit(c['stage'])}, {lit(c['first'])}, {len(c['press'])}, {lit(','.join(c['press']))}, "
                        f"{lit(json.dumps(c['urls'], ensure_ascii=False))}::jsonb)")
-            print(f"  {seq}: {c['stage']} (언론사 {len(c['press'])}곳, {c['first']})")
+            print(f"  새 단계 {c['stage']} (언론사 {len(c['press'])}곳, {c['first']})")   # 단지 번호는 안 찍음(관심 목록 비공개, 2026-12-05)
     if new:
         db.query("INSERT INTO remodel_auto (apt_seq, stage, first_date, n_press, press, urls) VALUES " + ", ".join(new)
                  + " ON CONFLICT (apt_seq, stage) DO NOTHING;")

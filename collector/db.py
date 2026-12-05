@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
+import secrets
 import subprocess
+import threading
 import urllib.error
 import urllib.request
 from datetime import date
@@ -103,6 +106,78 @@ class PsqlDb:
         return out
 
 
+class PsqlSession(PsqlDb):
+    """psql 하나를 열어 두고 계속 쓴다(2026-12-05: 러너(미국) → DB(서울) 새 접속이 칸마다 3~4번, 하루 수집 80분 중 큰 몫).
+    문장 처리·출력은 PsqlDb 와 같다(psql 이 문장을 나눠 autocommit 으로 보냄). 문장 끝에 ';' 와 표시 줄을 붙여 결과 끝을 안다.
+    오류가 나면 psql 이 끝나므로(ON_ERROR_STOP) 열린 트랜잭션은 되돌려지고, 다음 query 때 새로 연다."""
+
+    def __init__(self, database_url: str, timeout: int = 300):
+        super().__init__(database_url, timeout)
+        self._p: subprocess.Popen | None = None
+        self._out: queue.Queue = queue.Queue()
+        self._err: list[str] = []
+
+    def _start(self) -> None:
+        self._p = subprocess.Popen(["psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-d", self._url],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        self._out, self._err = queue.Queue(), []
+        out, err, p = self._out, self._err, self._p
+
+        def pump_out():
+            for ln in p.stdout:
+                out.put(ln)
+            out.put(None)
+
+        def pump_err():
+            for ln in p.stderr:
+                err.append(ln)
+        threading.Thread(target=pump_out, daemon=True).start()
+        threading.Thread(target=pump_err, daemon=True).start()
+
+    def query(self, sql: str) -> list[dict]:
+        if self._p is None or self._p.poll() is not None:
+            self._start()
+        end = f"__hc_end_{secrets.token_hex(8)}__"
+        try:
+            self._p.stdin.write(f"{sql}\n;\n\\echo {end}\n")
+            self._p.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass   # 아래에서 끝난 것을 보고 오류로
+        lines: list[str] = []
+        while True:
+            try:
+                ln = self._out.get(timeout=self._timeout)
+            except queue.Empty:
+                self.close()
+                raise DbError(f"psql 응답 없음 {self._timeout}s") from None
+            if ln is None:   # psql 이 끝남 = 오류
+                p, self._p = self._p, None
+                p.wait()
+                raise DbError(f"psql exit {p.returncode}: {''.join(self._err).strip()[:500]}")
+            if ln.rstrip("\n") == end:
+                break
+            if ln.strip():
+                lines.append(ln.rstrip("\n"))
+        if not lines:
+            return []
+        try:
+            out = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            raise DbError("psql 출력의 마지막 줄이 JSON 이 아님 (select() 로 감쌌는지 확인)") from None
+        if not isinstance(out, list):
+            raise DbError("psql 출력이 JSON 배열이 아님")
+        return out
+
+    def close(self) -> None:
+        p, self._p = self._p, None
+        if p and p.poll() is None:
+            try:
+                p.stdin.close()
+                p.wait(timeout=10)
+            except Exception:
+                p.kill()
+
+
 def rows_json(select_sql: str) -> str:
     """두 경로에서 같은 모양(list[dict])을 받도록 SELECT 를 JSON 배열 한 줄로 감싼다."""
     # json_agg 는 여러 줄로 출력되므로 jsonb::text 로 한 줄을 보장한다
@@ -115,14 +190,14 @@ def select(db: Db, select_sql: str) -> list[dict]:
     return db.query(select_sql)
 
 
-def connect(backend: str | None = None) -> Db:
-    """backend: 'api' | 'psql' | None(HC_DB_BACKEND 환경 변수, 없으면 api)."""
+def connect(backend: str | None = None, keep: bool = False) -> Db:
+    """backend: 'api' | 'psql' | None(HC_DB_BACKEND 환경 변수, 없으면 api). keep = psql 하나를 열어 두고 계속(PsqlSession)."""
     backend = backend or os.environ.get("HC_DB_BACKEND", "api")
     url = os.environ.get("DATABASE_URL", "")
     if backend == "psql":
         if not url:
             raise DbError("DATABASE_URL 이 설정되지 않음")
-        return PsqlDb(url)
+        return PsqlSession(url) if keep else PsqlDb(url)
     if backend == "api":
         token = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
         if not token:

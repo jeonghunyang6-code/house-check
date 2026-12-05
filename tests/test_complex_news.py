@@ -35,3 +35,20 @@ def test_group_same_story():
     g = C.group(rows)
     assert len(g) == 2 and g[0]["others"] == 2 and g[0]["title"].startswith("서울시") and g[0]["tags"] == ["리모델링", "이주"]
     assert g[1]["url"] == "d" and g[1]["others"] == 0
+
+
+def test_run_log_hides_watch_names(monkeypatch, capsys):
+    """공개 저장소 Actions 기록에 관심 단지 이름·번호가 찍히지 않아야(2026-12-05)."""
+    import jobs.complex_news as J
+
+    class FakeDb:
+        def query(self, sql):
+            return []
+    monkeypatch.setattr(J, "targets", lambda db: [{"apt_seq": "11740-9999", "apt_name": "비밀단지"}])
+    monkeypatch.setattr(J, "select", lambda db, sql: [])
+    monkeypatch.setattr(J, "collect", lambda c, since, today: [{"url": "u"}])
+    monkeypatch.setattr(J, "save", lambda db, seq, rows, today: 1)
+    assert J.run(FakeDb()) == 0
+    out = capsys.readouterr()
+    assert "비밀단지" not in out.out + out.err and "11740-9999" not in out.out + out.err
+    assert "1곳 검색: 맞는 기사 1건, 새로 1건" in out.out

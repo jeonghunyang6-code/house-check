@@ -46,6 +46,8 @@ jobs:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
+          # 2026-12-05: 기본 100건씩이라 전월세 2천 건 칸은 20번+ 왕복(미국 러너 ↔ 공공데이터포털). rights·kapt 가 1000 으로 매일 성공 중
+          HC_PAGE_SIZE: "1000"
           PYTHONUNBUFFERED: "1"
           REGIONS: ${{ inputs.regions || 'sudogwon' }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
@@ -57,6 +59,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
           HC_ARCHIVE: gh
+          HC_PAGE_SIZE: "1000"
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PYTHONUNBUFFERED: "1"

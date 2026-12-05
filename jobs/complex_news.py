@@ -75,14 +75,19 @@ def run(db: Db) -> int:
     today = datetime.now(KST).date()
     cs = targets(db)
     last = {r["apt_seq"]: r["d"] for r in select(db, "SELECT apt_seq, max(pub)::text d FROM complex_news GROUP BY apt_seq")}
+    # 2026-12-05: 공개 저장소의 Actions 기록은 누구나 본다 → 관심 단지 이름·번호는 찍지 않고 개수만(관심 목록 비공개)
     print(f"  관심·내 단지 {len(cs)}곳")
+    n_hit = n_new = done = 0
     try:
         for c in cs:
             since = C.cutoff(today) if c["apt_seq"] not in last else max(C.cutoff(today), datetime.fromisoformat(last[c["apt_seq"]]).date() - timedelta(days=2))
             rows = collect(c, since, today)
-            print(f"  {c['apt_name']}: 맞는 기사 {len(rows)}건, 새로 {save(db, c['apt_seq'], rows, today)}건 (since {since})")
+            n_hit += len(rows)
+            n_new += save(db, c["apt_seq"], rows, today)
+            done += 1
     except NewsBlocked as e:
         print(f"  멈춤: 뉴스 검색 {e}", file=sys.stderr)
+    print(f"  {done}곳 검색: 맞는 기사 {n_hit}건, 새로 {n_new}건")
     db.query(f"DELETE FROM complex_news WHERE pub < {lit(today - timedelta(days=KEEP_DAYS))} OR NOT in_title;")
     return 0
 

@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     months = parse_months(a.months) if a.months else default_months(today)
     regions = select_regions(a.regions)
     kinds = [KINDS[k.strip()] for k in a.kinds.split(",")]
-    db = None if a.dry_run else connect(a.db)
+    db = None if a.dry_run else connect(a.db, keep=True)   # 2026-12-05: psql 하나를 계속(칸마다 새 접속 3~4번이 하루 수십 분)
     print(f"[daily] today={today} kinds={[k.name for k in kinds]} regions={len(regions)} "
           f"months={months[0]}..{months[-1]}({len(months)}){'' if a.months else ' +매매 재확인 ' + recheck_month(today)} "
           f"dry_run={a.dry_run} skip_done={a.skip_done}")
@@ -88,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     failures = skipped = 0
     totals = {"rows": 0, "registered": 0, "cancelled": 0, "disappeared": 0}
     t0 = time.monotonic()
+    t_api = t_db = 0.0   # 2026-12-05: 어디서 시간이 드는지(공공데이터 API vs DB) 기록에 남긴다
     for kind in kinds:
         kmonths = months + ([recheck_month(today)] if not a.months and kind.name == "trade" else [])
         done = done_cells(db, kind, regions, kmonths) if (db is not None and a.skip_done) else set()
@@ -98,7 +99,10 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 tag = f"  {LABEL[kind.name]} {code} {REGIONS[code]} {ym}:"
                 try:
+                    t1 = time.monotonic()
                     rows = FETCH[kind.name](code, ym)
+                    t2 = time.monotonic()
+                    t_api += t2 - t1
                     totals["rows"] += len(rows)
                     if db is None:
                         print(f"{tag} {len(rows)}건 (dry-run)")
@@ -108,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
                     sql = complexes_sql(rows, today) if kind.name == "trade" else ""
                     if sql:
                         db.query(sql)  # 단지 속성 (K-apt 연결용)
+                    t_db += time.monotonic() - t2
                     c = {k: sum(e.event == k for e in ev) for k in ("registered", "cancelled", "disappeared")}
                     for k, v in c.items():
                         totals[k] += v
@@ -120,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                 except (ApiError, DbError) as e:
                     failures += 1
                     print(f"{tag} 실패 {e}", file=sys.stderr)
-    print(f"[daily] done in {time.monotonic() - t0:.0f}s totals={totals} skipped={skipped} failures={failures}")
+    print(f"[daily] done in {time.monotonic() - t0:.0f}s (API {t_api:.0f}s, DB {t_db:.0f}s) totals={totals} skipped={skipped} failures={failures}")
     return 1 if failures else 0
 
 
