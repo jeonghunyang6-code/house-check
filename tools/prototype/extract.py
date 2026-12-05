@@ -318,13 +318,6 @@ out['v2_poi'] = {
 _eix = {r['school_id']: i for i, r in enumerate(select(db, "SELECT school_id FROM elem_school ORDER BY school_id"))}
 # 상세 지도를 열 수 있는 단지(v2_info·v2_srch)만 — 전부 넣으면 첫 화면 데이터가 약 90KB(압축) 늘어남
 _open = set(out['v2_info']) | {r[0] for r in out['v2_srch']}
-# 21년 고점·23년 저점(관심 탭 '미사 vs 강동', 2026-12-05 사용자 '올려줘'): {단지: [[면적군, 고점, 저점(만원)], …]} — deal_anchor(보관 파일로 계산),
-# 59·84 언저리만, 상세를 열 수 있는 단지만(관심 목록은 화면에서 거른다)
-out['v2_anchor'] = {}
-for r in select(db, "SELECT apt_seq, area_group ag, peak_10k pk, trough_10k tr FROM deal_anchor WHERE (peak_10k IS NOT NULL OR trough_10k IS NOT NULL) "
-                    "AND (area_group BETWEEN 57 AND 62 OR area_group BETWEEN 82 AND 86) ORDER BY apt_seq, area_group"):
-    if r['apt_seq'] in _open:
-        out['v2_anchor'].setdefault(r['apt_seq'], []).append([r['ag'], r['pk'], r['tr']])
 # 공시가격(2026-12-04 사용자: 계획 탭 '해마다 내는 세금'): {단지: [[면적군, 공시가격 중앙값(만원)], …]} — 59·84 언저리(57~62, 82~86)만.
 # 원자료 = 국토부 주택 공시가격(공공데이터포털 3073746, jobs/gongsi.py → complex_gongsi 0091), 가장 최근 해
 _gy = select(db, "SELECT max(year) y FROM complex_gongsi")
