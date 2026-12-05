@@ -450,6 +450,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   <section class="tab-page" id="watch" aria-label="관심" hidden>
     <div class="top wrap"><h1>고른 단지들</h1><div class="seg areaSeg" role="group" aria-label="평형"><button type="button" data-v="84" aria-pressed="true">84㎡</button><button type="button" data-v="59" aria-pressed="false">59㎡</button></div></div>
     <div class="tab wrap">
+      <div class="card" id="wGap" hidden><h2>미사 vs 강동 <small id="wGapSub"></small></h2><div id="wGapBody"></div><p class="src" id="wGapSrc"></p></div>
       <div class="card"><h2>관심 단지 <small id="wCount"></small></h2><div class="list" id="wList"></div></div>
       <div class="card" id="wAskCard" hidden><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">호가 하단 변화</h2><span class="seg sm" id="wAskWin" style="flex:none"><button type="button" data-v="14" aria-pressed="false">2주</button><button type="button" data-v="28" aria-pressed="true">한 달</button></span></div>
         <p id="wAskHead" style="margin:6px 0 6px;font-size:14px;font-weight:700"></p><div id="wAsk"></div>
@@ -1457,34 +1458,41 @@ watchChanged.push(drawWhen);
    - 공정시장가액비율 공시가 3억 이하 43%·6억 이하 44%·초과 45%(2026): 파이낸셜뉴스 2026-04-21(202604211810276742), taxtimes.co.kr 274811
    - 1주택 특례세율(공시가 9억 이하) 0.05·0.1·0.2·0.35%, 일반 0.1·0.15·0.25·0.4%: 지방세법 제111조·제111조의2
    - 도시지역분 과표 0.14%(서울시 안내), 지방교육세 재산세 20%. 공시가 6억 → 78.72만 = 계산나라 예시와 같음(2026-12-04 대조)
+   - 과세표준상한제(주택, 2024~, 상한율 5%, 직전 연도 과표 상당액 = 작년 시가표준액 × 올해 공정시장가액비율): 국가법령정보센터 지방세법·시행령 개정이유(제110조 제3항 신설·제122조 주택 세부담상한 폐지·시행령 제109조의2),
+     esgbusiness.kr '2026년 재산세 과세표준상한제'. 골든센트로 59(리치고 공시 6.01억, 작년 대비 우리 자료 비율) → 69.7만 = 리치고 69.67만(2026-12-05 대조)
    - 종부세 1주택 기본공제 실거주 14억·비거주 12억: 2026-12-02 국회 통과(collector/policy.py S_2026_12_TAX 외 3곳) */
-function propTax(g) {   // 공시가격(만원) → 재산세 + 도시지역분 + 지방교육세(만원). 세부담상한 빼고
-  const b = g * (g <= 30000 ? .43 : g <= 60000 ? .44 : .45);
+function propTax(g, gp) {   // 공시가격(만원), 작년 공시가격 → 재산세 + 도시지역분 + 지방교육세(만원)
+  // 과세표준상한제(지방세법 제110조 제3항, 2024~, 주택 세부담상한제 폐지): 과표 ≤ 작년 공시 × 올해 비율 + 올해 과표 × 5%. 작년 값 없으면(신축) 상한 없음
+  const r = g <= 30000 ? .43 : g <= 60000 ? .44 : .45, b = gp ? Math.min(g * r, gp * r + g * r * .05) : g * r;
   const t = g <= 90000 ? (b <= 6000 ? b * .0005 : b <= 15000 ? 3 + (b - 6000) * .001 : b <= 30000 ? 12 + (b - 15000) * .002 : 42 + (b - 30000) * .0035)
     : (b <= 6000 ? b * .001 : b <= 15000 ? 6 + (b - 6000) * .0015 : b <= 30000 ? 19.5 + (b - 15000) * .0025 : 57 + (b - 30000) * .004);
   return t * 1.2 + b * .0014;
 }
-function gongsiOf(seq) {   // 기준 평형(areaRow 대표 면적군)과 같은 면적군, 없으면 같은 띠(59 = 57~62, 84 = 82~86)에서 가장 가까운 것
-  const L = (D.v2_gongsi || {})[seq]; if (!L) return null;
+function gongsiOf(seq, prev) {   // 기준 평형(areaRow 대표 면적군)과 같은 면적군, 없으면 같은 띠(59 = 57~62, 84 = 82~86)에서 가장 가까운 것. prev = 작년 값
+  const L = (D.v2_gongsi || {})[seq]; if (!L || !Array.isArray(L)) return null;
   const r = areaRow(seq), want = r ? r.ag : +AREA, band = AREA === '59' ? [57, 62] : [82, 86];
   const c = L.filter(([ag]) => ag >= band[0] && ag <= band[1]).sort((x, y) => Math.abs(x[0] - want) - Math.abs(y[0] - want));
-  return c.length ? c[0][1] : null;
+  return c.length ? c[0][prev ? 2 : 1] : null;
 }
 function drawTax() {
-  const rows = [...watch].map(s => { const g = gongsiOf(s); return g ? { nm: cxName(s).replace(/아파트$/, ''), g, t: propTax(g) } : null; }).filter(Boolean).sort((a, b) => a.g - b.g);
-  const miss = [...watch].length - rows.length, J = 140000, J2 = 120000;
+  const rows = [...watch].map(s => { const g = gongsiOf(s), gp = gongsiOf(s, true); return g ? { nm: cxName(s).replace(/아파트$/, ''), g, t: propTax(g, gp) } : null; }).filter(Boolean).sort((a, b) => a.g - b.g);
+  // 공시가격 없는 관심 단지는 빼지 않고 맨 아래(2026-12-04 사용자 '3번': 더샵강동센트럴시티 2025-12 사용승인 → 2026-01-01 공시 파일에 없음, 리치고도 '공시가격 없음')
+  const gy = (D.v2_gongsi || {})._y || 0, J = 140000, J2 = 120000;
+  const NEW = new Set((D.v2_gongsi || {})._new || []);
+  const miss = [...watch].filter(s => !gongsiOf(s)).map(s => ({ nm: cxName(s).replace(/아파트$/, ''), why: NEW.has(s) ? `새 아파트 · ${gy}년 공시 파일에 없음` : '공시가격 못 찾음' }));
   $('#pTaxSub').textContent = `1주택 실거주 · ${AREA}㎡`;
   const jong = (g) => g > J ? '<b class="up">대상</b>' : g > J2 ? '없음*' : '<span class="muted">없음</span>';
   const tr = (r) => `<tr><td>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}</td><td>${eok(r.g)}</td><td>${Math.round(r.t)}만</td><td>${jong(r.g)}</td><td><b>${Math.round(r.t / 12)}만</b></td></tr>`;
   const head = '<tr><th>관심 단지</th><th>공시가격</th><th>재산세</th><th>종부세</th><th>한 달</th></tr>';
+  const mtr = miss.map(m => `<tr><td>${m.nm.length > 8 ? m.nm.slice(0, 8) + '…' : m.nm}</td><td colspan="4" class="muted" style="text-align:left">${m.why}</td></tr>`).join('');
   $('#pTaxBody').innerHTML = rows.length
     ? `<p class="rmnext" style="margin:2px 0 6px">재산세 한 해 <b>${Math.round(rows[0].t)}만~${Math.round(rows[rows.length - 1].t)}만 원</b> · 종부세 ${rows.some(r => r.g > J) ? `<b class="up">${rows.filter(r => r.g > J).length}곳 대상</b>` : '모두 없음'}</p>`
-      + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}</table>`
-      + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}</table></details>` : '')
+      + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}${rows.length > 6 ? '' : mtr}</table>`
+      + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6 + miss.length}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}${mtr}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 공시가격 자료가 있어야 계산해요.</p>';
-  $('#pTaxSrc').textContent = `공시가격 = 국토부 ${(D.v2_gongsi || {})._y || ''}년 1월 1일 공시가격, 같은 평형 호들의 중앙값, 층·향에 따라 달라요. 재산세 = 1세대 1주택 특례세율 + 도시지역분 + 지방교육세(세부담상한 빼고, 7·9월 반씩). `
+  $('#pTaxSrc').textContent = `공시가격 = 국토부 ${(D.v2_gongsi || {})._y || ''}년 1월 1일 공시가격, 같은 평형 호들의 중앙값, 층·향에 따라 달라요. 재산세 = 1세대 1주택 특례세율 + 도시지역분 + 지방교육세(7·9월 반씩), 과세표준상한제(작년 공시가격 대비 과표 5%까지만 오름) 반영. `
     + `종부세 = 실거주 1주택 공제 14억(2026-12-02 국회 통과, '내년부터'라는 기사 기준·법 본문 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? ', * 12억 넘음: 실거주가 아니면 대상' : '')
-    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss > 0 ? ` 공시가격 못 찾은 단지 ${miss}곳은 뺐어요.` : '');
+    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss.some(m => m.why.startsWith('새 아파트')) ? ' 새 아파트는 6월 1일 기준 추가 공시나 다음 해 공시에 나와요(이 파일엔 1월 1일 기준만).' : '');
 }
 watchChanged.push(drawTax);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:
@@ -1891,6 +1899,48 @@ function drawRise() {
 }
 $('#riseSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; riseK = b.dataset.v; drawRise(); });
 watchChanged.push(drawRise);
+/* 관심 탭 '미사 vs 강동'(2026-12-05 사용자 '올려줘', 12-04 시안 · 남덕현 영상 '하락장엔 상급지가 더 빠져 갈아타기 비용이 준다' 확인용).
+   관심 단지 중 하남(41450) = 기준, 강동(11740) = 비교. 숫자 = 강동 단지 − 기준(억). 21 고점·23 저점 = D.v2_anchor(deal_anchor), 분기 = E6 중앙가, 호가 = 저장 호가 하단.
+   판정 없음 🔧. 관심 목록은 화면에서만 거른다(공개 데이터에 관심 단지 표시 없음) */
+function drawGap() {
+  const base = [...watch].filter(s => s.startsWith('41450-')), cmp = [...watch].filter(s => s.startsWith('11740-'));
+  $('#wGap').hidden = !base.length || !cmp.length; if ($('#wGap').hidden) return;
+  const Q = E6.q || [], iN = Q.length - 1, NV = store.get('v2-naver', {}) || {};
+  const md = (xs) => { const v = xs.filter(x => x != null && isFinite(x)).sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
+  const anc = (s) => { const L = (D.v2_anchor || {})[s]; if (!L) return [null, null]; const r = areaRow(s), want = r ? r.ag : +AREA, band = AREA === '59' ? [57, 62] : [82, 86];
+    const c = L.filter(([ag]) => ag >= band[0] && ag <= band[1]).sort((x, y) => Math.abs(x[0] - want) - Math.abs(y[0] - want)); return c.length ? [c[0][1], c[0][2]] : [null, null]; };
+  const ask = (s) => { const A = NV[s] || {}, r = areaRow(s), ag = r ? r.ag : +AREA, ds = Object.keys(A).sort().filter(d => Array.isArray(A[d]) && askUniq(A[d], ag).length);
+    return ds.length ? askLow3(askUniq(A[ds[ds.length - 1]], ag).map(x => x.p)) : null; };
+  const val = (s) => { const q = qser(s) || [], [pk, tr] = anc(s); return { pk, tr, q, y1: iN >= 4 ? q[iN - 4] : null, y0: q[iN], ask: ask(s) }; };
+  const B = base.map(val), G = {}; ['pk', 'tr', 'y1', 'y0', 'ask'].forEach(k => (G[k] = md(B.map(b => b[k]))));
+  const Gq = Q.map((_, i) => md(B.map(b => b.q[i])));
+  const gap = (a, b) => a != null && b != null ? (a - b) / 1e4 : null, f1 = (v) => v == null ? '<span class="muted">–</span>' : (v > 0 ? '+' : '') + v.toFixed(1);
+  const short = (n) => n.replace(/아파트$/, '').replace(/^미사강변\s*/, '').replace(/\(.*\)$/, '').replace(/\s+/g, '');
+  const C = cmp.map(s => ({ s, v: val(s) })), rows = C.map(({ s, v }) => ({ s, nm: short(cxName(s)), tr: gap(v.tr, G.tr), y1: gap(v.y1, G.y1), y0: gap(v.y0, G.y0), ask: gap(v.ask, G.ask) }))
+    .filter(r => r.y0 != null || r.y1 != null || r.ask != null).sort((a, b) => (a.y0 ?? a.ask ?? 99) - (b.y0 ?? b.ask ?? 99));
+  const pct = (f) => md(C.map(({ v }) => f(v)));
+  const pts = [['21', G.pk ? pct(v => v.pk ? (v.pk / G.pk - 1) * 100 : null) : null], ['23', G.tr ? pct(v => v.tr ? (v.tr / G.tr - 1) * 100 : null) : null],
+    ...Q.map((q, i) => [q.slice(2, 4) + '.' + q.slice(-1), Gq[i] ? pct(v => v.q[i] ? (v.q[i] / Gq[i] - 1) * 100 : null) : null])].filter(p => p[1] != null);
+  const bn = base.length === 1 ? short(cxName(base[0])) : `하남 관심 ${base.length}곳`;
+  $('#wGapSub').textContent = `${AREA}㎡ · ${bn} 대비`;
+  const now = md(rows.map(r => r.y0)), yr = md(rows.map(r => r.y1));
+  let svg = '';
+  if (pts.length >= 3) { const W0 = 300, H0 = 92, xs = (i) => 14 + i * (W0 - 28) / (pts.length - 1), vs = pts.map(p => p[1]);
+    const lo = Math.min(0, Math.floor(Math.min(...vs) / 10) * 10), hi = Math.ceil(Math.max(...vs) / 10) * 10 || 10, ys = (v) => 12 + (hi - v) / (hi - lo || 1) * (H0 - 32);
+    const nA = pts.filter(p => p[0].length <= 2).length, lab = (i) => i < nA || i === nA || i === pts.length - 1;
+    svg = `<svg viewBox="0 0 ${W0} ${H0}" style="width:100%;height:auto;display:block;margin:4px 0 2px" aria-hidden="true">`
+      + (nA ? `<line x1="${xs(nA - .5)}" x2="${xs(nA - .5)}" y1="6" y2="${H0 - 18}" stroke="var(--line)" stroke-dasharray="3 3"/>` : '')
+      + `<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${pts.map((p, i) => `${xs(i)},${ys(p[1])}`).join(' ')}"/>`
+      + pts.map((p, i) => `<circle cx="${xs(i)}" cy="${ys(p[1])}" r="${i === pts.length - 1 ? 3.5 : 2.5}" fill="${i < nA ? 'var(--ink-3)' : 'var(--accent)'}"/>`).join('')
+      + pts.map((p, i) => lab(i) ? `<text x="${xs(i)}" y="${ys(p[1]) - 6}" text-anchor="middle" font-size="9.5" fill="var(--ink-2)">${p[1] > 0 ? '+' : ''}${Math.round(p[1])}%</text>` : '').join('')
+      + pts.map((p, i) => lab(i) ? `<text x="${xs(i)}" y="${H0 - 4}" text-anchor="middle" font-size="9" fill="var(--ink-3)">${p[0]}</text>` : '').join('') + '</svg>'; }
+  const head = `<tr><th>강동 단지</th><th>23 저점</th><th>1년 전</th><th>지금</th><th>호가</th></tr>`;
+  const tr = (r) => `<tr><td><b>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}</b></td><td style="color:var(--ink-2)">${f1(r.tr)}</td><td>${f1(r.y1)}</td><td><b>${f1(r.y0)}</b></td><td style="color:var(--ink-2)">${f1(r.ask)}</td></tr>`;
+  $('#wGapBody').innerHTML = (now != null ? `<p style="margin:0 0 2px;font-size:14px;font-weight:700">강동이 <span class="${yr != null && now > yr ? 'up' : 'dn'}">${now > 0 ? '+' : ''}${now.toFixed(1)}억</span> ${now >= 0 ? '비쌈' : '쌈'} <span class="muted" style="font-weight:400;font-size:12px">${yr != null ? `· 1년 전 ${yr > 0 ? '+' : ''}${yr.toFixed(1)}억 ` : ''}· 가운데 값</span></p>` : '')
+    + svg + (svg ? `<p class="muted" style="margin:0 0 6px;font-size:11.5px">선 = 강동이 더 비싼 정도(%) · 21 고점 · 23 저점</p>` : '')
+    + (rows.length ? `<table class="per">${head}${rows.slice(0, 5).map(tr).join('')}</table>` + (rows.length > 5 ? `<details class="more-f"><summary>나머지 ${rows.length - 5}곳</summary><table class="per">${head}${rows.slice(5).map(tr).join('')}</table></details>` : '') : '<p class="muted">강동 관심 단지에 이 평형 거래가 없어요.</p>');
+  $('#wGapSrc').textContent = `숫자 = 강동 단지 − ${bn}(억). 21 고점·23 저점 = 단지마다 21.1~22.6 · 22.7~23.6 월별 시세의 최고·최저(시점이 단지마다 달라요), 1년 전·지금 = ${(Q[iN - 4] || '').replace('Q', '년 ')}분기 · ${(Q[iN] || '').replace('Q', '년 ')}분기 중개 중간값, 호가 = 마지막 저장 호가 하단. 거래 적은 단지는 튈 수 있어요. 차이가 줄면 미사 → 강동 갈아타기 비용이 준 것. 🔧 판정 없음`;
+}
 let cmpSort = 'ok';   // ⑧ 비교 정렬: ok 충족순 · ask 호가 싼 순(최저 호가/기준) · st 역 가까운 순 · new 신축 순
 /* 관심 탭 '호가 하단 변화'(2026-12-02 사용자, 리치고 '매물 최저가 급변' 참고): 저장 호가로 2주·한 달 전 대비, 내린 순, 신저가 */
 function drawAskChg() {
@@ -1912,7 +1962,7 @@ function drawAskChg() {
 }
 document.getElementById('wAskWin').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-askwin', +b.dataset.v); drawAskChg(); });
 function drawWatch() {
-  drawAskChg();
+  drawAskChg(); drawGap();
   const all = [...watch].filter(s => CXS[s] || main(s) || SR[s]), lights = all.filter(light), seqs = all.filter(s => !light(s));
   $('#wCount').textContent = `${all.length}곳`;
   const spark = (c) => { const v = (c.ref || []).slice(-24).map(r => r.v).filter(Boolean); if (v.length < 2) return ''; const lo = Math.min(...v), hi = Math.max(...v), W = 64, H = 20;
