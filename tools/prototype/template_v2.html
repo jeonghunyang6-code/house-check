@@ -226,6 +226,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .more-f summary { font-size: 13px; color: var(--accent); font-weight: 600; }
 .more-f summary::after { content: ""; }
 .deal { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; align-items: center; }
+#myDeals .deal:last-child { border-bottom: 0; }
 /* 정비 진행 현황(2026-11-15 사용자 시안 확정): 단계 막대 10칸 + 지난 단계 목록 + 남은 단계 접기 */
 .rmhd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .rmhd b { font-size: 15px; }
@@ -353,7 +354,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       </div>
         </div>
         <div class="mpane" data-p="m" hidden>
-      <div class="msub"><h2>나와 관련된 거래 <small>최근 30일 계약</small></h2><div id="myDeals" style="display:grid;gap:12px"></div>
+      <div class="msub"><h2>나와 관련된 거래 <small>최근 30일 계약</small></h2><div id="myDeals" style="display:grid;gap:20px"></div>
         <p class="src">국토부 실거래가(중개). 최근 거래는 신고 중이라 더 늘어나요.</p></div>
         </div>
         <div class="mpane" data-p="g" hidden>
@@ -902,20 +903,20 @@ function myDeals() {
   const gapOf = (seq, x) => { const ref = refOf(seq, x[2]); return ref ? (x[4] / ref - 1) * 100 : null; };
   // 관심 단지
   const w = [...watch].flatMap(seq => recent(seq).map(x => [seq, x])).sort((a, b) => a[1][1] < b[1][1] ? 1 : -1).slice(0, 5);
-  const wHtml = `<div><p style="font-weight:700;font-size:13.5px">관심 단지 <span class="muted" style="font-weight:400">${w.length ? '' : '최근 30일 거래 없음'}</span></p>` + w.map(([seq, x]) => {
+  const wHtml = `<div><p style="font-weight:700;font-size:13.5px;margin:0 0 6px">관심 단지 <span class="muted" style="font-weight:400">${w.length ? '' : '최근 30일 거래 없음'}</span></p>` + w.map(([seq, x]) => {
     const g = gapOf(seq, x); return `<div class="deal"><span class="muted num">${x[1].slice(2, 4)}.${x[1].slice(4)}</span><span>${cxName(seq)} <span class="muted">${x[2]}㎡ ${x[3]}층</span>${g != null && g <= -5 ? ' <span class="pill acc">급매</span>' : ''}</span><span class="p"><span class="${g == null ? 'muted' : g <= -5 ? 'dn' : g >= 3 ? 'up' : 'muted'}" style="font-size:12px;font-weight:500">${g == null ? '' : sgn(g, 0)}</span> ${eok(x[4])}</span></div>`; }).join('') + '</div>';
   // 내 예산대
   const b = budget.price, rows = b ? CAND.filter(r => r.ref <= b && r.ref >= b * 0.8) : [], seen = new Set(rows.map(r => r.seq + '|' + r.ag));
   let n = 0, cheap = 0, dear = 0; const gs = [];
   new Set(rows.map(r => r.seq)).forEach(seq => recent(seq).forEach(x => { if (!seen.has(seq + '|' + x[2])) return; n++; const g = gapOf(seq, x); if (g != null) gs.push(g); if (g <= -5) cheap++; else if (g >= 3) dear++; }));
   const mid = n - cheap - dear, pct = (v) => n ? v / n * 100 : 0;
-  const bHtml = b ? `<div><p style="font-weight:700;font-size:13.5px">내 예산대 ${eok(b * 0.8)}~${eok(b)} <span class="muted" style="font-weight:400">${rows.length ? new Set(rows.map(r => r.seq)).size.toLocaleString() + '개 단지 · ' : ''}거래 ${n.toLocaleString()}건</span></p>
-    <p class="muted" style="margin:4px 0 0;font-size:12.5px">점 1개 = 거래 1건 (그 단지 기준 시세 대비)</p>
+  const bHtml = b ? `<div style="border-top:1px solid var(--line);padding-top:16px"><p style="font-weight:700;font-size:13.5px;margin:0">내 예산대 ${eok(b * 0.8)}~${eok(b)} <span class="muted" style="font-weight:400;white-space:nowrap">${rows.length ? new Set(rows.map(r => r.seq)).size.toLocaleString() + '개 단지 · ' : ''}거래 ${n.toLocaleString()}건</span></p>
+    <p class="muted" style="margin:6px 0 4px;font-size:12.5px">점 1개 = 거래 1건 (그 단지 기준 시세 대비)</p>
     ${ladder({ lo: -15, hi: 15, bin: 3, cap: 16, r: 1.2, h: 110, base: 64, noMore: 1, bands: [[-15, -5, 'var(--accent)', 0.75], [-5, 3, 'var(--line)', 1], [3, 15, 'var(--up2)', 0.5]],
       pts: gs.map(g => ({ v: g, c: g <= -5 ? 'var(--accent)' : g >= 3 ? 'var(--up2)' : 'var(--ink-3)' })), marks: [{ v: -5, t: '−5%', s: '급매', c: 'var(--accent)' }, { v: 0, t: '0', s: '기준 시세', b: 1, line: 1, c: 'var(--ink)' }, { v: 3, t: '+3%', s: '비싸게', c: 'var(--up2)' }] })}
     <div class="legend" style="margin-top:2px"><span style="color:var(--accent);font-weight:700">급매 ${cheap}건 (${Math.round(pct(cheap))}%)</span><span>시세 근처 ${mid}건</span><span style="color:var(--up2)">비싸게 ${dear}건 (${Math.round(pct(dear))}%)</span></div></div>` : '';
   const r = D.recent || {};
-  $('#myDeals').innerHTML = wHtml + bHtml + `<p class="muted">전체: 최근 등록 ${(r.n || 0).toLocaleString()}건 중 신고가 ${(r.highs || 0).toLocaleString()}건 (${r.n ? Math.round(r.highs / r.n * 100) : 0}%)</p>`;
+  $('#myDeals').innerHTML = wHtml + bHtml + `<p class="muted" style="margin:0;border-top:1px solid var(--line);padding-top:14px">전체: 최근 등록 ${(r.n || 0).toLocaleString()}건 중 신고가 ${(r.highs || 0).toLocaleString()}건 (${r.n ? Math.round(r.highs / r.n * 100) : 0}%)</p>`;
 }
 
 /* 정책·규제: 한 줄 제목 + 발표 전 4주 → 뒤 8주 서울 주간 변동률 */
