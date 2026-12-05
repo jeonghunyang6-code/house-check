@@ -14,11 +14,11 @@ from datetime import datetime, timedelta, timezone
 
 API = "https://api.github.com"
 # 사용자에게 보이는 이름. IMPORTANT = 화면·알림·기록이 멈추는 작업(⚠️), 나머지는 다음 실행에 다시 하는 보조 작업(▫️)
-LABEL = {"daily-snapshot": "실거래 수집", "site": "사이트 배포", "notify": "텔레그램 알림", "backup": "개인 기록 백업", "rights": "분양권·입주권 수집",
+LABEL = {"daily-snapshot": "실거래 수집", "morning": "새벽 수집(분양권·건축물대장·K-apt)", "site": "사이트 배포", "notify": "텔레그램 알림", "backup": "개인 기록 백업", "rights": "분양권·입주권 수집",
          "redev": "정비구역", "policy_news": "정책 발표 감지", "rone": "부동산원 지수", "presale": "청약·입주 예정", "kapt": "K-apt 단지 정보",
          "geo": "단지 좌표", "drive": "출퇴근 차 시간", "bldg": "건축물대장", "infra": "생활 인프라", "searchtrend": "검색량",
          "lifezone": "생활권", "deal-archive": "거래 보관", "auction": "경매", "b5-history": "B5 이력", "maint": "DB 정리", "backfill": "과거 자료 채우기"}
-IMPORTANT = {"daily-snapshot", "site", "notify", "backup", "rights"}
+IMPORTANT = {"daily-snapshot", "site", "notify", "backup", "rights", "morning"}
 
 
 class OpsError(RuntimeError):

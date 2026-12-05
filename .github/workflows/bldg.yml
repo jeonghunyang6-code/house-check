@@ -1,9 +1,8 @@
 # H5 건축물대장 (jobs/bldg.py → complex_bldg). 2005년 이전 준공 단지 약 1.2만 곳을 하루 한도만큼씩 받는다. 다 받으면 새 단지만.
 name: bldg
 
+# 2026-12-05: 매일 실행은 morning.yml 로 옮김(Actions 분 줄이기). 여기는 손으로 돌릴 때만.
 on:
-  schedule:
-    - cron: "7 19 * * *"   # 매일 04:07 KST
   workflow_dispatch:
     inputs:
       limit:

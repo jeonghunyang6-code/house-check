@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
     today = datetime.now(KST).date()
-    db = connect(a.db)
+    db = connect(a.db, keep=True)   # psql 하나를 계속(2026-12-05)
     regions = select_regions(a.regions)
     t0 = time.monotonic()
     try:
