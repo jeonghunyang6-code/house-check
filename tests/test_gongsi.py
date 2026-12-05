@@ -52,13 +52,13 @@ def test_road_fallback_needs_same_name():
 
 def _prop_tax():
     s = TMPL.read_text(encoding="utf-8")
-    return re.search(r"function propTax\(g\) \{.*?\n\}", s, re.S).group(0)
+    return re.search(r"function propTax\(g, gp\) \{.*?\n\}", s, re.S).group(0)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node 없음")
 def test_prop_tax_matches_worked_example():
     # 계산나라 예시(2026-12-04 대조): 1세대 1주택 공시가 6억 → 재산세 34.8만 + 지방교육세 6.96만 + 도시지역분 36.96만 = 78.72만
-    code = _prop_tax() + "; console.log(JSON.stringify([60000, 30000, 95000].map(propTax)))"
+    code = _prop_tax() + "; console.log(JSON.stringify([60000, 30000, 95000].map(x => propTax(x))))"
     out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
     six, three, ninefive = __import__("json").loads(out)
     assert round(six, 2) == 78.72
@@ -66,3 +66,14 @@ def test_prop_tax_matches_worked_example():
     assert round(three, 2) == 29.94
     # 9.5억(특례 밖): 과표 42,750만 → 57 + 12,750×0.4% = 108 ×1.2 = 129.6 + 도시 59.85 = 189.45
     assert round(ninefive, 2) == 189.45
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node 없음")
+def test_prop_tax_base_cap_matches_richgo():
+    # 과세표준상한제: 과표 ≤ 작년 공시 × 올해 비율 + 올해 과표 × 5%. 골든센트로 59(리치고 2026 공시 6.0128억, 작년 = 우리 중앙값 비율 512/611)
+    # → 과표 24,028만 → 재산세 30.06 + 교육세 6.01 + 도시 33.64 = 69.71만, 리치고 69.67만(2026-12-05)
+    code = _prop_tax() + "; console.log(JSON.stringify([propTax(60128, 60128 * 51200 / 61100), propTax(60000, 60000), propTax(60000, null)]))"
+    out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
+    capped, flat, none = __import__("json").loads(out)
+    assert abs(capped - 69.67) < 0.1
+    assert round(flat, 2) == round(none, 2) == 78.72   # 작년과 같으면(또는 신축) 상한이 안 걸림
