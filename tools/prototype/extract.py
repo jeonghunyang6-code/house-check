@@ -240,7 +240,7 @@ def _rentp():
     return {'m': [ms[0], ms[-1]], 'v': {rc: [int(r['nn']), int(b[rc]['nn']), int(r['nr']), int(r['nw']), int(r['nj']), int(b[rc]['nw']), int(b[rc]['nj'])]
                                         for rc, r in a.items() if rc in b and b[rc]['nn']}}
 out['v2_rentp'] = _rentp()
-# 시장 탭 '흐름'(2026-11-29 사용자 승인): 동네별 대장권 3달 흐름 + 시나리오 신호용 서울 84㎡ 금액대 3달 변화 (collector/flow.py)
+# 시장 탭 '흐름'(2026-11-29 사용자 승인): 동네별 대장권 3달 흐름 (collector/flow.py). 시나리오 점검(서울 금액대 pb)은 2026-12-05 사용자 요청으로 지움
 def _flow():
     from datetime import datetime as _dt
     from zoneinfo import ZoneInfo as _Z
@@ -250,9 +250,7 @@ def _flow():
     base = "deal_type = '중개' AND NOT is_cancelled AND floor IS DISTINCT FROM 1"
     lead = select(db, f"""SELECT apt_seq, area_m2, area_group, contract_month, price_10k FROM deals WHERE {base}
       AND apt_seq IN ({','.join("'" + s + "'" for s in seqs)}) AND contract_month >= '{w['y'][0]}'""")
-    band = select(db, f"""SELECT apt_seq, contract_month, price_10k FROM deals WHERE {base} AND region_code LIKE '11%'
-      AND area_group = 84 AND contract_month >= '{w['p'][0]}'""")
-    return {'lead': _F.lead_rows(lead, today), 'pb': _F.band_rows(band, today), 'w': w}
+    return {'lead': _F.lead_rows(lead, today), 'w': w}
 out['v2_flow'] = _flow()
 # 상세 탭 '주변 하락 레이스'(2026-12-02, collector/race.py): {단지: [면적군, 변화 %, 최고가, 최고 YYMM, 최근가, 최근 YYMMDD]}
 from collector import race as _race
