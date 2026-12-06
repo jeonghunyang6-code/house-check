@@ -76,3 +76,25 @@ def test_run_dong_watched_first_and_no_names():
     assert "'41450-298', '11740-1'" in pick and "DESC" in pick
     w = next(s for s in sqls if s.startswith("BEGIN"))
     assert "INSERT INTO complex_dong (" in w and "('x', NULL," in w
+
+
+def test_fetch_dongs_retries_smaller_pages():
+    import pytest
+    from collector.bldg import fetch_dongs
+    from collector.sources.molit import ApiError
+    calls = []
+
+    def get(url, p):
+        calls.append(p["numOfRows"])
+        if p["numOfRows"] == 100:
+            raise ApiError("invalid json: ")
+        n = p["numOfRows"]
+        items = [{"dongNm": f"{100 + (p['pageNo'] - 1) * n + i}동", "hhldCnt": "10", "grndFlrCnt": "15"} for i in range(n)][: max(0, 40 - (p["pageNo"] - 1) * n)]
+        return {"response": {"body": {"totalCount": 40, "items": {"item": items}}}}
+    r = fetch_dongs("4145010900", "1162", get=get, sleep=lambda s: None)
+    assert calls == [100, 30, 30] and len(r) == 40
+
+    def bad(url, p):
+        raise ApiError("HTTP 503")
+    with pytest.raises(ApiError):
+        fetch_dongs("4145010900", "1162", get=bad, sleep=lambda s: None)

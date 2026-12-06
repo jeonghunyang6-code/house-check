@@ -140,16 +140,26 @@ def dong_rows(items: list[dict]) -> list[dict]:
     return sorted(out.values(), key=lambda r: (len(r["dong"]), r["dong"]))
 
 
-def fetch_dongs(bjd_code: str, jibun: str) -> list[dict] | None:
-    """대표 지번의 표제부 전부 → 동별 행(지번을 못 읽으면 None)."""
+def fetch_dongs(bjd_code: str, jibun: str, get=None, sleep=None) -> list[dict] | None:
+    """대표 지번의 표제부 전부 → 동별 행(지번을 못 읽으면 None).
+    2026-12-06 첫 수집: 503·빈 응답이 13% — 관심 단지(미사 큰 단지)가 두 번 다 실패 → 한 번에 받는 줄 수를 줄여 두 번 더(100 → 30 → 10)"""
+    import time
+    from collector.sources.molit import ApiError
+    get, sleep = get or _get_json, sleep or time.sleep
     p = params(bjd_code, jibun)
     if p is None:
         return None
-    items, page = [], 1
-    while True:
-        j = _get_json(TITLE_URL, {**p, "numOfRows": 100, "pageNo": page, "_type": "json"})
-        got = _items(j)
-        items += got
-        if page * 100 >= int(j["response"]["body"].get("totalCount") or 0) or not got or page >= 5:
-            return dong_rows(items)
-        page += 1
+    for n in (100, 30, 10):
+        try:
+            items, page = [], 1
+            while True:
+                j = get(TITLE_URL, {**p, "numOfRows": n, "pageNo": page, "_type": "json"})
+                got = _items(j)
+                items += got
+                if page * n >= int(j["response"]["body"].get("totalCount") or 0) or not got or page * n >= 500:
+                    return dong_rows(items)
+                page += 1
+        except ApiError:
+            if n == 10:
+                raise
+            sleep(3)
