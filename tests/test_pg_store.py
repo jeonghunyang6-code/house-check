@@ -21,7 +21,7 @@ URL = os.environ.get("HC_TEST_PG_URL")
 def _db():
     db = PsqlDb(URL)
     db.query("DROP TABLE IF EXISTS deal_events, deals, rent_events, rents, snapshot_runs, rent_monthly, archive_cells CASCADE;")
-    for m in ("0001_deals.sql", "0005_snapshot_runs.sql", "0006_rents.sql", "0007_rent_archive.sql"):
+    for m in ("0001_deals.sql", "0093_deal_dong.sql", "0005_snapshot_runs.sql", "0006_rents.sql", "0007_rent_archive.sql"):
         db.query((ROOT / "db" / "migrations" / m).read_text(encoding="utf-8"))
     return db
 
@@ -200,3 +200,18 @@ def test_complexes_upsert_skips_unchanged_rows():
     db.query(complexes_sql([replace(d0, apt_name=d0.apt_name + "X")], date(2026, 10, 13)))
     b = xmin()
     assert sum(a[k] != b[k] for k in a) == 1
+
+
+def test_apt_dong_fills_on_registration():
+    """2026-12-06: 국토부 aptDong(동)은 등기 뒤 채워진다 → 저장, 나중에 채워지면 고쳐 쓴다."""
+    if not URL:
+        return
+    db = _db()
+    deals, _ = parse_trade_page(XML)
+    assert [d.apt_dong for d in deals] == ["", "", "이", "101", ""]
+    base = [replace(d, is_cancelled=False, cancel_date=None) for d in deals]
+    apply_snapshot_pg(db, "11680", "202608", [replace(d, apt_dong="", rgst_date=None) for d in base], date(2026, 10, 11), True)
+    assert select(db, "SELECT count(apt_dong) AS n FROM deals")[0]["n"] == 0
+    apply_snapshot_pg(db, "11680", "202608", base, date(2026, 10, 12), False)
+    got = {r["apt_seq"]: r["apt_dong"] for r in select(db, "SELECT apt_seq, apt_dong FROM deals")}
+    assert got["11680-473"] == "101" and got["11680-365"] == "이" and got["11680-279"] is None

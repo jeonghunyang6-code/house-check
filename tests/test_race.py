@@ -14,7 +14,7 @@ T = date(2026, 12, 2)
 def _db():
     db = PsqlDb(URL)
     db.query("DROP TABLE IF EXISTS deal_events, deals, complexes, kapt_complexes CASCADE;")
-    for m in ("0001_deals.sql", "0008_complexes.sql", "0022_complex_geo.sql"):
+    for m in ("0001_deals.sql", "0093_deal_dong.sql", "0008_complexes.sql", "0022_complex_geo.sql"):
         db.query((ROOT / "db" / "migrations" / m).read_text(encoding="utf-8"))
     return db
 

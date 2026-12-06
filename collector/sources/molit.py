@@ -53,6 +53,7 @@ class Deal:
     bjd_code: str = ""      # 법정동 10자리 = sggCd + umdCd
     jibun: str = ""         # '316', '12-3'
     road_addr: str = ""     # '삼성로 212' (roadNm + roadNmBonbun-roadNmBubun)
+    apt_dong: str = ""      # 동(aptDong). 등기된 거래만 채워진다(2026-08 강남 샘플: 등기 3건 중 2건 '101'·'이'). 2026-12-06
 
     @property
     def area_group(self) -> int:
@@ -267,6 +268,7 @@ def _item_to_deal(item: ET.Element) -> Deal:
         bjd_code=_t(item, "sggCd") + _t(item, "umdCd"),
         jibun=_t(item, "jibun"),
         road_addr=_road(_t(item, "roadNm"), _t(item, "roadNmBonbun"), _t(item, "roadNmBubun")),
+        apt_dong=_t(item, "aptDong"),
     )
 
 

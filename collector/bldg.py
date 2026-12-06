@@ -102,3 +102,46 @@ def fetch_atch(bjd_code: str, jibun: str) -> set[str] | None:
         if page * 100 >= int(j["response"]["body"].get("totalCount") or 0) or not items:
             return out
         page += 1
+
+
+# ── 동별(2026-12-06 사용자 '리치고 동·층 정보처럼'): 표제부 한 줄 = 건물 한 동. 공동주택 동만(상가·관리동 뺌) ──
+# 필드 이름(dongNm·grndFlrCnt·ugrndFlrCnt·hhldCnt·heit·mainPurpsCdNm)은 건축HUB 표제부 명세 기준. 이 세션은 apis.data.go.kr 이
+# 막혀 실제 응답으로는 러너 첫 실행에서 확인(못 읽은 칸은 None)
+
+def dong_key(name: str | None) -> str:
+    """'제101동'·'101동'·'101' → '101', '가동' → '가'. 국토부 실거래 aptDong('101'·'이')과 맞추는 열쇠."""
+    s = (name or "").strip().replace(" ", "")
+    if s.startswith("제") and len(s) > 1 and s[1].isdigit():
+        s = s[1:]
+    return s[:-1] if s.endswith("동") and len(s) > 1 else s
+
+
+def dong_rows(items: list[dict]) -> list[dict]:
+    out: dict[str, dict] = {}
+    for i in items:
+        hh = int(_f(i.get("hhldCnt")))
+        if not ("공동주택" in (i.get("mainPurpsCdNm") or "") or hh > 0):
+            continue
+        k = dong_key(i.get("dongNm"))
+        if not k:
+            continue
+        r = {"dong": k, "floors": int(_f(i.get("grndFlrCnt"))) or None, "ugrnd": int(_f(i.get("ugrndFlrCnt"))) or None,
+             "hhld": hh or None, "height": _f(i.get("heit")) or None}
+        if k not in out or (r["hhld"] or 0) > (out[k]["hhld"] or 0):   # 같은 동이 두 줄이면 세대 많은 쪽
+            out[k] = r
+    return sorted(out.values(), key=lambda r: (len(r["dong"]), r["dong"]))
+
+
+def fetch_dongs(bjd_code: str, jibun: str) -> list[dict] | None:
+    """대표 지번의 표제부 전부 → 동별 행(지번을 못 읽으면 None)."""
+    p = params(bjd_code, jibun)
+    if p is None:
+        return None
+    items, page = [], 1
+    while True:
+        j = _get_json(TITLE_URL, {**p, "numOfRows": 100, "pageNo": page, "_type": "json"})
+        got = _items(j)
+        items += got
+        if page * 100 >= int(j["response"]["body"].get("totalCount") or 0) or not got or page >= 5:
+            return dong_rows(items)
+        page += 1

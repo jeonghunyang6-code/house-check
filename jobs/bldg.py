@@ -2,6 +2,7 @@
 
     python -m jobs.bldg --limit 4000
     python -m jobs.bldg --atch --limit 3000      # 부속 지번(여러 필지 단지) → complex_land_lot (0061)
+    python -m jobs.bldg --dong --limit 3000      # 동별 층수·세대수 → complex_dong (0094). 관심·내 단지 → 최근 1년 거래 많은 순
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from collector.bldg import fetch, fetch_atch
+from collector.bldg import fetch, fetch_atch, fetch_dongs
 from collector.db import Db, DbError, connect, lit, select
 from collector.sources.molit import ApiError, QuotaExceeded
 
@@ -106,16 +107,73 @@ ORDER BY (coalesce(b.plat_area, 0) > 0), c.build_year, c.apt_seq LIMIT {int(limi
     return rc
 
 
+def _watched(db: Db) -> list[str]:
+    """관심·내 단지(이름은 출력하지 않음)."""
+    import json
+    st = {r["k"]: r["v"] for r in select(db, "SELECT k, v FROM user_state WHERE k IN ('v2-watch2', 'v2-my2')")}
+    jv = lambda v: json.loads(v) if isinstance(v, str) else v
+    xs = [*(jv(st.get("v2-watch2")) or []), jv(st.get("v2-my2"))]
+    return [x for x in xs if isinstance(x, str) and x]
+
+
+def run_dong(db: Db, limit: int, today: date, fetch_dongs=fetch_dongs) -> int:
+    """동별 표제부 수집. 관심·내 단지 먼저, 그다음 최근 1년 거래 많은 단지."""
+    w = _watched(db)
+    first = f"c.apt_seq IN ({', '.join(lit(x) for x in w)})" if w else "FALSE"
+    todo = select(db, f"""SELECT c.apt_seq, c.bjd_code, c.jibun FROM complexes c
+LEFT JOIN (SELECT apt_seq, count(*) AS n FROM deals WHERE contract_date >= current_date - 365 GROUP BY 1) d USING (apt_seq)
+WHERE NOT EXISTS (SELECT 1 FROM complex_dong_done x WHERE x.apt_seq = c.apt_seq)
+ORDER BY ({first}) DESC, coalesce(d.n, 0) DESC, c.apt_seq LIMIT {int(limit)}""")
+    done, streak, rc, nd, batch = 0, 0, 0, 0, []
+
+    def flush():
+        if batch:
+            db.query("BEGIN;\n" + "\n".join(batch) + "\nCOMMIT;")
+            batch.clear()
+    for t in todo:
+        try:
+            ds = fetch_dongs(t["bjd_code"], t["jibun"])
+            streak = 0
+        except QuotaExceeded as e:
+            print(f"  호출 한도 초과로 중단: {e}", file=sys.stderr)
+            rc = 2
+            break
+        except ApiError as e:
+            streak += 1
+            print(f"  실패 {e}", file=sys.stderr)
+            if streak >= FAIL_STREAK:
+                rc = 2
+                break
+            continue
+        s = lit(t["apt_seq"])
+        batch.append(f"DELETE FROM complex_dong WHERE apt_seq = {s};")
+        if ds:
+            batch.append("INSERT INTO complex_dong (apt_seq, dong, floors, ugrnd, hhld, height) VALUES "
+                         + ", ".join(f"({s}, {lit(d['dong'])}, {lit(d['floors'])}, {lit(d['ugrnd'])}, {lit(d['hhld'])}, {lit(d['height'])})" for d in ds) + ";")
+            nd += len(ds)
+        batch.append(f"INSERT INTO complex_dong_done (apt_seq, n_dong, fetched_at) VALUES ({s}, {lit(None if ds is None else len(ds))}, {lit(today)}) "
+                     "ON CONFLICT (apt_seq) DO UPDATE SET n_dong = EXCLUDED.n_dong, fetched_at = EXCLUDED.fetched_at;")
+        done += 1
+        if len(batch) >= 300:
+            flush()
+            print(f"  동별 {done}/{len(todo)}", flush=True)
+    flush()
+    s = select(db, "SELECT count(*) AS n, count(*) FILTER (WHERE n_dong > 0) AS found, (SELECT count(*) FROM complexes) - count(*) AS left FROM complex_dong_done")[0]
+    print(f"  동별: 이번 {done}곳(동 {nd}개, 관심·내 단지 {len(w)}곳 먼저). 전체 {s['n']}곳 중 동 찾음 {s['found']}, 남은 단지 {s['left']}곳")
+    return rc
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=4000)
     ap.add_argument("--atch", action="store_true", help="부속 지번만")
+    ap.add_argument("--dong", action="store_true", help="동별 층수·세대수만")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
     t0 = time.monotonic()
     try:
         db, today = connect(a.db, keep=True), datetime.now(KST).date()   # psql 하나를 계속(2026-12-05)
-        rc = run_atch(db, a.limit, today) if a.atch else run(db, a.limit, today)
+        rc = run_atch(db, a.limit, today) if a.atch else run_dong(db, a.limit, today) if a.dong else run(db, a.limit, today)
     except DbError as e:
         print(f"[bldg] 실패: {e}", file=sys.stderr)
         return 1

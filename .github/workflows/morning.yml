@@ -39,11 +39,12 @@ jobs:
         run: python -m jobs.right_deals --months 3
       - name: 건축물대장
         if: ${{ !cancelled() }}
-        timeout-minutes: 60
+        timeout-minutes: 90
         run: |
           rc=0
           python -m jobs.bldg --limit 4000 || rc=$?
           [ "$rc" -eq 2 ] || python -m jobs.bldg --atch --limit 3000 || rc=$?   # 부속 지번(여러 필지 단지, 0061)
+          [ "$rc" -eq 2 ] || python -m jobs.bldg --dong --limit 3000 || rc=$?   # 동별 층수·세대수(0094), 다 받으면 새 단지만
           exit $rc
       - name: K-apt 단지 정보
         if: ${{ !cancelled() }}
