@@ -192,6 +192,18 @@ details summary { cursor: pointer; font-weight: 700; list-style: none; display: 
 details summary::-webkit-details-marker { display: none; }
 details summary::after { content: "펼치기"; font-size: 12px; font-weight: 500; color: var(--accent); }
 details[open] summary::after { content: "접기"; }
+/* 갈아타기 테크트리(2026-12-06 사용자 시안): 세로 단계 */
+.tree { position: relative; display: grid; gap: 10px; padding-left: 20px; }
+.tree::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.tnode { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; background: var(--surface); font-size: 13.5px; }
+.tnode::before { content: ""; position: absolute; left: -20px; top: 13px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-sizing: border-box; }
+.tnode.wait { border-style: dashed; background: transparent; }
+.tnode.wait::before { background: var(--line); }
+.tnode .td { font-size: 12.5px; color: var(--ink-3); }
+.tnode .nm { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+#rdBox { border-top: 0; padding-top: 0; }   /* 재개발 칸 접어 둠(2026-12-06): 바깥 칸이 열려 있어도 제 상태로 표시 */
+#rdBox > summary::after { content: "펼치기"; }
+#rdBox[open] > summary::after { content: "접기"; }
 details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -547,9 +559,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="card" id="dAuthCard" hidden><h2>작가 기준 점검 <small id="dAuthSub"></small></h2><div id="dAuth"></div>
         <p class="src">전고점 21.01~22.06 · 저점 22.07~23.06 기준. 판정이 아니라 참고예요.</p></div>
       <div class="card" id="dRivalCard" hidden><h2>라이벌 격차 <small id="dRivalSub"></small></h2><p id="dRivalHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRival"></div>
-        <p class="src">격차 = 이 단지 ÷ 라이벌 − 1(반기 실거래 중간값). 평소 = 지난 반기들, 지금 = 이번 반기. 라이벌 = 같은 생활권·시세 ±7%·500세대+. 격차가 평소보다 줄면 이 단지가 덜 올랐거나 더 빠진 것. 송희구 L16(같은 생활권 대체 단지)과 같이 보기. 🔧 판정 없음</p></div>
+        <p class="src">같은 생활권 비슷한 시세 단지와 비교 · 🔧 판정 없음</p></div>
       <div class="card" id="dRaceCard" hidden><h2>주변 하락 레이스 <small>반경 1km · 300세대+</small></h2><p id="dRaceHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRace"></div>
-        <p class="src">같은 평형의 최근 3개월 마지막 거래 ÷ 그 앞 2년 최고가 − 1. 중개·비해제·1~2층 제외, 단지마다 가장 많이 내린 평형 한 줄. 거래 한 건이라 시세 전체가 내렸다고 단정할 수 없어요. 🔧 판정 없음</p></div>
+        <p class="src">최근 거래 ÷ 2년 최고가 · 한 건이라 참고만</p></div>
     </div>
   </section>
 
@@ -564,7 +576,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">가진 돈 + 대출 − 부대비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <p class="src">대출·금리·소득은 찾기 탭 '내 예산' 값. 월 상환은 원리금 균등 첫 달, 소득 40% 넘으면 은행 DSR 심사에서 막힐 수 있어요. '오르면' = 지난 1년 흐름이 이어진다는 가정.</p>
+        <p class="src">값은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
       </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
@@ -585,12 +597,12 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_wait">하락을 기다린다면 — 언제 사고, 안 떨어지면?<input id="r_wait" placeholder="예: 고점 −15%면 산다, 28년 말엔 산다"></label>
           <label for="r_move">어떤 조건이면 갈아탈까<input id="r_move" placeholder="예: 상급지와 격차가 5억 아래로 줄면"></label>
         </form>
-        <p class="src" id="respSrc">송희구: 기준 없이 예측만 하며 시간을 보내는 게 가장 위험. 적어 두고 나중에 처음 판단과 비교.</p>
+        <p class="src" id="respSrc">송희구: 적어 두고 나중에 비교</p>
       </div>
       <div class="card" id="pSteps">
         <h2>살 때 순서 <small>서울·토지거래허가구역 실거주</small></h2>
         <div class="list" id="pStepList" style="gap:0"></div>
-        <p class="src">제도는 자주 바뀌어요. 계약 전 구청·은행에서 다시 확인하세요.</p>
+        <p class="src">제도는 자주 바뀌어요 · 계약 전 다시 확인</p>
       </div>
       <details class="card" id="pLater">
         <summary><span style="font-size:16px">집 산 뒤에</span><span class="muted" style="font-weight:400;font-size:12.5px">갈아타기·재개발 3개</span></summary>
@@ -602,7 +614,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </div>
         <div id="moveMain" style="display:grid;gap:10px"></div>
         <details class="more-f"><summary>추천 목표 단지는 이렇게 골랐어요</summary><div class="body"><div id="moveAuto"></div>
-          <p class="src">내 집은 위 평형, 갈아탈 곳은 오른쪽 평형(59·84㎡) 분기 중앙가로 지금 집의 1.5~2.5배, 직선 10km 안, 최근 5년 중 12분기 이상 같이 거래된 단지. 하락기 거래 50분위 아래는 빼고(되팔기 어려움), 작가가 꼽은 사다리 단지(잠실엘스·올림픽파크포레온·고덕그라시움·고덕자이·마래푸·옥수리버젠·흑석리버파크자이·이촌 한가람)를 먼저, 나머지는 격차가 좁혀진 순 5곳. 원하는 단지는 관심에 담으면 '갈아탈 곳'에서 고를 수 있어요.</p></div></details>
+          <p class="src">1.5~2.5배 · 10km 안 · 되팔기 쉬운 곳만</p></div></details>
       </div>
       <div class="msub">
         <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
@@ -621,10 +633,21 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="stack" id="fundStack" aria-hidden="true"></div>
         <div class="legend" id="fundLegend"></div>
         <div id="fundDates" style="display:grid;gap:4px;font-size:13px"></div>
-        <p class="src">쓸 수 있는 돈 = 판 돈 − 중개보수 − 양도세 − 남은 대출 + 현금. 양도세는 1주택·실거주(보유 = 거주) 어림값, 취득 비용은 빼지 않아 조금 크게 나와요. 대출 한도 = 10·15 대책(15억 이하 6억, 규제지역 LTV 40%). 은행 DSR·세무사 확인.</p>
+        <p class="src">양도세·대출 한도는 어림 · 은행·세무사 확인</p>
       </div>
       <div class="msub">
-        <h2>재개발로 분리하면 <small>지금 집에 살면서</small></h2>
+        <h2>갈아타기 테크트리 <small>몇 번, 언제 갈아탈까</small></h2>
+        <div class="seg" id="treeSeg" role="group" aria-label="루트"><button type="button" data-v="safe">보수적</button><button type="button" data-v="bold">공격적</button></div>
+        <form class="form" id="treeForm" autocomplete="off">
+          <label for="t_save">한 달에 남는 돈 (만원)<input id="t_save" inputmode="numeric" value="350"></label>
+          <label for="t_grow">집값 연 상승률 (%) 🔧<input id="t_grow" inputmode="decimal" value="0"></label>
+        </form>
+        <div id="treeOut"></div>
+        <p class="src" id="treeSrc"></p>
+      </div>
+      <div class="msub">
+        <!-- 2026-12-06 사용자: 작가 시나리오(📖 p.441)라 계산은 두되, 하남·강동 실거주 계획과 거리가 있어 접어 둠 -->
+        <details id="rdBox"><summary><span style="font-size:15px">재개발로 분리하면 <small class="muted" style="font-weight:400;font-size:12.5px">작가 시나리오</small></span></summary><div class="body">
         <form class="form" id="rdForm" autocomplete="off">
           <label for="r_price">재개발 물건 매수가 (만원)<input id="r_price" inputmode="numeric" value="70000"></label>
           <label for="r_dep">그 집 전세·보증금 (만원)<input id="r_dep" inputmode="numeric" value="20000"></label>
@@ -634,7 +657,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_new" style="grid-column:1/-1">입주 뒤 예상 새 아파트 시세 (만원)<input id="r_new" inputmode="numeric" value="150000"></label>
         </form>
         <div class="kpis" id="rdKpis"></div>
-        <p class="src">취득세율은 물건·지역마다 달라 세무 확인. 기다리는 해 = 서울 재개발 단계별 중앙값 + 착공 뒤 3년. 이주비 이자 제외.</p>
+        <p class="src">두 채면 비과세 빠짐 · 조합원 자격 확인 필요</p>
+        </div></details>
       </div>
       </details>
     </div>
@@ -1480,7 +1504,7 @@ function drawWhen() {
 }
 $('#pSave').value = (store.get('v2-plan', {}) || {}).save ?? 250;
 { const R = ['why', 'hold', 'wait', 'move'], cur = (store.get('v2-plan', {}) || {}).resp || {};   // F9 대응 원칙(v2-plan.resp, 서버 저장)
-  const show = (c) => { $('#respSrc').textContent = c.at ? `${c.at} 적음 · 송희구: 기준 없이 예측만 하며 시간을 보내는 게 가장 위험.` : '송희구: 기준 없이 예측만 하며 시간을 보내는 게 가장 위험. 적어 두고 나중에 처음 판단과 비교.'; };
+  const show = (c) => { $('#respSrc').textContent = c.at ? `${c.at} 적음` : '송희구: 적어 두고 나중에 비교'; };
   R.forEach(k => { $('#r_' + k).value = cur[k] || ''; $('#r_' + k).addEventListener('change', () => {
     const p = store.get('v2-plan', {}) || {}, r = { ...(p.resp || {}), [k]: $('#r_' + k).value.trim(), at: new Date().toISOString().slice(0, 10) };
     store.set('v2-plan', { ...p, resp: r }); show(r); }); });
@@ -1524,9 +1548,7 @@ function drawTax() {
       + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}${rows.length > 6 ? '' : mtr}</table>`
       + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6 + miss.length}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}${mtr}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 공시가격 자료가 있어야 계산해요.</p>';
-  $('#pTaxSrc').textContent = `공시가격 = 국토부 ${(D.v2_gongsi || {})._y || ''}년 1월 1일 공시가격, 같은 평형 호들의 중앙값, 층·향에 따라 달라요. 재산세 = 1세대 1주택 특례세율 + 도시지역분 + 지방교육세(7·9월 반씩), 과세표준상한제(작년 공시가격 대비 과표 5%까지만 오름) 반영. `
-    + `종부세 = 실거주 1주택 공제 14억(2026-12-02 국회 통과, '내년부터'라는 기사 기준·법 본문 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? ', * 12억 넘음: 실거주가 아니면 대상' : '')
-    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss.some(m => m.why.startsWith('새 아파트')) ? ' 새 아파트는 6월 1일 기준 추가 공시나 다음 해 공시에 나와요(이 파일엔 1월 1일 기준만).' : '');
+  $('#pTaxSrc').innerHTML = `공시가 ${(D.v2_gongsi || {})._y || ''}.1.1 · 종부세 14억 공제(법 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? '<br>* 비실거주면 종부세' : '');   // 2026-12-06 사용자: 짧게. 과표상한 5%·2026-12-02 국회 통과는 계산에 그대로
 }
 watchChanged.push(drawTax);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:
@@ -1555,7 +1577,7 @@ function drawWait() {
   const tr = (x) => `<tr><td>${x.nm}</td><td>${eok(x.ref)}</td><td><span class="${x.ch > 0 ? 'up' : 'dn'}">${sgn(x.ch, 1)}</span></td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
   $('#waitTab').innerHTML = `<table class="per">${head}${rows.slice(0, 5).map(tr).join('')}</table>`
     + (rows.length > 5 ? `<details class="more-f" style="margin-top:4px"><summary>나머지 ${rows.length - 5}곳</summary><table class="per">${head}${rows.slice(5).map(tr).join('')}</table></details>` : '');
-  $('#waitSrc').innerHTML = `<b>예측이 아니라 가정이에요.</b> 지난 1년 흐름이 ${m}개월 더 이어지면. 내리면 차이도 반대가 돼요.`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
+  $('#waitSrc').innerHTML = `<b>가정이에요</b> · 지난 1년 흐름이 ${m}개월 더 가면`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
 }
 document.getElementById('waitSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#waitSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWait(); });
@@ -2650,23 +2672,24 @@ function liqRows(a, b) {
 const AUTHOR_CX = { '11710-6346': 'L1·L2', '11740-5273': 'L1·L2', '11740-4628': 'L1·L2·L17', '11740-4799': 'L2', '11440-5407': 'L17', '11440-5406': 'L17', '11440-5410': 'L17',
   '11200-2980': 'L17', '11590-5152': 'L17', '11170-66': 'L17' };
 const MT = {};
-function moveTargets(my) {
-  const ta = TA(), key = AREA + ta + my; if (MT[key]) return MT[key];
-  const S = ta === '84' ? E6.s : (E6.s59 || {}), a = serAt(my, AREA), n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
+function moveTargets(my) { return moveFrom(my, AREA, TA()); }
+function moveFrom(my, myAr, ta, top = 5, lo = 1.5) {
+  const key = myAr + ta + my + top + lo; if (MT[key]) return MT[key];
+  const S = ta === '84' ? E6.s : (E6.s59 || {}), a = serAt(my, myAr), n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
   if (!a || a[n - 1] == null || ia[3] == null || a.filter(v => v != null).length < 12) return (MT[key] = res);
   const out = [];
   for (const b in S) {
     const sb = S[b]; if (b === my || sb[n - 1] == null) continue;
     const ib = infoOf(b); if (ib[3] == null) continue;
     const d = distM(ia[3], ia[4], ib[3], ib[4]); if (d > 10000) continue;
-    const pa = pxOf(my), pb = pxAt(b, ta), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < 1.5 || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
+    const pa = pxAt(my, myAr), pb = pxAt(b, ta), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < lo || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
     const g = []; for (let i = 0; i < n; i++) if (a[i] != null && sb[i] != null) g.push(sb[i] - a[i]);
     if (g.length < 12) continue;
     const cur = g[g.length - 1], pct = g.filter(v => v <= cur).length * 100 / g.length, dr = (main(b) || {}).dr;
     if (dr != null && dr < 50) { res.cut++; continue; }
     out.push([my, b, r, pct, d, null, dr ?? null, AUTHOR_CX[b] || null]);
   }
-  res.list = out.sort((x, y) => (!!y[7] - !!x[7]) || ((x[6] == null) - (y[6] == null)) || x[3] - y[3] || x[2] - y[2]).slice(0, 5);
+  res.list = out.sort((x, y) => (!!y[7] - !!x[7]) || ((x[6] == null) - (y[6] == null)) || x[3] - y[3] || x[2] - y[2]).slice(0, top);
   return (MT[key] = res);
 }
 function drawMove() {
@@ -2695,11 +2718,65 @@ function drawMove() {
   $('#moveAuto').innerHTML = (auto.length ? auto.map(([, ts, r, pos, d, , dr, au]) => `<div style="display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${cxName(ts)}</b><span class="num">${r.toFixed(2)}배 · ${(d / 1000).toFixed(1)}km</span></div>`
     + `<div class="row" style="gap:4px;flex-wrap:wrap">${au ? '<span class="pill warn">작가 사다리</span>' : ''}<span class="pill ${pos <= 20 ? 'good' : 'none'}">격차 하위 ${Math.round(pos)}%</span>${liq(dr)}</div></div>`).join('')
     : `<p class="muted">${AREA === TA() ? AREA + '㎡' : AREA + '㎡ → ' + TA() + '㎡'} 조건에 맞는 추천이 없습니다.</p>`) + (MTR.cut ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">하락기 거래가 50분위 아래라 뺀 곳 ${MTR.cut}곳</p>` : '');
-  drawFund();
+  drawFund(); drawTree();
 }
-$('#mySel').addEventListener('change', () => { store.set('v2-my2', $('#mySel').value); myTarget = null; fundTouched = false; drawMove(); });
+$('#mySel').addEventListener('change', () => { store.set('v2-my2', $('#mySel').value); $('#f_paid').value = ''; myTarget = null; fundTouched = false; drawMove(); });
 $('#taSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tgArea = b.dataset.v === AREA ? null : { from: AREA, v: b.dataset.v }; fundTouched = false; drawMove(); });
 $('#tgSel').addEventListener('change', () => { myTarget = $('#tgSel').value; store.set('v2-tg', myTarget); fundTouched = false; drawMove(); });
+/* 갈아타기 테크트리(2026-12-06 사용자 시안). '언제 갈아탈까' 추천(moveFrom)을 단계마다 다시 돌려 이어 붙인다.
+   다음 집 = 추천 순서(작가 사다리 → 하락기 자료 있음 → 격차)대로 보고 🔧10년 안에 갈 수 있는 1.5배+ 첫 곳, 없으면 🔧1.2~1.5배 중 가장 빠른 중간 단계(1.2배 = 비용 상쇄선 📖 p.436~438), 그것도 없으면 20년 안 1.5배+.
+   모자랄 때 한 달 100·200만 더 모으면 언제인지 같이(2026-12-06 사용자 1·2번). 2년 보유·거주(소득세법 제89조) 뒤부터 🔧3개월 단위로 본다.
+   갈 수 있다 = 대출이 10·15 한도(RULE) 안 + 월 상환이 소득 🔧30%(보수적)·🔧40%(공격적, 은행 DSR 어림) 이하. 시세는 오늘 그대로, 상승률을 넣으면 모든 단지 같은 비율 🔧.
+   모으는 돈 = 한 달에 남는 돈 − 그때 대출 상환(원리금 균등), 남은 대출도 원리금 균등으로 줄어든다 */
+let TREE_MODE = store.get('v2-tree', 'safe');
+function drawTree() {
+  const out = $('#treeOut'); if (!out) return;
+  document.querySelectorAll('#treeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === TREE_MODE));
+  const num = (id, d) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : d; };
+  const my = $('#mySel').value; if (!my) { out.innerHTML = '<p class="muted">관심 단지에서 내 집을 골라 주세요.</p>'; $('#treeSrc').textContent = ''; return; }
+  const lim = TREE_MODE === 'bold' ? 0.4 : 0.3, rate = parseFloat($('#b_rate').value) || 4.5, yrs = parseFloat($('#b_years').value) || 30, inc = num('b_income', 0);
+  const save = num('t_save', 0), g = num('t_grow', 0) / 100, now = ym(D.asof), t0 = ym($('#f_bought').value) ?? now, ta = TA();
+  const grow = (p, t) => p * Math.pow(1 + g, (t - now) / 12), pay = (L) => Calc.payment(L * 10000, rate, yrs) / 10000;
+  const rem = (L, k) => { const r = rate / 1200, n = yrs * 12; return !L || k >= n ? 0 : r ? L * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1) : L * (1 - k / n); };
+  const okLoan = (cap) => Math.min(cap, inc ? inc * lim / pay(1) : Infinity);
+  let st = { seq: my, ar: AREA, paid: num('f_paid', 0) || pxOf(my), px: pxOf(my), t: t0, loan: num('f_debt', 0), cash: num('f_cash', 0) };
+  const start = st, steps = [], seen = new Set([my]), END = t0 + 240;   // 🔧 시작부터 20년까지만 그림
+  for (let k = 0; k < 3; k++) {
+    const cur = st, tMin = cur.t + 24; if (tMin > END) break; const nw = (c) => !seen.has(c[1]);
+    const hiC = moveFrom(cur.seq, cur.ar, ta, 8).list.filter(nw), loC = moveFrom(cur.seq, cur.ar, ta, 20, 1.2).list.filter(c => nw(c) && c[2] < 1.5).slice(0, 6);
+    if (!hiC.length && !loC.length) { steps.push({ end: `${cxName(cur.seq)}에서 갈 만한 다음 단지가 없어요(1.2~2.5배·10km)` }); break; }
+    const at = (c, t, sv = save) => { const held = t - cur.t, sale = grow(cur.px, t), P = grow(pxAt(c[1], ta), t), tx = sellTax(sale, cur.paid, held).tax;
+      const net = sale - Calc.brokerFee(sale) - tx - rem(cur.loan, held) + cur.cash + Math.max(0, sv - pay(cur.loan)) * held, need = P + Calc.costs(P), L = Math.max(0, need - net);
+      const cap = Math.min(RULE.cap(P), P * RULE.ltv(zoneOf(c[1]).reg)), ok = okLoan(cap);
+      return { ok: L <= ok, short: L - ok, sale, P, tx, L, m: pay(L), cost: Calc.brokerFee(sale) + tx + Calc.costs(P), left: Math.max(0, net - need) }; };
+    const scan = (c, sv) => { for (let t = tMin; t <= END; t += 3) if (at(c, t, sv).ok) return t; return null; };
+    const W = (c) => { const t = scan(c, save); return { c, t, e: at(c, t ?? tMin) }; }, hi = hiC.map(W), lo = loC.map(W);
+    // 1.5배+ 를 10년 안에 갈 수 있으면 그곳, 아니면 1.2~1.5배 중간 사다리(⚠ 작가 기준 미달), 그것도 없으면 1.5배+ 20년 안
+    const pick = hi.find(w => w.t != null && w.t <= tMin + 120) || lo.filter(w => w.t != null).sort((a, b) => a.t - b.t)[0] || hi.find(w => w.t != null);
+    const more = (c) => [100, 200].map(x => [x, scan(c, save + x)]);
+    if (!pick) { const best = [...hi, ...lo].sort((a, b) => a.e.short - b.e.short)[0]; steps.push({ wait: true, t: tMin, short: best.e.short, best: best.c[1], more: more(best.c), end: true }); break; }
+    if (pick.t > tMin) steps.push({ wait: true, t: tMin, until: pick.t, short: at(pick.c, tMin).short, more: more(pick.c) });
+    steps.push({ c: pick.c, t: pick.t, quick: pick.t === tMin, e: pick.e, alt: [...hi, ...lo].filter(w => w !== pick && w.t != null).sort((a, b) => a.t - b.t).slice(0, 3) });
+    seen.add(pick.c[1]);
+    st = { seq: pick.c[1], ar: ta, paid: pick.e.P, px: pxAt(pick.c[1], ta), t: pick.t, loan: pick.e.L, cash: pick.e.left };
+  }
+  const liq = (dr) => dr == null ? '' : `<span class="pill good">하락기 ${Math.round(dr)}분위</span>`;
+  out.innerHTML = `<div class="tree">
+    <div class="tnode"><span class="td">${ymTxt(start.t)} · 시작</span><div class="nm"><b>${cxName(my)}</b><span class="num">${AREA}㎡ · ${eok(start.paid)}</span></div><span class="muted">대출 ${man(start.loan)} · 현금 ${man(start.cash)}</span></div>
+    ${steps.map(x => x.wait ? `<div class="tnode wait"><span class="td">${ymTxt(x.t)} · 2년 채움</span><b>지금 집 유지</b><span class="muted">${x.end ? `${ymTxt(END)}까지 다음 칸 어려움<br>가까운 ${cxName(x.best)}도 ${man(x.short)} 모자람` : `지금은 ${man(x.short)} 모자람 → <b>${ymTxt(x.until)}</b>`}</span>${x.more ? `<span style="font-size:12.5px">${x.more.map(([a, t], i) => `${i ? '' : '월 '}+${man(a)} → <b>${t ? ymTxt(t) : ymTxt(END) + ' 뒤'}</b>`).join(' · ')}</span>` : ''}</div>`
+      : x.end ? `<p class="muted">${x.end}</p>`
+      : `<div class="tnode"><span class="td">${ymTxt(x.t)} · ${x.quick ? '2년 채우고 바로' : '돈 모여서'}</span>
+        <div class="nm"><b>${cxName(x.c[1])}</b><span class="num">${ta}㎡ · ${eok(x.e.P)}</span></div>
+        <div class="row" style="gap:4px;flex-wrap:wrap">${x.c[7] ? '<span class="pill warn">작가 사다리</span>' : ''}${ratioPill(x.e.P / x.e.sale)}${liq(x.c[6])}</div>
+        <span>대출 ${man(x.e.L)} · 월 ${man(x.e.m)}${inc ? ` <span class="muted">(소득 ${Math.round(x.e.m / inc * 100)}%)</span>` : ''}</span>
+        <span class="muted">세금·중개 등 ${man(x.e.cost)}${x.e.tx ? ` (양도세 ${man(x.e.tx)})` : ''}</span>
+        ${x.alt.length ? `<span class="muted" style="font-size:12.5px">다른 후보: ${x.alt.map(w => `${cxName(w.c[1])} ${ymTxt(w.t)}`).join(' · ')}</span>` : ''}</div>`).join('')}
+  </div>`;
+  $('#treeSrc').textContent = `${TREE_MODE === 'bold' ? '공격적: 상환 소득 40%까지' : '보수적: 상환 소득 30%까지'} · 시세 ${g ? `연 ${g * 100}% 상승 🔧` : '오늘 그대로'}`;   // 2026-12-06 사용자: 설명이 너무 길다 → 규칙은 위 주석에
+}
+$('#treeForm').addEventListener('input', drawTree);
+$('#treeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; TREE_MODE = b.dataset.v; store.set('v2-tree', TREE_MODE); drawTree(); });
+$('#fundForm').addEventListener('input', drawTree); $('#budgetForm').addEventListener('input', drawTree);
 let fundTouched = false;
 function drawFund() {
   const num = (id) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : 0; };
