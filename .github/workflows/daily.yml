@@ -20,6 +20,9 @@ on:
         description: "DB 에 쓰지 않고 API 만 확인"
         type: boolean
         default: false
+      months:
+        description: "기간을 정해 다시 받기(예: 202412-202511, 매매만). 비우면 평소대로. 2026-12-06 동(apt_dong) 채우기용"
+        default: ""
 
 permissions:
   contents: write  # 릴리스 자산(원본 보관 파일) 업로드
@@ -51,9 +54,10 @@ jobs:
           PYTHONUNBUFFERED: "1"
           REGIONS: ${{ inputs.regions || 'sudogwon' }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
-        run: python -m jobs.daily --regions "$REGIONS" $DRY_RUN
+          MONTHS: ${{ inputs.months || '' }}
+        run: python -m jobs.daily --regions "$REGIONS" $DRY_RUN ${MONTHS:+--months "$MONTHS" --kinds trade}
       - name: 전월세 원본 보관·요약·재확인
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -65,7 +69,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.rent_archive daily
       - name: 매매 원본 보관 (2년 지난 달)
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
@@ -74,7 +78,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.deal_archive roll --archive gh   # 저장 구조 C: DB 에는 최근 25개월만
       - name: 3년 전 같은 6개월 시세 (C12, 창이 바뀐 날만)
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
@@ -83,14 +87,14 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.deal_archive y3 --archive gh
       - name: 단지 지표 계산
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.metrics
       - name: 신고 지연 보정 거래량 (C1)
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
@@ -98,7 +102,7 @@ jobs:
         run: python -m jobs.volume
       - name: 관심 단지 제목 기사 (네이버 뉴스, 정비 단계 자동 갱신의 재료)
         # 2026-11-15 사용자 요청. 화면엔 기사 목록 대신 정비 진행 현황. 규칙으로만 거름(AI 없음). 실패해도 다른 단계·사이트 갱신은 계속
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         continue-on-error: true
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -108,7 +112,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.complex_news
       - name: 재건축·리모델링 단계 자동 갱신 (위 기사 제목에서)
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         continue-on-error: true
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -118,7 +122,7 @@ jobs:
       - name: 빈 공간 정리 (지표 표)
         # metrics 가 두 표를 여러 번 통째로 UPDATE 해서 빈 공간이 하루 수십 MB 쌓인다(2026-10-19 complex_metrics 9→50MB).
         # 무료 한도 500MB 를 지키려고 매일 다시 쓴다. 두 표 합 약 25MB 라 몇 초면 끝난다
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ !cancelled() && !inputs.dry_run && !inputs.months }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         # 2026-11-19: 다시 보인 행을 매일 통째로 다시 쓰던 것을 바뀐 행만으로 고침(collector/pg_store.py) → 부푸는 속도가 크게 줄 것. 392 → 340MB

@@ -34,3 +34,41 @@ def test_atch_pnus():
           {"atchSigunguCd": "11470", "atchBjdongCd": "10200", "atchPlatGbCd": "1", "atchBun": "12", "atchJi": "0"},
           {"atchSigunguCd": " ", "atchBjdongCd": "10200", "atchPlatGbCd": "0", "atchBun": "1", "atchJi": "0"}]
     assert atch_pnus(it) == {"1147010200109250003", "1147010200109260000", "1147010200200120000"}
+
+
+def test_dong_rows():
+    from collector.bldg import dong_key, dong_rows
+    assert [dong_key(x) for x in ("제101동", "101동", "101", "가동", " 102 동", "동")] == ["101", "101", "101", "가", "102", "동"]
+    items = [
+        {"dongNm": "제101동", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "29", "ugrndFlrCnt": "3", "hhldCnt": "112", "heit": "86.5"},
+        {"dongNm": "상가동", "mainPurpsCdNm": "제1종근린생활시설", "grndFlrCnt": "2", "hhldCnt": "0"},
+        {"dongNm": "102동", "mainPurpsCdNm": "공동주택(아파트)", "grndFlrCnt": "15", "hhldCnt": "28"},
+        {"dongNm": "1001동", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "3", "hhldCnt": "6"},
+    ]
+    r = dong_rows(items)
+    assert [x["dong"] for x in r] == ["101", "102", "1001"]
+    assert r[0] == {"dong": "101", "floors": 29, "ugrnd": 3, "hhld": 112, "height": 86.5}
+    assert r[1]["ugrnd"] is None
+
+
+def test_run_dong_watched_first_and_no_names():
+    from datetime import date
+    from jobs.bldg import run_dong
+    sqls = []
+
+    class Db:
+        def query(self, sql):
+            sqls.append(sql)
+            if "user_state" in sql:
+                return [{"k": "v2-watch2", "v": '["41450-298"]'}, {"k": "v2-my2", "v": '"11740-1"'}]
+            if "FROM complexes c" in sql:
+                return [{"apt_seq": "41450-298", "bjd_code": "4145010800", "jibun": "1"}, {"apt_seq": "x", "bjd_code": "", "jibun": ""}]
+            if "complex_dong_done" in sql and sql.lstrip().startswith("SELECT"):
+                return [{"n": 2, "found": 1, "left": 5}]
+            return []
+    rc = run_dong(Db(), 10, date(2026, 12, 6), fetch_dongs=lambda b, j: [{"dong": "101", "floors": 29, "ugrnd": 3, "hhld": 100, "height": None}] if b else None)
+    assert rc == 0
+    pick = next(s for s in sqls if "FROM complexes c" in s)
+    assert "'41450-298', '11740-1'" in pick and "DESC" in pick
+    w = next(s for s in sqls if s.startswith("BEGIN"))
+    assert "INSERT INTO complex_dong (" in w and "('x', NULL," in w

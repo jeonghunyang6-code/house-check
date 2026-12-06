@@ -21,7 +21,7 @@ def test_archive_prune_roll_pg():
         return
     db = PsqlDb(URL)
     db.query("DROP TABLE IF EXISTS deal_events, deals, deal_anchor, deal_region_month CASCADE;")
-    for m in ("0001_deals.sql", "0004_rls_deals.sql", "0010_metrics.sql", "0019_deal_anchor.sql"):
+    for m in ("0001_deals.sql", "0093_deal_dong.sql", "0004_rls_deals.sql", "0010_metrics.sql", "0019_deal_anchor.sql"):
         db.query((ROOT / "db/migrations" / m).read_text())
     n = 0
     for d, p in (("2020-02-01", 50000), ("2021-11-01", 120000), ("2023-01-01", 90000), ("2024-12-01", 100000), ("2026-09-01", 130000)):

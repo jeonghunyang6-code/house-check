@@ -37,4 +37,5 @@ jobs:
           rc=0
           python -m jobs.bldg --limit "${{ inputs.limit || '4000' }}" || rc=$?
           [ "$rc" -eq 2 ] || python -m jobs.bldg --atch --limit 3000 || rc=$?   # 부속 지번(여러 필지 단지, 0061)
+          [ "$rc" -eq 2 ] || python -m jobs.bldg --dong --limit "${{ inputs.limit || '4000' }}" || rc=$?   # 동별(0094)
           exit $rc

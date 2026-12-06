@@ -31,9 +31,9 @@ class Kind:
 TRADE = Kind(
     "trade", "deals", "deal_events", "deal_key",
     ("apt_seq", "apt_name", "contract_date", "area_m2", "floor", "price_10k", "deal_type", "is_cancelled",
-     "cancel_date", "rgst_date"),
+     "cancel_date", "rgst_date", "apt_dong"),
     lambda x: (x.apt_seq, x.apt_name, x.contract_date, x.area_m2, x.floor, x.price_10k, x.deal_type,
-               x.is_cancelled, x.cancel_date, x.rgst_date),
+               x.is_cancelled, x.cancel_date, x.rgst_date, x.apt_dong or None),
     True,
 )
 RENT = Kind(
@@ -79,12 +79,13 @@ def build_sql(
     # last_seen_date 만 바꾸려고 통째로 다시 써서 DB 가 한 주 40MB 남짓 부풀었다(한도 500MB). last_seen_date 는 읽는 곳이 없고,
     # 언제 확인했는지는 snapshot_runs(칸마다 수집한 날)로 안다 → 이제 '처음 보이거나 다시 나타난·등기일 바뀐 날'.
     if k.has_cancel:
-        seen = [f"({lit(key)}, {lit(x.rgst_date)})" for key, x in d.seen_again.items()]
+        # 동(apt_dong)은 등기 때 함께 채워진다(2026-12-06) → 등기일과 같이 고쳐 쓴다
+        seen = [f"({lit(key)}, {lit(x.rgst_date)}, {lit(getattr(x, 'apt_dong', '') or None)}::text)" for key, x in d.seen_again.items()]
         for part in _chunks(seen):
             stmts.append(
-                f"UPDATE {k.table} AS t SET last_seen_date = {lit(today)}, disappeared = FALSE, rgst_date = v.rgst::date "
-                "FROM (VALUES " + ", ".join(part) + f") AS v(k, rgst) WHERE t.{k.key} = v.k "
-                "AND (t.disappeared OR t.rgst_date IS DISTINCT FROM v.rgst::date);"
+                f"UPDATE {k.table} AS t SET last_seen_date = {lit(today)}, disappeared = FALSE, rgst_date = v.rgst::date, apt_dong = v.dong "
+                "FROM (VALUES " + ", ".join(part) + f") AS v(k, rgst, dong) WHERE t.{k.key} = v.k "
+                "AND (t.disappeared OR t.rgst_date IS DISTINCT FROM v.rgst::date OR t.apt_dong IS DISTINCT FROM v.dong);"
             )
         canc = [f"({lit(key)}, {lit(x.cancel_date)})" for key, x in d.newly_cancelled.items()]
         for part in _chunks(canc):
@@ -123,13 +124,14 @@ def apply_snapshot_pg(
     db: Db, region_code: str, contract_month: str, rows: list[Deal] | list[Rent], today: date, bootstrap: bool,
     kind: Kind = TRADE, extra_sql: str = "",
 ) -> list[Event]:
-    known, rgst = _load_known_rgst(db, kind, region_code, contract_month)
+    known, rgst, dong = _load_known_rgst(db, kind, region_code, contract_month)
     foreign = load_foreign(db, kind, region_code, contract_month, [k for k in keyed(rows) if k not in known])
     d = diff_snapshot(known, rows, today, bootstrap, foreign)
     # 2026-12-06: 다시 보인 행 중 바뀐 것(사라졌다 돌아옴·등기일)만 SQL 에 싣는다. 전에는 매일 칸의 모든 키(하루 약 8만)를
     # 서울 DB 로 보내 DB 쪽에서 걸렀다(러너는 미국). 거르는 조건은 build_sql 의 WHERE 와 같고, 그 WHERE 도 그대로 둔다.
     for key in [k for k, x in d.seen_again.items()
-                if not (known[k][1] or (kind.has_cancel and _iso(getattr(x, "rgst_date", None)) != rgst.get(k)))]:
+                if not (known[k][1] or (kind.has_cancel and (_iso(getattr(x, "rgst_date", None)) != rgst.get(k)
+                                                             or (getattr(x, "apt_dong", "") or None) != dong.get(k))))]:
         del d.seen_again[key]
     db.query(build_sql(kind, region_code, contract_month, len(rows) - len(foreign), d, today, bootstrap, extra_sql))
     return d.events
@@ -139,17 +141,17 @@ def _iso(v) -> str | None:
     return v.isoformat() if v else None
 
 
-def _load_known_rgst(db: Db, k: Kind, region_code: str, contract_month: str) -> tuple[dict[str, tuple[bool, bool]], dict[str, str | None]]:
-    """load_known 과 같고, 매매는 등기일(문자열)도 함께 읽는다."""
+def _load_known_rgst(db: Db, k: Kind, region_code: str, contract_month: str) -> tuple[dict[str, tuple[bool, bool]], dict[str, str | None], dict[str, str | None]]:
+    """load_known 과 같고, 매매는 등기일(문자열)·동도 함께 읽는다."""
     cancel = "is_cancelled" if k.has_cancel else "FALSE AS is_cancelled"
-    rg = "rgst_date::text AS rgst" if k.has_cancel else "NULL AS rgst"
+    rg = "rgst_date::text AS rgst, apt_dong AS dong" if k.has_cancel else "NULL AS rgst, NULL AS dong"
     rows = select(
         db,
         f"SELECT {k.key} AS key, {cancel}, disappeared, {rg} FROM {k.table} "
         f"WHERE region_code = {lit(region_code)} AND contract_month = {lit(contract_month)}",
     )
     return ({r["key"]: (bool(r["is_cancelled"]), bool(r["disappeared"])) for r in rows},
-            {r["key"]: r["rgst"] for r in rows})
+            {r["key"]: r["rgst"] for r in rows}, {r["key"]: r["dong"] for r in rows})
 
 
 def load_foreign(db: Db, k: Kind, region_code: str, contract_month: str, keys: list[str]) -> frozenset[str]:
