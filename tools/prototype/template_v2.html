@@ -598,11 +598,11 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>언제 갈아탈까</h2>
         <div class="form">
           <label for="mySel" style="grid-column:1/-1">내 집 (관심 단지)<select id="mySel"></select></label>
-          <label for="tgSel" style="grid-column:1/-1">갈아탈 곳<select id="tgSel"></select></label>
+          <label for="tgSel" style="grid-column:1/-1"><span style="display:flex;justify-content:space-between;align-items:center">갈아탈 곳<span class="seg" id="taSeg" role="group" aria-label="갈아탈 곳 평형" style="font-size:12.5px"><button type="button" data-v="59">59㎡</button><button type="button" data-v="84">84㎡</button></span></span><select id="tgSel"></select></label>
         </div>
         <div id="moveMain" style="display:grid;gap:10px"></div>
         <details class="more-f"><summary>추천 목표 단지는 이렇게 골랐어요</summary><div class="body"><div id="moveAuto"></div>
-          <p class="src">고른 평형(84·59㎡) 분기 중앙가로 지금 집의 1.5~2.5배, 직선 10km 안, 최근 5년 중 12분기 이상 같이 거래된 단지. 하락기 거래 50분위 아래는 빼고(되팔기 어려움), 작가가 꼽은 사다리 단지(잠실엘스·올림픽파크포레온·고덕그라시움·고덕자이·마래푸·옥수리버젠·흑석리버파크자이·이촌 한가람)를 먼저, 나머지는 격차가 좁혀진 순 5곳. 원하는 단지는 관심에 담으면 '갈아탈 곳'에서 고를 수 있어요.</p></div></details>
+          <p class="src">내 집은 위 평형, 갈아탈 곳은 오른쪽 평형(59·84㎡) 분기 중앙가로 지금 집의 1.5~2.5배, 직선 10km 안, 최근 5년 중 12분기 이상 같이 거래된 단지. 하락기 거래 50분위 아래는 빼고(되팔기 어려움), 작가가 꼽은 사다리 단지(잠실엘스·올림픽파크포레온·고덕그라시움·고덕자이·마래푸·옥수리버젠·흑석리버파크자이·이촌 한가람)를 먼저, 나머지는 격차가 좁혀진 순 5곳. 원하는 단지는 관심에 담으면 '갈아탈 곳'에서 고를 수 있어요.</p></div></details>
       </div>
       <div class="msub">
         <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
@@ -2588,8 +2588,13 @@ watchChanged.push(drawDaily);
 
 const E6T = {}, E6NM = {}; (D.v2_e6t || []).forEach(r => { (E6T[r[0]] = E6T[r[0]] || []).push(r); E6NM[r[1]] = r[5]; });
 let myTarget = store.get('v2-tg', null);
+/* 갈아탈 곳 평형(2026-12-06 사용자: 같은 평형으로만 비교하나?). 위 평형 버튼(AREA)은 내 집, 이 값은 갈아탈 곳. 위 평형을 바꾸면 같은 평형으로 돌아감 */
+let tgArea = null;
+const TA = () => tgArea && tgArea.from === AREA ? tgArea.v : AREA;
+const serAt = (seq, ar) => (ar === '84' ? E6.s : E6.s59 || {})[seq] || null;
+const pxAt = (seq, ar) => ar === AREA ? pxOf(seq) : (ar === '84' && CXS[seq] ? CXS[seq].C : (areaRow(seq, ar) || {}).ref) || (serAt(seq, ar) || []).filter(v => v != null).pop() || null;
 function gapStats(a, b) {
-  const sa = qser(a), sb = qser(b); if (!sa || !sb) return null;
+  const sa = serAt(a, AREA), sb = serAt(b, TA()); if (!sa || !sb) return null;
   const g = E6.q.map((q, i) => sa[i] != null && sb[i] != null ? [i, sb[i] - sa[i]] : null).filter(Boolean); if (g.length < 6) return null;
   const vals = g.map(x => x[1]).slice().sort((x, y) => x - y), cur = g[g.length - 1][1];
   return { g, cur, p20: vals[Math.floor((vals.length - 1) * 0.2)], pct: Math.round(vals.filter(v => v <= cur).length / vals.length * 100), n: g.length };
@@ -2616,7 +2621,7 @@ function gapChart(st) {
   // 글씨는 선 위에 배경을 깔고 맨 나중에 그린다(선에 가리지 않게)
   s += pill(L + 4, Math.min(H - B - 6, y(lo) - 6), `하위 20% = ${eok(st.p20)} 이하`, 'var(--good)', 'start');
   s += pill(lx - 6, Math.max(14, ly - 10), `지금 ${eok(last[1])} · 하위 ${st.pct}%`, 'var(--ink)', 'end');
-  return s + `</svg><p class="muted">세로 = 두 단지 ${AREA}㎡ 분기 중앙가 차이(목표 − 내 집), 가로 = 분기('21 4Q = 2021년 4분기). 초록 칸까지 내려오면 격차가 좁혀진 때.</p>`;
+  return s + `</svg><p class="muted">세로 = ${TA() === AREA ? `두 단지 ${AREA}㎡` : `목표 ${TA()}㎡ − 내 집 ${AREA}㎡`} 분기 중앙가 차이${TA() === AREA ? '(목표 − 내 집)' : ''}, 가로 = 분기('21 4Q = 2021년 4분기). 초록 칸까지 내려오면 격차가 좁혀진 때.</p>`;
 }
 /* 갈아타기 보강(2026-12-06 사용자 시안). 배수: 1.2배 미만 = 거래비용으로 상쇄(송희구 L4 📖 p.436~438), 1.5배 = 최소 기준 */
 const ratioPill = (r, bare) => { const n = bare ? '' : r.toFixed(2) + '배 · '; return !r ? '<span class="pill none">–</span>' : r < 1.2 ? `<span class="pill bad">${n}비용만 나감</span>` : r < 1.5 ? `<span class="pill warn">${n}1.5배 미만</span>` : `<span class="pill good">${bare ? '1.5배 이상' : r.toFixed(2) + '배'}</span>`; };
@@ -2646,15 +2651,15 @@ const AUTHOR_CX = { '11710-6346': 'L1·L2', '11740-5273': 'L1·L2', '11740-4628'
   '11200-2980': 'L17', '11590-5152': 'L17', '11170-66': 'L17' };
 const MT = {};
 function moveTargets(my) {
-  const key = AREA + my; if (MT[key]) return MT[key];
-  const S = AREA === '84' ? E6.s : (E6.s59 || {}), a = S[my], n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
+  const ta = TA(), key = AREA + ta + my; if (MT[key]) return MT[key];
+  const S = ta === '84' ? E6.s : (E6.s59 || {}), a = serAt(my, AREA), n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
   if (!a || a[n - 1] == null || ia[3] == null || a.filter(v => v != null).length < 12) return (MT[key] = res);
   const out = [];
   for (const b in S) {
     const sb = S[b]; if (b === my || sb[n - 1] == null) continue;
     const ib = infoOf(b); if (ib[3] == null) continue;
     const d = distM(ia[3], ia[4], ib[3], ib[4]); if (d > 10000) continue;
-    const pa = pxOf(my), pb = pxOf(b), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < 1.5 || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
+    const pa = pxOf(my), pb = pxAt(b, ta), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < 1.5 || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
     const g = []; for (let i = 0; i < n; i++) if (a[i] != null && sb[i] != null) g.push(sb[i] - a[i]);
     if (g.length < 12) continue;
     const cur = g[g.length - 1], pct = g.filter(v => v <= cur).length * 100 / g.length, dr = (main(b) || {}).dr;
@@ -2665,6 +2670,7 @@ function moveTargets(my) {
   return (MT[key] = res);
 }
 function drawMove() {
+  document.querySelectorAll('#taSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === TA()));
   const mySel = $('#mySel'), tgSel = $('#tgSel'), seqs = [...watch].filter(s => pxOf(s)), cur = store.get('v2-my2', null);
   mySel.innerHTML = seqs.map(s => `<option value="${s}">${cxName(s)} · ${eok(pxOf(s))}${pxTag(s)}</option>`).join('');
   mySel.value = seqs.includes(cur) ? cur : seqs[0] || '';
@@ -2674,29 +2680,31 @@ function drawMove() {
   if (!opts.find(o => o[0] === myTarget)) myTarget = auto[0] ? auto[0][1] : opts[0] ? opts[0][0] : null;
   tgSel.value = myTarget || '';
   if (!my || !myTarget) { $('#moveMain').innerHTML = '<p class="muted">관심 단지를 두 곳 이상 담아 주세요.</p>'; $('#moveAuto').innerHTML = ''; drawFund(); return; }
-  const C = pxOf(my), T = pxOf(myTarget) || (auto.find(t => t[1] === myTarget) ? C * auto.find(t => t[1] === myTarget)[2] : null), ratio = T && C ? T / C : null;
+  const C = pxOf(my), cross = TA() !== AREA, T = pxAt(myTarget, TA()) || (auto.find(t => t[1] === myTarget) ? C * auto.find(t => t[1] === myTarget)[2] : null), ratio = T && C ? T / C : null;
   const im = infoOf(my), it = infoOf(myTarget), dist = im[3] && it[3] ? distM(im[3], im[4], it[3], it[4]) : null;
   const st = gapStats(my, myTarget);
   const rm = (main(my) || {}), rt = (main(myTarget) || {}), yr = (seq) => { const rc = infoOf(seq)[1]; const v = rc && D.weekly.v[rc]; return v && v.yt != null ? v.yt : null; };
   const cmp = [['지역', rn(im[1]), rn(it[1])], ['지역 국면', rm.phase || '–', rt.phase || '–'], ['지역 1년 매매', sgn(yr(my), 1), sgn(yr(myTarget), 1)], ['급지', rm.grade ? rm.grade + '급지' : '–', rt.grade ? rt.grade + '급지' : '–'],
     ['역까지', im[6] != null ? im[6] + 'm' : '–', it[6] != null ? it[6] + 'm' : '–']].concat(liqRows(my, myTarget)).concat(WORK[cst.work] != null ? [[`${cst.work}까지`, (workMin(my) ?? '–') + '분', (workMin(myTarget) ?? '–') + '분']] : []);
-  $('#moveMain').innerHTML = `<div class="row">${ratioPill(ratio)}${st ? `<span class="pill ${st.pct <= 20 ? 'good' : 'none'}">격차 하위 ${st.pct}%</span>` : ''}${dist ? `<span class="pill none">${(dist / 1000).toFixed(1)}km</span>` : ''}</div>
+  $('#moveMain').innerHTML = `<div class="row">${ratioPill(ratio)}${cross && ratio ? `<span class="pill none">㎡당 ${(ratio * AREA / TA()).toFixed(2)}배</span>` : ''}${st ? `<span class="pill ${st.pct <= 20 ? 'good' : 'none'}">격차 하위 ${st.pct}%</span>` : ''}${dist ? `<span class="pill none">${(dist / 1000).toFixed(1)}km</span>` : ''}</div>
     <p style="font-size:14px">${st ? `지금 차이 <b>${eok(st.cur)}</b>은 지난 ${st.n}분기 중 <b>하위 ${st.pct}%</b> 위치입니다. ${st.pct <= 20 ? '<b>좁혀진 때</b>라 갈아타기 좋은 구간입니다.' : `${eok(st.p20)} 이하(하위 20%)로 좁혀지면 갈아타기 좋은 때입니다. 지금보다 ${eok(st.cur - st.p20)} 더 좁혀져야 합니다.`}` : (light(my) || light(myTarget) ? `${[my, myTarget].filter(light).map(cxName).join('·')}은(는) 기준 시세가 없어 최근 거래가(${[my, myTarget].filter(light).map(pxNote).join(', ')})로 배율만 계산했습니다. 겹치는 분기 거래가 6개 이상 쌓이면 격차 추이가 나옵니다.` : `겹치는 ${AREA}㎡ 분기 거래가 6개 미만이라 격차 추이를 못 그려요. 다른 평형으로 바꿔 보세요.`)}</p>
+    ${cross ? `<p class="muted" style="font-size:12.5px;margin:0">내 집 ${AREA}㎡ → 갈아탈 곳 ${TA()}㎡. 배수는 집값 총액(옮기는 비용을 넘는지, 📖 p.436~438), ㎡당은 넓이를 뺀 동네·단지 급 차이.</p>` : ''}
     ${st ? gapChart(st) : ''}${st && [my, myTarget].some(x => (D.v2_qr || {})[x]) ? `<p class="src">${[my, myTarget].filter(x => (D.v2_qr || {})[x]).map(cxName).join('·')}: 매매가 없던 분기(등기 전)는 분양권·입주권 거래 중앙가로 채웠습니다. 입주권은 추가분담금이 빠져 실제보다 낮게 보일 수 있습니다.</p>` : ''}
     <table class="cmp"><thead><tr><th></th><th>${cxName(my).slice(0, 8)}</th><th>${cxName(myTarget).slice(0, 8)}</th></tr></thead><tbody>${cmp.map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`;
   const liq = (dr) => dr == null ? '<span class="pill none">하락기 자료 없음</span>' : `<span class="pill good">하락기 ${Math.round(dr)}분위</span>`;
   $('#moveAuto').innerHTML = (auto.length ? auto.map(([, ts, r, pos, d, , dr, au]) => `<div style="display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${cxName(ts)}</b><span class="num">${r.toFixed(2)}배 · ${(d / 1000).toFixed(1)}km</span></div>`
     + `<div class="row" style="gap:4px;flex-wrap:wrap">${au ? '<span class="pill warn">작가 사다리</span>' : ''}<span class="pill ${pos <= 20 ? 'good' : 'none'}">격차 하위 ${Math.round(pos)}%</span>${liq(dr)}</div></div>`).join('')
-    : `<p class="muted">${AREA}㎡ 조건에 맞는 추천이 없습니다.</p>`) + (MTR.cut ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">하락기 거래가 50분위 아래라 뺀 곳 ${MTR.cut}곳</p>` : '');
+    : `<p class="muted">${AREA === TA() ? AREA + '㎡' : AREA + '㎡ → ' + TA() + '㎡'} 조건에 맞는 추천이 없습니다.</p>`) + (MTR.cut ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">하락기 거래가 50분위 아래라 뺀 곳 ${MTR.cut}곳</p>` : '');
   drawFund();
 }
 $('#mySel').addEventListener('change', () => { store.set('v2-my2', $('#mySel').value); myTarget = null; fundTouched = false; drawMove(); });
+$('#taSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tgArea = b.dataset.v === AREA ? null : { from: AREA, v: b.dataset.v }; fundTouched = false; drawMove(); });
 $('#tgSel').addEventListener('change', () => { myTarget = $('#tgSel').value; store.set('v2-tg', myTarget); fundTouched = false; drawMove(); });
 let fundTouched = false;
 function drawFund() {
   const num = (id) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : 0; };
   const my = $('#mySel').value, t = my ? moveTargets(my).list.find(x => x[1] === myTarget) : null;
-  if (!fundTouched && my) { const c0 = pxOf(my) || 0, tp = pxOf(myTarget) || c0 * (t ? t[2] : 1.5), tr = main(myTarget) || {};
+  if (!fundTouched && my) { const c0 = pxOf(my) || 0, tp = pxAt(myTarget, TA()) || c0 * (t ? t[2] : 1.5), tr = areaRow(myTarget, TA()) || main(myTarget) || {};
     $('#f_cur').value = Math.round(c0); $('#f_target').value = Math.round(tp / 100) * 100; $('#f_tjeonse').value = Math.round((tr.js || tp * 0.5) / 100) * 100;
     if (!$('#f_paid').value) $('#f_paid').value = Math.round(c0 / 100) * 100; }
   $('#fundTitle').textContent = my ? `${cxName(my)} → ${myTarget ? cxName(myTarget) : '목표 집'}` : '';
