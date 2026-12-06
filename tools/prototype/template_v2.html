@@ -319,6 +319,15 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .wsheet header a { color: var(--accent); font-size: 13px; white-space: nowrap; }
 .wsheet header button { border: 0; background: var(--sunk); color: var(--ink-2); width: 32px; height: 32px; border-radius: 50%; font-size: 14px; }
 .wsheet iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+.wsheet .cbody { flex: 1; overflow-y: auto; padding: 4px 16px 24px; }
+.wsheet h4 { margin: 18px 0 8px; font-size: 14px; } .wsheet h4 small { color: var(--ink-3); font-weight: 400; margin-left: 4px; }
+.cbar > div { display: grid; grid-template-columns: 68px 1fr 52px 34px; align-items: center; gap: 6px; font-size: 13px; padding: 3px 0; }
+.cbar i { position: relative; height: 8px; background: var(--sunk); border-radius: 4px; } .cbar em { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.cbar em.up { left: 50%; background: var(--accent); } .cbar em.dn { right: 50%; background: var(--c3); }
+.cbar b { text-align: right; font-weight: 600; } .cbar small { color: var(--ink-3); text-align: right; }
+.ctab td, .ctab th { padding: 6px 2px; } .ctab tr.tp td { color: var(--accent); font-weight: 600; }
+.cwiki { display: block; text-decoration: none; margin-top: 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); font-weight: 600; font-size: 14px; }
+.cwiki small { display: block; color: var(--ink-3); font-weight: 400; font-size: 12px; margin-top: 2px; }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); max-width: 400px; width: calc(100% - 40px); background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 12px; font-size: 14px; z-index: 50; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 #askPick[hidden], .toast[hidden] { display: none !important; }
 .nmap { width: 100%; height: 380px; border-radius: 12px; overflow: hidden; background: var(--sunk); }
@@ -1148,7 +1157,7 @@ function q1y(seq) {   // 최근 분기 vs 4분기 전 (둘 다 값이 있을 때
 }
 const DEALS = {}; (D.v2_deals || []).forEach(r => (DEALS[r[0]] = DEALS[r[0]] || []).push(r));
 // 1년 + 180일 실거래(web/api/deals.js, 비밀 문구가 맞을 때만, 2026-10-28 사용자 요청). 단지마다 한 번 받아 둔다. DEALS 와 같은 모양 [단지, 날짜, 평형, 층, 가격, 직거래]
-const DY = {}, DYP = {};
+const DY = {}, DYP = {}, DGS = {};   // DGS: 건축물대장 동별 [동, 층수, 세대수](단지 카드)
 const DYC = {};   // 받는 중인 단지마다 기다리는 다시 그리기들(2026-11-21: 상세·관심 겹쳐 보기가 같은 단지를 함께 기다림)
 function dealsY(seq, then) {
   if (DY[seq]) return DY[seq];
@@ -1156,7 +1165,7 @@ function dealsY(seq, then) {
   if (then) (DYC[seq] = DYC[seq] || []).push(then);
   if (DYP[seq]) return null;
   DYP[seq] = fetch('/api/deals?s=' + encodeURIComponent(seq), { headers: { 'x-hc-key': HC_WEB.key } }).then(r => r.ok ? r.json() : null)
-    .then(j => { if (j && j.d) { DY[seq] = j.d.map(x => [seq, ...x]); (DYC[seq] || []).splice(0).forEach(f => f()); } }).catch(() => {});
+    .then(j => { if (j && j.d) { DY[seq] = j.d.map(x => [seq, ...x]); DGS[seq] = j.dg || []; (DYC[seq] || []).splice(0).forEach(f => f()); } }).catch(() => {});
   return null;
 }
 // 주별 기준 시세(A1 규칙: 그 주 끝까지 60일 중개·1층 제외 중앙값, 3건 미만이면 90 → 180일). starts = 주 월요일 시각들
@@ -1832,17 +1841,52 @@ function cxChart(c) {
 /* 기준 시세 없는 단지(거래 적은 신축·등기 전·분양 단지) 상세: 최근 거래가, 분기 추이(분양권·입주권 포함), 1년 거래, 위치, 호재 */
 /* 아파트위키 링크(2026-12-06 사용자 시안). collector/aptwiki.py 가 시군구 안에서 이름을 맞춘 단지만(D.v2_wiki: 단지 → 위키 문서 이름).
    본문은 가져오지 않고 링크만: 이용 조건 미확인, 문서에 사실 오류도 있어 출처로 쓰지 않음 */
-const wikiLink = (seq) => { const t = (D.v2_wiki || {})[seq]; return t ? `<a href="https://apt.wiki/wiki/${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer" onclick="return openWiki(this)" style="color:var(--accent);white-space:nowrap">아파트위키</a>` : ''; };
-// 2026-12-06 사용자 '리치고처럼 카드 팝업으로': 위키 화면을 그대로 띄움(iframe, apt.wiki 가 막지 않음). 본문은 복사·저장 안 함 → 이용 조건·사실 오류 문제는 링크와 같음
-function openWiki(a) {
+const wikiUrl = (seq) => { const t = (D.v2_wiki || {})[seq]; return t ? 'https://apt.wiki/wiki/' + encodeURIComponent(t) : ''; };
+const wikiLink = (seq) => `<a href="#" onclick="return openCard('${seq}')" style="color:var(--accent);white-space:nowrap">동·층 정보</a>`;
+/* 단지 카드(2026-12-06 사용자 '리치고 동·층 정보처럼 팝업'): 층별·동별 실거래 + 아파트위키 링크(새 창, 위키를 안에 띄우면 좁아 읽기 힘듦).
+   시세 대비 🔧 = 같은 평형 앞뒤 60일 중개 거래 중앙값(3건+)과 비교한 차이, 1년. 동은 국토부 실거래 동(등기 뒤 채워짐, 0093) + 건축물대장 동별 층수·세대수(0094).
+   잘 팔린 동 🔧 = 시세 대비 높은 순, 거래 3건 이상. 리치고 로열동·향·배치도는 방법 비공개·네이버 매물 기반이라 안 함 */
+function cardStats(seq) {
+  const r = main(seq), ag = r ? r.ag : +AREA, now = Date.now();
+  const t = (d) => new Date(`20${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4)}T00:00:00`).getTime();
+  const xs = (DY[seq] || []).filter(x => !x[5]).map(x => ({ t: t(x[1]), ag: x[2], fl: +x[3], p: x[4], dong: x[8] || '' }));   // 모든 평형(평형마다 따로 비교해 차이만 모음)
+  const med = (a) => { a = a.slice().sort((p, q) => p - q); const n = a.length; return n ? (a[(n - 1) >> 1] + a[n >> 1]) / 2 : null; };
+  const yr = xs.filter(x => x.t >= now - 365 * 864e5).map(x => { const ref = xs.filter(y => Math.abs(y.ag - x.ag) <= 1 && Math.abs(y.t - x.t) <= 60 * 864e5).map(y => y.p); return { ...x, r: ref.length >= 3 ? x.p / med(ref) - 1 : null }; }).filter(x => x.r != null);
+  const band = [[1, 3, '1~3층'], [4, 10, '4~10층'], [11, 20, '11~20층'], [21, 99, '21층 이상']].map(([a, b, nm]) => { const v = yr.filter(x => x.fl >= a && x.fl <= b); return { nm, n: v.length, r: med(v.map(x => x.r)) }; }).filter(b => b.n);
+  const byD = {}; yr.filter(x => x.dong).forEach(x => (byD[x.dong] = byD[x.dong] || []).push(x.r));
+  const dg = (DGS[seq] || []).map(([d, fl, hh]) => ({ d, fl, hh, n: (byD[d] || []).length, r: med(byD[d] || []) }));
+  Object.keys(byD).filter(d => !dg.some(x => x.d === d)).forEach(d => dg.push({ d, fl: null, hh: null, n: byD[d].length, r: med(byD[d]) }));
+  dg.sort((a, b) => (a.d.length - b.d.length) || a.d.localeCompare(b.d, 'ko'));   // 동 번호 순(잘 팔린 동은 색으로)
+  const top = dg.filter(x => x.n >= 3).sort((a, b) => b.r - a.r).slice(0, 3).map(x => x.d);
+  return { ag, n: yr.length, nd: yr.filter(x => x.dong).length, band, dg, top };
+}
+function openCard(seq) {
   const w = document.createElement('div'); w.className = 'wsheet';
-  w.innerHTML = `<div><header><b>아파트위키</b><small>리치고 운영 · 내용 검증 안 됨</small><a href="${a.href}" target="_blank" rel="noopener noreferrer">새 창</a><button type="button" aria-label="닫기">✕</button></header>`
-    + `<iframe src="${a.href}" title="아파트위키" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups"></iframe></div>`;
-  const close = () => w.remove();
-  w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('button')) close(); });
+  const pct = (v) => v == null ? '—' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+  const draw = () => {
+    const c = main(seq) || {}, st = DY[seq] ? cardStats(seq) : null, wu = wikiUrl(seq);
+    const nm = c.name || seq;
+    const fl = st && st.dg.some(x => x.fl) ? Math.max(...st.dg.map(x => x.fl || 0)) : null;
+    let h = `<div><header><b>${escA(nm)}</b><small>${st && st.dg.length ? st.dg.length + '개 동' + (fl ? ' · 최고 ' + fl + '층' : '') : ''}</small><button type="button" aria-label="닫기">✕</button></header><div class="cbody">`;
+    if (!st) h += `<p class="muted">${window.HC_WEB && HC_WEB.ok ? '불러오는 중…' : '비밀 문구가 있어야 볼 수 있어요'}</p>`;
+    else {
+      const mx = Math.max(0.01, ...st.band.map(b => Math.abs(b.r || 0)));
+      h += `<h4>층별 <small>최근 1년 ${st.n}건 · 모든 평형</small></h4><div class="cbar">` + st.band.map(b => `<div><span>${b.nm}</span><i><em class="${b.r >= 0 ? 'up' : 'dn'}" style="width:${Math.round(Math.abs(b.r || 0) / mx * 50)}%"></em></i><b>${pct(b.r)}</b><small>${b.n}건</small></div>`).join('') + '</div>';
+      h += `<h4>동별 <small>${st.top.length ? '잘 팔린 동 🔧 ' + st.top.map(d => d + '동').join('·') : '동 표시 거래 ' + st.nd + '건'}</small></h4>`;
+      const row = (x) => `<tr${st.top.includes(x.d) ? ' class="tp"' : ''}><td>${escA(x.d)}동</td><td>${x.fl ? x.fl + '층' : '—'}${x.hh ? ' · ' + x.hh : ''}</td><td>${x.n || '—'}</td><td>${x.n ? pct(x.r) : '—'}</td></tr>`;
+      const th = '<tr><th>동</th><th>층·세대</th><th>거래</th><th>시세 대비</th></tr>', K = 10;
+      if (st.dg.length) h += `<table class="cmp ctab">${th}${st.dg.slice(0, K).map(row).join('')}</table>`
+        + (st.dg.length > K ? `<details class="more-f"><summary>나머지 ${st.dg.length - K}개 동</summary><table class="cmp ctab">${st.dg.slice(K).map(row).join('')}</table></details>` : '');
+      else h += '<p class="muted">동 정보를 모으는 중이에요</p>';
+      h += `<p class="src">시세 대비 = 앞뒤 60일 같은 평형 거래와 비교 · 동은 등기 뒤 채워짐</p>`;
+    }
+    if (wu) h += `<a class="cwiki" href="${wu}" target="_blank" rel="noopener noreferrer">아파트위키에서 읽기 ↗<small>리치고 운영 · 내용 검증 안 됨</small></a>`;
+    w.innerHTML = h + '</div></div>';
+  };
+  dealsY(seq, () => w.isConnected && draw()); draw();
+  w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('header button')) w.remove(); });
   document.body.appendChild(w); return false;
 }
-
 function openLight(seq) {
   const x = SR[seq], inf = infoOf(seq), on = watch.has(seq), lp = lastPx(seq), sec = (t, inner, open) => `<details${open ? ' open' : ''}><summary>${t}</summary><div class="body">${inner}</div></details>`;
   const t1 = new Date(D.asof).getTime(), d2 = (v) => new Date(`20${v.slice(0, 2)}-${v.slice(2, 4)}-${v.slice(4)}`).getTime();
