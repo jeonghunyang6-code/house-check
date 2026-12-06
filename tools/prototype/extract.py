@@ -445,6 +445,11 @@ from collector.hanview import HANVIEW as _HV
 out['v2_hanview'] = {k: [v.kind, v.note, _pn(v.sources[0]) if v.sources[0].startswith('http') else v.sources[0], v.sources[0] if v.sources[0].startswith('http') else '', str(v.checked)]
                      for k, v in _HV.items()}
 out['v2_proj'] = select(db, "SELECT name, status, status_date::text, outlook, cbd, region_codes, stations, new_stations FROM transit_projects")
+# 아파트위키 링크(jobs/aptwiki.py → apt_wiki, 2026-12-06 사용자). {단지: 위키 문서 이름} · 링크만, 본문 안 가져옴
+try:
+    out['v2_wiki'] = {r['apt_seq']: r['title'] for r in select(db, "SELECT apt_seq, title FROM apt_wiki")}
+except Exception as e:   # 0092 전
+    print('  apt_wiki 없음:', e); out['v2_wiki'] = {}
 out['seqs'] = SEQS
 out['regions'] = {k: v for k, v in REGIONS.items()}
 json.dump(out, open(OUT / 'raw.json', 'w'), ensure_ascii=False, default=str)
