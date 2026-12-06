@@ -559,9 +559,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="card" id="dAuthCard" hidden><h2>작가 기준 점검 <small id="dAuthSub"></small></h2><div id="dAuth"></div>
         <p class="src">전고점 21.01~22.06 · 저점 22.07~23.06 기준. 판정이 아니라 참고예요.</p></div>
       <div class="card" id="dRivalCard" hidden><h2>라이벌 격차 <small id="dRivalSub"></small></h2><p id="dRivalHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRival"></div>
-        <p class="src">격차 = 이 단지 ÷ 라이벌 − 1(반기 실거래 중간값). 평소 = 지난 반기들, 지금 = 이번 반기. 라이벌 = 같은 생활권·시세 ±7%·500세대+. 격차가 평소보다 줄면 이 단지가 덜 올랐거나 더 빠진 것. 송희구 L16(같은 생활권 대체 단지)과 같이 보기. 🔧 판정 없음</p></div>
+        <p class="src">격차 = 이 단지 ÷ 라이벌 − 1 (반기 중간값)<br>라이벌 = 같은 생활권 · 시세 ±7% · 500세대+<br>평소보다 줄면 덜 오른 것 · 🔧 판정 없음</p></div>
       <div class="card" id="dRaceCard" hidden><h2>주변 하락 레이스 <small>반경 1km · 300세대+</small></h2><p id="dRaceHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRace"></div>
-        <p class="src">같은 평형의 최근 3개월 마지막 거래 ÷ 그 앞 2년 최고가 − 1. 중개·비해제·1~2층 제외, 단지마다 가장 많이 내린 평형 한 줄. 거래 한 건이라 시세 전체가 내렸다고 단정할 수 없어요. 🔧 판정 없음</p></div>
+        <p class="src">최근 3개월 마지막 거래 ÷ 앞 2년 최고가 − 1<br>거래 한 건이라 단정 금지 · 🔧 판정 없음</p></div>
     </div>
   </section>
 
@@ -576,7 +576,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">가진 돈 + 대출 − 부대비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <p class="src">대출·금리·소득은 찾기 탭 '내 예산' 값. 월 상환은 원리금 균등 첫 달, 소득 40% 넘으면 은행 DSR 심사에서 막힐 수 있어요. '오르면' = 지난 1년 흐름이 이어진다는 가정.</p>
+        <p class="src">대출·금리·소득은 찾기 탭 '내 예산' 값<br>월 상환 소득 40% 넘으면 DSR에 막힐 수 있음<br>'오르면' = 지난 1년 흐름이 이어진다는 가정</p>
       </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
@@ -614,7 +614,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </div>
         <div id="moveMain" style="display:grid;gap:10px"></div>
         <details class="more-f"><summary>추천 목표 단지는 이렇게 골랐어요</summary><div class="body"><div id="moveAuto"></div>
-          <p class="src">내 집은 위 평형, 갈아탈 곳은 오른쪽 평형(59·84㎡) 분기 중앙가로 지금 집의 1.5~2.5배, 직선 10km 안, 최근 5년 중 12분기 이상 같이 거래된 단지. 하락기 거래 50분위 아래는 빼고(되팔기 어려움), 작가가 꼽은 사다리 단지(잠실엘스·올림픽파크포레온·고덕그라시움·고덕자이·마래푸·옥수리버젠·흑석리버파크자이·이촌 한가람)를 먼저, 나머지는 격차가 좁혀진 순 5곳. 원하는 단지는 관심에 담으면 '갈아탈 곳'에서 고를 수 있어요.</p></div></details>
+          <p class="src">1.5~2.5배 · 10km 안 · 같이 거래 12분기+<br>하락기 거래 50분위 미만 제외<br>작가 사다리 먼저, 나머지는 격차 좁은 순</p></div></details>
       </div>
       <div class="msub">
         <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
@@ -633,7 +633,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="stack" id="fundStack" aria-hidden="true"></div>
         <div class="legend" id="fundLegend"></div>
         <div id="fundDates" style="display:grid;gap:4px;font-size:13px"></div>
-        <p class="src">쓸 수 있는 돈 = 판 돈 − 중개보수 − 양도세 − 남은 대출 + 현금. 양도세는 1주택·실거주(보유 = 거주) 어림값, 취득 비용은 빼지 않아 조금 크게 나와요. 대출 한도 = 10·15 대책(15억 이하 6억, 규제지역 LTV 40%). 은행 DSR·세무사 확인.</p>
+        <p class="src">쓸 돈 = 판 돈 − 비용·양도세 − 남은 대출 + 현금<br>양도세는 1주택 실거주 어림<br>대출 한도 15억 이하 6억, LTV 40% (10·15 대책)</p>
       </div>
       <div class="msub">
         <h2>갈아타기 테크트리 <small>몇 번, 언제 갈아탈까</small></h2>
@@ -657,7 +657,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_new" style="grid-column:1/-1">입주 뒤 예상 새 아파트 시세 (만원)<input id="r_new" inputmode="numeric" value="150000"></label>
         </form>
         <div class="kpis" id="rdKpis"></div>
-        <p class="src">취득세율은 물건·지역마다 달라 세무 확인. 기다리는 해 = 서울 재개발 단계별 중앙값 + 착공 뒤 3년. 이주비 이자 제외. 두 채가 되면 지금 집 1주택 비과세가 빠지고, 서울(투기과열지구) 재개발은 관리처분 뒤 매수 시 조합원 자격이 안 넘어올 수 있어요(확인 필요).</p>
+        <p class="src">기다리는 해 = 서울 재개발 단계별 중앙값 + 착공 뒤 3년<br>두 채면 1주택 비과세 빠짐<br>관리처분 뒤 사면 조합원 자격 못 받을 수도(확인 필요)</p>
         </div></details>
       </div>
       </details>
@@ -1548,9 +1548,8 @@ function drawTax() {
       + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}${rows.length > 6 ? '' : mtr}</table>`
       + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6 + miss.length}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}${mtr}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 공시가격 자료가 있어야 계산해요.</p>';
-  $('#pTaxSrc').textContent = `공시가격 = 국토부 ${(D.v2_gongsi || {})._y || ''}년 1월 1일 공시가격, 같은 평형 호들의 중앙값, 층·향에 따라 달라요. 재산세 = 1세대 1주택 특례세율 + 도시지역분 + 지방교육세(7·9월 반씩), 과세표준상한제(작년 공시가격 대비 과표 5%까지만 오름) 반영. `
-    + `종부세 = 실거주 1주택 공제 14억(2026-12-02 국회 통과, '내년부터'라는 기사 기준·법 본문 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? ', * 12억 넘음: 실거주가 아니면 대상' : '')
-    + `. 공시가격·세율은 해마다 바뀌어요.` + (miss.some(m => m.why.startsWith('새 아파트')) ? ' 새 아파트는 6월 1일 기준 추가 공시나 다음 해 공시에 나와요(이 파일엔 1월 1일 기준만).' : '');
+  $('#pTaxSrc').innerHTML = `공시가격 ${(D.v2_gongsi || {})._y || ''}.1.1 국토부, 같은 평형 중앙값<br>재산세 1주택 특례, 7·9월 반씩<br>종부세 실거주 1주택 14억 공제 (법 본문 미확인)`
+    + (rows.some(r => r.g > J2 && r.g <= J) ? '<br>* 실거주 아니면 12억부터 종부세' : '') + (miss.some(m => m.why.startsWith('새 아파트')) ? '<br>새 아파트는 다음 공시에 나와요' : '');   // 2026-12-06 사용자: 짧게. 과표상한 5%·2026-12-02 국회 통과는 계산에 그대로
 }
 watchChanged.push(drawTax);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:
