@@ -2765,7 +2765,7 @@ function drawTree() {
   const liq = (dr) => dr == null ? '' : `<span class="pill good">하락기 ${Math.round(dr)}분위</span>`;
   out.innerHTML = `<div class="tree">
     <div class="tnode"><span class="td">${ymTxt(start.t)} · 시작</span><div class="nm"><b>${cxName(my)}</b><span class="num">${AREA}㎡ · ${eok(start.paid)}</span></div><span class="muted">대출 ${man(start.loan)} · 현금 ${man(start.cash)}</span></div>
-    ${steps.map(x => x.wait ? `<div class="tnode wait"><span class="td">${ymTxt(x.t)} · 2년 채움</span><b>지금 집 유지</b><span class="muted">${x.end ? `${ymTxt(END)}까지 다음 칸 어려움<br>가까운 ${cxName(x.best)}도 ${man(x.short)} 모자람` : `지금은 ${man(x.short)} 모자람 → <b>${ymTxt(x.until)}</b>`}</span>${x.more ? `<span style="font-size:12.5px">한 달 ${x.more.map(([a, t]) => `${man(a)} 더 → <b>${t ? ymTxt(t) : ymTxt(END) + ' 뒤'}</b>`).join(' · ')}</span>` : ''}</div>`
+    ${steps.map(x => x.wait ? `<div class="tnode wait"><span class="td">${ymTxt(x.t)} · 2년 채움</span><b>지금 집 유지</b><span class="muted">${x.end ? `${ymTxt(END)}까지 다음 칸 어려움<br>가까운 ${cxName(x.best)}도 ${man(x.short)} 모자람` : `지금은 ${man(x.short)} 모자람 → <b>${ymTxt(x.until)}</b>`}</span>${x.more ? `<span style="font-size:12.5px">${x.more.map(([a, t], i) => `${i ? '' : '월 '}+${man(a)} → <b>${t ? ymTxt(t) : ymTxt(END) + ' 뒤'}</b>`).join(' · ')}</span>` : ''}</div>`
       : x.end ? `<p class="muted">${x.end}</p>`
       : `<div class="tnode"><span class="td">${ymTxt(x.t)} · ${x.quick ? '2년 채우고 바로' : '돈 모여서'}</span>
         <div class="nm"><b>${cxName(x.c[1])}</b><span class="num">${ta}㎡ · ${eok(x.e.P)}</span></div>
@@ -2774,7 +2774,7 @@ function drawTree() {
         <span class="muted">세금·중개 등 ${man(x.e.cost)}${x.e.tx ? ` (양도세 ${man(x.e.tx)})` : ''}</span>
         ${x.alt.length ? `<span class="muted" style="font-size:12.5px">다른 후보: ${x.alt.map(w => `${cxName(w.c[1])} ${ymTxt(w.t)}`).join(' · ')}</span>` : ''}</div>`).join('')}
   </div>`;
-  $('#treeSrc').textContent = `${TREE_MODE === 'bold' ? '공격적: 월 상환 소득 40%(은행 DSR 어림)까지' : '보수적: 월 상환 소득 30% 이하'}. 다음 집은 '언제 갈아탈까' 추천 규칙(1.5~2.5배)으로 고른 단지를 추천 순서대로 보고 10년 안에 갈 수 있는 첫 곳, 없으면 1.2~1.5배 중 가장 빨리 갈 수 있는 중간 단계(작가 기준 1.5배 미달이라 노란 표시). 2년 보유·거주 뒤부터, 시작부터 20년까지 봐요. 시세 ${g ? `연 ${g * 100}%씩 오른다고 치고(🔧 추정)` : '오늘 그대로'}, 대출 한도 10·15 대책, 한 달에 남는 돈에서 그때 대출 상환을 빼고 모아요. 시작 값은 위 '갈아타기 자금'(산 가격·남은 대출·현금·산 때).`;
+  $('#treeSrc').textContent = `${TREE_MODE === 'bold' ? '공격적: 상환 소득 40%까지' : '보수적: 상환 소득 30%까지'} · 시세 ${g ? `연 ${g * 100}% 상승 🔧` : '오늘 그대로'}`;   // 2026-12-06 사용자: 설명이 너무 길다 → 규칙은 위 주석에
 }
 $('#treeForm').addEventListener('input', drawTree);
 $('#treeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; TREE_MODE = b.dataset.v; store.set('v2-tree', TREE_MODE); drawTree(); });
