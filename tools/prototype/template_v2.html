@@ -592,18 +592,6 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="list" id="pStepList" style="gap:0"></div>
         <p class="src">제도는 자주 바뀌어요. 계약 전 구청·은행에서 다시 확인하세요.</p>
       </div>
-      <div class="card">
-        <h2>어떻게 살까 <span class="pill ex">예시 값</span></h2>
-        <form class="form" id="liveForm" autocomplete="off">
-          <label for="l_price">집값 (만원)<input id="l_price" inputmode="numeric" value="100000"></label>
-          <label for="l_jeonse">그 집 전세가 (만원)<input id="l_jeonse" inputmode="numeric" value="60000"></label>
-          <label for="l_seed">종잣돈 (만원)<input id="l_seed" inputmode="numeric" value="40000"></label>
-          <label for="l_rent">내가 낼 월세 (만원)<input id="l_rent" inputmode="numeric" value="95"></label>
-        </form>
-        <div class="list" id="liveBars" style="gap:10px"></div>
-        <p id="liveNote" style="font-size:14px"></p>
-        <p class="src">주담대 금리·기간은 찾기 탭 값, 원리금 균등. 부대비용은 두 방식 같아 뺌.</p>
-      </div>
       <details class="card" id="pLater">
         <summary><span style="font-size:16px">집 산 뒤에</span><span class="muted" style="font-weight:400;font-size:12.5px">갈아타기·재개발 3개</span></summary>
       <div class="msub">
@@ -620,16 +608,20 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
         <form class="form" id="fundForm" autocomplete="off">
           <label for="f_cur">지금 집 시세 (만원)<input id="f_cur" inputmode="numeric"></label>
+          <label for="f_paid">지금 집 산 가격 (만원)<input id="f_paid" inputmode="numeric"></label>
+          <label for="f_bought">산 때 (년.월)<input id="f_bought" inputmode="decimal" value="2027.06"></label>
+          <label for="f_sell">팔 때 (년.월)<input id="f_sell" inputmode="decimal" value="2030.06"></label>
           <label for="f_debt">지금 집 남은 대출 (만원)<input id="f_debt" inputmode="numeric" value="30000"></label>
           <label for="f_cash">따로 모은 현금 (만원)<input id="f_cash" inputmode="numeric" value="0"></label>
           <label for="f_target">목표 집 매매가 (만원)<input id="f_target" inputmode="numeric"></label>
-          <label for="f_tjeonse">목표 집 전세가 (만원)<input id="f_tjeonse" inputmode="numeric"></label>
-          <label for="f_rent">분리 시 내가 낼 월세 (만원)<input id="f_rent" inputmode="numeric" value="150"></label>
+          <label for="f_tjeonse" class="fSplit">목표 집 전세가 (만원)<input id="f_tjeonse" inputmode="numeric"></label>
+          <label for="f_rent" class="fSplit">분리 시 내가 낼 월세 (만원)<input id="f_rent" inputmode="numeric" value="150"></label>
         </form>
         <div class="kpis" id="fundKpis"></div>
         <div class="stack" id="fundStack" aria-hidden="true"></div>
         <div class="legend" id="fundLegend"></div>
-        <p class="src">쓸 수 있는 돈 = 판 돈 − 중개보수 − 남은 대출 + 현금. 양도세 비과세 가정.</p>
+        <div id="fundDates" style="display:grid;gap:4px;font-size:13px"></div>
+        <p class="src">쓸 수 있는 돈 = 판 돈 − 중개보수 − 양도세 − 남은 대출 + 현금. 양도세는 1주택·실거주(보유 = 거주) 어림값, 취득 비용은 빼지 않아 조금 크게 나와요. 대출 한도 = 10·15 대책(15억 이하 6억, 규제지역 LTV 40%). 은행 DSR·세무사 확인.</p>
       </div>
       <div class="msub">
         <h2>재개발로 분리하면 <small>지금 집에 살면서</small></h2>
@@ -2592,20 +2584,7 @@ addEventListener('hashchange', importAskHash);
 watchChanged.push(drawDaily);
 
 /* ───── ⑤ 계획 ───── */
-(function live() {
-  const num = (id) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : 0; };
-  function draw() {
-    const rate = parseFloat($('#b_rate').value) || 4.5, yrs = parseFloat($('#b_years').value) || 30;
-    const price = num('l_price'), js = num('l_jeonse'), seed = num('l_seed'), rent = num('l_rent');
-    const loanOwn = Math.max(0, price - seed), loanSplit = Math.max(0, price - js - seed);
-    const own = Calc.payment(loanOwn * 10000, rate, yrs) / 10000, split = Calc.payment(loanSplit * 10000, rate, yrs) / 10000 + rent, mx = Math.max(own, split, 1);
-    $('#liveBars').innerHTML = [['실거주', own, `대출 ${man(loanOwn)} 원리금`, 'var(--c1)'], ['거주·투자 분리', split, `${loanSplit ? '대출 ' + man(loanSplit) + ' 원리금 + ' : ''}월세 ${man(rent)}`, 'var(--c2)']]
-      .map(([n, v, d, col]) => `<div><div class="row" style="justify-content:space-between"><b>${n}</b><b class="num">월 ${man(v)}</b></div><div class="gauge" style="height:14px;margin-top:4px"><div style="position:absolute;inset:0 auto 0 0;width:${v / mx * 100}%;background:${col};border-radius:5px"></div></div><span class="muted">${d}</span></div>`).join('');
-    $('#liveNote').innerHTML = `${own > split ? `분리가 월 <b>${man(own - split)}</b> 덜 나가요.` : `실거주가 월 <b>${man(split - own)}</b> 덜 나가요.`} 단, 토허구역은 분리(전세 끼고 사기)가 막혀 있어요.`;
-  }
-  ['#liveForm', '#budgetForm'].forEach(f => $(f).addEventListener('input', draw)); $('#liveForm').addEventListener('submit', e => e.preventDefault());
-  draw();
-})();
+/* 어떻게 살까(실거주 vs 분리) 칸은 2026-12-06 사용자 A안으로 삭제: 목표 단지(하남·강동)가 토허라 분리 불가, 같은 비교는 갈아타기 자금 칸에 남김 */
 
 const E6T = {}, E6NM = {}; (D.v2_e6t || []).forEach(r => { (E6T[r[0]] = E6T[r[0]] || []).push(r); E6NM[r[1]] = r[5]; });
 let myTarget = store.get('v2-tg', null);
@@ -2639,6 +2618,25 @@ function gapChart(st) {
   s += pill(lx - 6, Math.max(14, ly - 10), `지금 ${eok(last[1])} · 하위 ${st.pct}%`, 'var(--ink)', 'end');
   return s + `</svg><p class="muted">세로 = 두 단지 ${AREA}㎡ 분기 중앙가 차이(목표 − 내 집), 가로 = 분기('21 4Q = 2021년 4분기). 초록 칸까지 내려오면 격차가 좁혀진 때.</p>`;
 }
+/* 갈아타기 보강(2026-12-06 사용자 시안). 배수: 1.2배 미만 = 거래비용으로 상쇄(송희구 L4 📖 p.436~438), 1.5배 = 최소 기준 */
+const ratioPill = (r, bare) => { const n = bare ? '' : r.toFixed(2) + '배 · '; return !r ? '<span class="pill none">–</span>' : r < 1.2 ? `<span class="pill bad">${n}비용만 나감</span>` : r < 1.5 ? `<span class="pill warn">${n}1.5배 미만</span>` : `<span class="pill good">${bare ? '1.5배 이상' : r.toFixed(2) + '배'}</span>`; };
+function zoneOf(seq) { const inf = infoOf(seq), rc = inf[1] || (main(seq) || {}).rc, tz = (D.v2_toh || {})[rc]; return { toh: !!(tz && (!tz[0] || tz[0].includes(inf[2]))), reg: (D.reg_now || []).includes(rc) }; }
+/* 1세대 1주택 양도세 어림(만원). 소득세법 제89조(2년 보유·조정지역 취득은 2년 거주 비과세, 12억 초과분만 과세)·제95조 표2(3년 이상 보유 시 보유 4%·거주 4%, 각 40% 한도)·
+   제104조(2년 미만 보유 주택 1년 미만 70%·2년 미만 60%)·제55조 누진세율, 지방소득세 10%. 보유 = 거주 가정(토허 실거주). 필요경비(취득세·중개보수)는 빼지 않음 → 조금 크게 */
+function sellTax(sale, paid, months) {
+  const gain = sale - paid; if (!(gain > 0)) return { tax: 0, why: '차익 없음' };
+  const prog = (b) => { const T = [[1400, .06, 0], [5000, .15, 126], [8800, .24, 576], [15000, .35, 1544], [30000, .38, 1994], [50000, .40, 2594], [100000, .42, 3594], [Infinity, .45, 6594]]; const t = T.find(x => b <= x[0]); return Math.max(0, b * t[1] - t[2]); };
+  if (months < 24) { const rate = months < 12 ? .7 : .6; return { tax: Math.max(0, gain - 250) * rate * 1.1, why: `2년 전에 팔아 비과세 안 됨(${Math.round(rate * 100)}%)` }; }
+  if (sale <= 120000) return { tax: 0, why: '12억 이하 비과세' };
+  const yrs = Math.floor(months / 12), ded = yrs >= 3 ? Math.min(.4, yrs * .04) * 2 : 0, taxable = gain * (sale - 120000) / sale * (1 - ded) - 250;
+  return { tax: prog(Math.max(0, taxable)) * 1.1, why: `12억 넘는 부분만${ded ? ` · 장기보유공제 ${Math.round(ded * 100)}%` : ''}` };
+}
+const ym = (t) => { const m = String(t || '').match(/(\d{4})\D+(\d{1,2})/); return m ? +m[1] * 12 + (+m[2] - 1) : null; }, ymTxt = (n) => `${Math.floor(n / 12)}.${String(n % 12 + 1).padStart(2, '0')}`;
+/* 환금성(2026-12-06 사용자: 갈아탈 때 환금성 낮으면 되팔기 어려움). 4신호의 거래량·하락기 거래 그대로(V4 📖 p.138~142) */
+function liqRows(a, b) {
+  const L = (s) => sigList(s) || [], cell = (s, k) => { const x = L(s).find(r => r[0] === k); return x ? `<span class="dot ${x[1] === 'good' ? 'good' : x[1] === 'none' ? 'none' : 'warn'}" style="display:inline-block;vertical-align:-1px;width:10px;height:10px;margin:0"></span> ${x[2]}` : '–'; };
+  return [['거래량', cell(a, '거래량'), cell(b, '거래량')], ['하락기 거래', cell(a, '하락기 거래'), cell(b, '하락기 거래')]];
+}
 function drawMove() {
   const mySel = $('#mySel'), tgSel = $('#tgSel'), seqs = [...watch].filter(s => pxOf(s)), cur = store.get('v2-my2', null);
   mySel.innerHTML = seqs.map(s => `<option value="${s}">${cxName(s)} · ${eok(pxOf(s))}${pxTag(s)}</option>`).join('');
@@ -2654,8 +2652,8 @@ function drawMove() {
   const st = gapStats(my, myTarget);
   const rm = (main(my) || {}), rt = (main(myTarget) || {}), yr = (seq) => { const rc = infoOf(seq)[1]; const v = rc && D.weekly.v[rc]; return v && v.yt != null ? v.yt : null; };
   const cmp = [['지역', rn(im[1]), rn(it[1])], ['지역 국면', rm.phase || '–', rt.phase || '–'], ['지역 1년 매매', sgn(yr(my), 1), sgn(yr(myTarget), 1)], ['급지', rm.grade ? rm.grade + '급지' : '–', rt.grade ? rt.grade + '급지' : '–'],
-    ['역까지', im[6] != null ? im[6] + 'm' : '–', it[6] != null ? it[6] + 'm' : '–']].concat(WORK[cst.work] != null ? [[`${cst.work}까지`, (workMin(my) ?? '–') + '분', (workMin(myTarget) ?? '–') + '분']] : []);
-  $('#moveMain').innerHTML = `<div class="row"><span class="pill ${ratio >= 1.5 ? 'good' : 'warn'}">${ratio ? ratio.toFixed(2) + '배' : '–'} ${ratio >= 1.5 ? '(1.5배 이상)' : '(1.5배 미만)'}</span>${st ? `<span class="pill ${st.pct <= 20 ? 'good' : 'none'}">격차 하위 ${st.pct}%</span>` : ''}${dist ? `<span class="pill none">${(dist / 1000).toFixed(1)}km</span>` : ''}</div>
+    ['역까지', im[6] != null ? im[6] + 'm' : '–', it[6] != null ? it[6] + 'm' : '–']].concat(liqRows(my, myTarget)).concat(WORK[cst.work] != null ? [[`${cst.work}까지`, (workMin(my) ?? '–') + '분', (workMin(myTarget) ?? '–') + '분']] : []);
+  $('#moveMain').innerHTML = `<div class="row">${ratioPill(ratio)}${st ? `<span class="pill ${st.pct <= 20 ? 'good' : 'none'}">격차 하위 ${st.pct}%</span>` : ''}${dist ? `<span class="pill none">${(dist / 1000).toFixed(1)}km</span>` : ''}</div>
     <p style="font-size:14px">${st ? `지금 차이 <b>${eok(st.cur)}</b>은 지난 ${st.n}분기 중 <b>하위 ${st.pct}%</b> 위치입니다. ${st.pct <= 20 ? '<b>좁혀진 때</b>라 갈아타기 좋은 구간입니다.' : `${eok(st.p20)} 이하(하위 20%)로 좁혀지면 갈아타기 좋은 때입니다. 지금보다 ${eok(st.cur - st.p20)} 더 좁혀져야 합니다.`}` : (light(my) || light(myTarget) ? `${[my, myTarget].filter(light).map(cxName).join('·')}은(는) 기준 시세가 없어 최근 거래가(${[my, myTarget].filter(light).map(pxNote).join(', ')})로 배율만 계산했습니다. 겹치는 분기 거래가 6개 이상 쌓이면 격차 추이가 나옵니다.` : `겹치는 ${AREA}㎡ 분기 거래가 6개 미만이라 격차 추이를 못 그려요. 다른 평형으로 바꿔 보세요.`)}</p>
     ${st ? gapChart(st) : ''}${st && [my, myTarget].some(x => (D.v2_qr || {})[x]) ? `<p class="src">${[my, myTarget].filter(x => (D.v2_qr || {})[x]).map(cxName).join('·')}: 매매가 없던 분기(등기 전)는 분양권·입주권 거래 중앙가로 채웠습니다. 입주권은 추가분담금이 빠져 실제보다 낮게 보일 수 있습니다.</p>` : ''}
     <table class="cmp"><thead><tr><th></th><th>${cxName(my).slice(0, 8)}</th><th>${cxName(myTarget).slice(0, 8)}</th></tr></thead><tbody>${cmp.map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`;
@@ -2669,24 +2667,37 @@ function drawFund() {
   const num = (id) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : 0; };
   const my = $('#mySel').value, t = (E6T[my] || []).find(x => x[1] === myTarget);
   if (!fundTouched && my) { const c0 = pxOf(my) || 0, tp = pxOf(myTarget) || c0 * (t ? t[2] : 1.5), tr = main(myTarget) || {};
-    $('#f_cur').value = Math.round(c0); $('#f_target').value = Math.round(tp / 100) * 100; $('#f_tjeonse').value = Math.round((tr.js || tp * 0.5) / 100) * 100; }
+    $('#f_cur').value = Math.round(c0); $('#f_target').value = Math.round(tp / 100) * 100; $('#f_tjeonse').value = Math.round((tr.js || tp * 0.5) / 100) * 100;
+    if (!$('#f_paid').value) $('#f_paid').value = Math.round(c0 / 100) * 100; }
   $('#fundTitle').textContent = my ? `${cxName(my)} → ${myTarget ? cxName(myTarget) : '목표 집'}` : '';
-  const rate = parseFloat($('#b_rate').value) || 4.5, yrs = parseFloat($('#b_years').value) || 30;
-  const cur = num('f_cur'), debt = num('f_debt'), cash = num('f_cash'), target = num('f_target'), tj = num('f_tjeonse'), rent = num('f_rent');
-  const sellFee = Calc.brokerFee(cur), net = cur - sellFee - debt + cash, need = target + Calc.costs(target);
-  const loanOwn = Math.max(0, need - net), loanSplit = Math.max(0, need - tj - net);
-  const payOwn = Calc.payment(loanOwn * 10000, rate, yrs) / 10000, paySplit = Calc.payment(loanSplit * 10000, rate, yrs) / 10000 + rent;
-  const ratio = cur ? target / cur : 0;
+  const rate = parseFloat($('#b_rate').value) || 4.5, yrs = parseFloat($('#b_years').value) || 30, inc = num('b_income');
+  const cur = num('f_cur'), paid = num('f_paid'), debt = num('f_debt'), cash = num('f_cash'), target = num('f_target'), tj = num('f_tjeonse'), rent = num('f_rent');
+  const b0 = ym($('#f_bought').value), s0 = ym($('#f_sell').value), held = b0 != null && s0 != null ? s0 - b0 : null;
+  const tx = held != null && paid ? sellTax(cur, paid, held) : { tax: 0, why: '산 가격·날짜를 넣으면 계산' };
+  const sellFee = Calc.brokerFee(cur), buyCost = Calc.costs(target), net = cur - sellFee - tx.tax - debt + cash, need = target + buyCost;
+  const z = myTarget ? zoneOf(myTarget) : { toh: false, reg: false }, cap = Math.min(RULE.cap(target), target * RULE.ltv(z.reg));
+  const loanOwn = Math.max(0, need - net), loanSplit = Math.max(0, need - tj - net), over = loanOwn - cap;
+  const payOwn = Calc.payment(Math.min(loanOwn, cap) * 10000, rate, yrs) / 10000, paySplit = Calc.payment(loanSplit * 10000, rate, yrs) / 10000 + rent;
+  const ratio = cur ? target / cur : 0, sh = inc ? payOwn / inc * 100 : null, move = sellFee + tx.tax + buyCost;
+  document.querySelectorAll('#fundForm .fSplit').forEach(l => { l.style.display = z.toh ? 'none' : ''; });
   $('#fundKpis').innerHTML = `
-    <div class="kpi"><span class="k">목표 ÷ 지금 집</span><span class="v">${ratio.toFixed(2)}배</span><span class="d"><span class="pill ${ratio >= 1.5 ? 'good' : 'warn'}">${ratio >= 1.5 ? '1.5배 이상' : '1.5배 미만'}</span></span></div>
-    <div class="kpi"><span class="k">쓸 수 있는 돈</span><span class="v">${man(net)}</span><span class="d">매도 중개보수 ${man(sellFee)} 뺌</span></div>
-    <div class="kpi"><span class="k">실거주로 갈아타기</span><span class="v">대출 ${man(loanOwn)}</span><span class="d">월 원리금 ${man(payOwn)}</span></div>
-    <div class="kpi"><span class="k">분리로 갈아타기</span><span class="v">대출 ${man(loanSplit)}</span><span class="d">월 ${man(paySplit)} (월세 포함)</span></div>`;
-  const parts = [['판 돈(순)', Math.max(0, cur - sellFee - debt), 'var(--c1)'], ['현금', cash, 'var(--accent)'], ['대출(실거주)', loanOwn, 'var(--c2)']].filter(x => x[1] > 0), tot = parts.reduce((a, x) => a + x[1], 0) || 1;
+    <div class="kpi"><span class="k">목표 ÷ 지금 집</span><span class="v">${ratio.toFixed(2)}배</span><span class="d">${ratioPill(ratio, true)}</span></div>
+    <div class="kpi"><span class="k">옮기는 비용</span><span class="v">${man(move)}</span><span class="d">양도세 ${man(tx.tax)} · 중개·취득세 등 ${man(sellFee + buyCost)}</span></div>
+    <div class="kpi"><span class="k">쓸 수 있는 돈</span><span class="v">${man(net)}</span><span class="d">판 돈 − 비용 − 남은 대출 + 현금</span></div>
+    <div class="kpi"><span class="k">실거주로 갈아타기</span><span class="v">대출 ${man(loanOwn)}</span><span class="d">${over > 0 ? `<span class="up">한도 ${man(cap)}라 현금 ${man(over)} 모자람</span>` : `월 ${man(payOwn)}${sh != null ? ` · <span style="color:var(--${sh > 40 ? 'bad' : sh > 30 ? 'warn' : 'good'})">소득 ${Math.round(sh)}%</span>` : ''}`}</span></div>
+    ${z.toh ? '' : `<div class="kpi"><span class="k">분리로 갈아타기</span><span class="v">대출 ${man(loanSplit)}</span><span class="d">월 ${man(paySplit)} (월세 포함)</span></div>`}`;
+  const parts = [['판 돈(순)', Math.max(0, cur - sellFee - tx.tax - debt), 'var(--c1)'], ['현금', cash, 'var(--accent)'], ['대출(실거주)', Math.min(loanOwn, cap), 'var(--c2)'], ['모자람', Math.max(0, over), 'var(--bad)']].filter(x => x[1] > 0), tot = parts.reduce((a, x) => a + x[1], 0) || 1;
   $('#fundStack').innerHTML = parts.map(([n, v, c]) => `<span style="width:${v / tot * 100}%;background:${c}">${v / tot > 0.18 ? n : ''}</span>`).join('');
-  $('#fundLegend').innerHTML = parts.map(([n, v, c]) => `<span><i style="background:${c};height:8px"></i>${n} ${man(v)}</span>`).join('') + `<span>= 목표 집 ${man(target)} + 부대비용 ${man(Calc.costs(target))}</span>`;
+  $('#fundLegend').innerHTML = parts.map(([n, v, c]) => `<span><i style="background:${c};height:8px"></i>${n} ${man(v)}</span>`).join('') + `<span>= 목표 집 ${man(target)} + 부대비용 ${man(buyCost)}</span>`;
+  // 날짜: 소득세법 제89조 2년 보유·거주, 조정지역 일시적 2주택 처분 2년(2026-10-01 시행, collector/policy.py)
+  const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:8px"><span class="muted">${k}</span><span style="text-align:right">${v}</span></div>`;
+  $('#fundDates').innerHTML = b0 == null ? '' : [
+    row('2년 보유·거주 채움', `<b>${ymTxt(b0 + 24)}</b>${held != null && held < 24 ? ' <span class="pill bad">팔 때가 더 빨라요</span>' : ''}`),
+    row('장기보유공제 시작(3년)', ymTxt(b0 + 36)),
+    row('양도세', tx.why),
+    row('먼저 사면', '옛 집은 2년 안에 팔아야 비과세')].join('');
 }
-$('#fundForm').addEventListener('input', () => { fundTouched = true; drawFund(); }); $('#fundForm').addEventListener('submit', e => e.preventDefault());
+$('#fundForm').addEventListener('input', () => { fundTouched = true; drawFund(); }); $('#budgetForm').addEventListener('input', () => drawFund()); $('#fundForm').addEventListener('submit', e => e.preventDefault());
 watchChanged.push(drawMove);
 
 /* 처음 열 때 */
