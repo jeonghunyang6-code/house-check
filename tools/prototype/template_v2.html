@@ -475,7 +475,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>비교</h2>
         <div class="seg" id="cmpSort" style="margin-bottom:8px"><button type="button" data-v="ok" aria-pressed="true">충족순</button><button type="button" data-v="ask" aria-pressed="false">호가 싼 순</button><button type="button" data-v="st" aria-pressed="false">역 가까운 순</button><button type="button" data-v="new" aria-pressed="false">신축 순</button></div>
         <div class="dotlegend"><span><i style="background:var(--good)"></i>충족</span><span><i style="background:var(--warn)"></i>미충족</span><span><i style="background:var(--line)"></i>자료 없음</span></div>
-        <div style="overflow-x:auto"><table class="cmp" id="cmpT"></table></div>
+        <div style="overflow-x:auto"><table class="cmp" id="cmpT" style="table-layout:fixed"></table></div>
         <p class="src">충족 = 전세가율 정상 · 월 거래 0.5%↑ · 22~23 하락기 버팀.<br>최저 호가는 저층·비선호 동일 수 있어요.</p>
       </div>
       <div class="card">
@@ -2021,7 +2021,7 @@ function drawWatch() {
     .sort((a, b) => cmpSort === 'ask' ? (a.g ?? 1e9) - (b.g ?? 1e9) : cmpSort === 'st' ? (a.inf[6] ?? 1e9) - (b.inf[6] ?? 1e9) : cmpSort === 'new' ? (b.inf[15] || 0) - (a.inf[15] || 0)
       : b.ok - a.ok || (cxRef(b.seq) || 0) - (cxRef(a.seq) || 0));
   $$('#cmpSort button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === cmpSort));
-  $('#cmpT').innerHTML = `<thead><tr><th>단지</th>${['전세', '거래', '하락기', '충족'].map(h => `<th style="white-space:nowrap">${h}</th>`).join('')}</tr></thead><tbody>` +
+  $('#cmpT').innerHTML = `<thead><tr><th>단지</th>${['전세', '거래', '하락기', '충족'].map(h => `<th style="white-space:nowrap;width:34px;padding:4px 0">${h}</th>`).join('')}</tr></thead><tbody>` +
     rows.map(({ seq, k, ok, g, a, inf }) => { const n = cxName(seq), ref = cxRef(seq), rm = rmTag(seq), hh = inf[16], by = inf[15];
       const shn = shuttleNear(seq, () => drawWatch()), meta = [inf[5] && inf[6] != null ? `${inf[5]} ${Math.round(inf[6])}m` : '', shn && shn.o[0] ? `셔틀 ${Math.round(shn.o[0].m / 10) * 10}m` : '', by ? `${YEAR - by}년차` : '', hh ? Number(hh).toLocaleString() + '세대' : ''].filter(Boolean).map(t => `<span class="nw">${t}</span>`).join(' · ');
       return `<tr><td style="min-width:150px"><b>${n.length > 12 ? n.slice(0, 12) + '…' : n}</b>
