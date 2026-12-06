@@ -64,7 +64,7 @@ def load_known(db: Db, k: Kind, region_code: str, contract_month: str) -> dict[s
 
 
 def build_sql(
-    k: Kind, region_code: str, contract_month: str, n_rows: int, d: Diff, today: date, bootstrap: bool
+    k: Kind, region_code: str, contract_month: str, n_rows: int, d: Diff, today: date, bootstrap: bool, extra: str = ""
 ) -> str:
     stmts: list[str] = ["BEGIN;"]
     first_seen = None if bootstrap else today
@@ -113,19 +113,43 @@ def build_sql(
         "n_cancelled = snapshot_runs.n_cancelled + EXCLUDED.n_cancelled, "
         "n_disappeared = snapshot_runs.n_disappeared + EXCLUDED.n_disappeared;"
     )
+    if extra:
+        stmts.append(extra)   # 단지 속성 upsert 등을 같은 왕복·트랜잭션에(2026-12-06)
     stmts.append("COMMIT;")
     return "\n".join(stmts)
 
 
 def apply_snapshot_pg(
     db: Db, region_code: str, contract_month: str, rows: list[Deal] | list[Rent], today: date, bootstrap: bool,
-    kind: Kind = TRADE,
+    kind: Kind = TRADE, extra_sql: str = "",
 ) -> list[Event]:
-    known = load_known(db, kind, region_code, contract_month)
+    known, rgst = _load_known_rgst(db, kind, region_code, contract_month)
     foreign = load_foreign(db, kind, region_code, contract_month, [k for k in keyed(rows) if k not in known])
     d = diff_snapshot(known, rows, today, bootstrap, foreign)
-    db.query(build_sql(kind, region_code, contract_month, len(rows) - len(foreign), d, today, bootstrap))
+    # 2026-12-06: 다시 보인 행 중 바뀐 것(사라졌다 돌아옴·등기일)만 SQL 에 싣는다. 전에는 매일 칸의 모든 키(하루 약 8만)를
+    # 서울 DB 로 보내 DB 쪽에서 걸렀다(러너는 미국). 거르는 조건은 build_sql 의 WHERE 와 같고, 그 WHERE 도 그대로 둔다.
+    for key in [k for k, x in d.seen_again.items()
+                if not (known[k][1] or (kind.has_cancel and _iso(getattr(x, "rgst_date", None)) != rgst.get(k)))]:
+        del d.seen_again[key]
+    db.query(build_sql(kind, region_code, contract_month, len(rows) - len(foreign), d, today, bootstrap, extra_sql))
     return d.events
+
+
+def _iso(v) -> str | None:
+    return v.isoformat() if v else None
+
+
+def _load_known_rgst(db: Db, k: Kind, region_code: str, contract_month: str) -> tuple[dict[str, tuple[bool, bool]], dict[str, str | None]]:
+    """load_known 과 같고, 매매는 등기일(문자열)도 함께 읽는다."""
+    cancel = "is_cancelled" if k.has_cancel else "FALSE AS is_cancelled"
+    rg = "rgst_date::text AS rgst" if k.has_cancel else "NULL AS rgst"
+    rows = select(
+        db,
+        f"SELECT {k.key} AS key, {cancel}, disappeared, {rg} FROM {k.table} "
+        f"WHERE region_code = {lit(region_code)} AND contract_month = {lit(contract_month)}",
+    )
+    return ({r["key"]: (bool(r["is_cancelled"]), bool(r["disappeared"])) for r in rows},
+            {r["key"]: r["rgst"] for r in rows})
 
 
 def load_foreign(db: Db, k: Kind, region_code: str, contract_month: str, keys: list[str]) -> frozenset[str]:
@@ -161,6 +185,34 @@ def should_bootstrap(db: Db, region_code: str, contract_month: str, today: date,
     return not r["recent"] or (r["max_month"] is not None and contract_month <= r["max_month"])
 
 
+class BootState:
+    """should_bootstrap 을 칸마다 묻지 않고 종류마다 한 번(3개 질문) 읽어 두고 판단한다(2026-12-06: 칸마다 왕복 1번 = 하루 약 400번).
+    판단 규칙은 should_bootstrap 과 같다. 칸을 반영하면 mark() 로 '받은 칸'·'가장 최근 달'을 갱신한다(오늘 기록은 'recent' 에 안 들어감)."""
+
+    def __init__(self, db: Db, kind: Kind, regions: list[str], months: list[str], today: date):
+        k, rs = lit(kind.name), ", ".join(lit(r) for r in regions)
+        self.seen = {(r["region_code"], r["contract_month"]) for r in select(
+            db, f"SELECT DISTINCT region_code, contract_month FROM snapshot_runs WHERE kind = {k} AND region_code IN ({rs}) "
+                f"AND contract_month IN ({', '.join(lit(m) for m in months)})")}
+        self.recent = {r["region_code"] for r in select(
+            db, f"SELECT DISTINCT region_code FROM snapshot_runs WHERE kind = {k} AND region_code IN ({rs}) "
+                f"AND run_date BETWEEN {lit(today)} - 3 AND {lit(today)} - 1")}
+        self.max_month = {r["region_code"]: r["m"] for r in select(
+            db, f"SELECT region_code, max(contract_month) AS m FROM snapshot_runs WHERE kind = {k} AND region_code IN ({rs}) GROUP BY 1")}
+
+    def __call__(self, region_code: str, contract_month: str) -> bool:
+        if (region_code, contract_month) in self.seen:
+            return False
+        m = self.max_month.get(region_code)
+        return region_code not in self.recent or (m is not None and contract_month <= m)
+
+    def mark(self, region_code: str, contract_month: str) -> None:
+        self.seen.add((region_code, contract_month))
+        m = self.max_month.get(region_code)
+        if m is None or contract_month > m:
+            self.max_month[region_code] = contract_month
+
+
 def done_cells(db: Db, kind: Kind, regions: list[str], months: list[str]) -> set[tuple[str, str]]:
     """이미 한 번이라도 받은 (시군구, 계약월). 과거 이력 적재를 이어서 할 때 건너뛴다."""
     rows = select(
@@ -190,5 +242,9 @@ def complexes_sql(deals: list[Deal], today: date) -> str:
         f"VALUES {vals} ON CONFLICT (apt_seq) DO UPDATE SET apt_name = EXCLUDED.apt_name, "
         "bjd_code = COALESCE(EXCLUDED.bjd_code, complexes.bjd_code), umd_name = COALESCE(EXCLUDED.umd_name, complexes.umd_name), "
         "jibun = COALESCE(EXCLUDED.jibun, complexes.jibun), road_addr = COALESCE(EXCLUDED.road_addr, complexes.road_addr), "
-        "build_year = COALESCE(EXCLUDED.build_year, complexes.build_year), updated_at = EXCLUDED.updated_at;"
+        "build_year = COALESCE(EXCLUDED.build_year, complexes.build_year), updated_at = EXCLUDED.updated_at "
+        # 2026-12-06: 값이 같으면 다시 쓰지 않는다(매일 단지 수천 행을 updated_at 만 바꿔 쓰던 것). updated_at 은 읽는 곳 없음
+        "WHERE (complexes.apt_name, complexes.bjd_code, complexes.umd_name, complexes.jibun, complexes.road_addr, complexes.build_year) "
+        "IS DISTINCT FROM (EXCLUDED.apt_name, COALESCE(EXCLUDED.bjd_code, complexes.bjd_code), COALESCE(EXCLUDED.umd_name, complexes.umd_name), "
+        "COALESCE(EXCLUDED.jibun, complexes.jibun), COALESCE(EXCLUDED.road_addr, complexes.road_addr), COALESCE(EXCLUDED.build_year, complexes.build_year));"
     )

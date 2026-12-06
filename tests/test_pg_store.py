@@ -152,3 +152,51 @@ def test_seen_again_rows_are_not_rewritten():
     r0 = select(db, "SELECT count(*) AS n FROM rents WHERE last_seen_date = '2026-10-11'")[0]["n"]
     apply_snapshot_pg(db, "11680", "202609", rents, date(2026, 10, 12), False, kind=RENT)
     assert select(db, "SELECT count(*) AS n FROM rents WHERE last_seen_date = '2026-10-11'")[0]["n"] == r0 == len(rents)
+
+
+def test_boot_state_matches_should_bootstrap():
+    """2026-12-06: daily 는 칸마다 묻지 않고 BootState 로 한 번에 판단한다 → 칸마다 묻는 것과 같은 답이어야 한다."""
+    if not URL:
+        return
+    from collector.pg_store import TRADE, BootState
+    db = _db()
+    deals, _ = parse_trade_page(XML)
+    apply_snapshot_pg(db, "11680", "202609", deals, date(2026, 10, 11), True)
+    apply_snapshot_pg(db, "11680", "202610", [], date(2026, 10, 12), False)
+    apply_snapshot_pg(db, "11710", "202605", [], date(2026, 9, 1), True)
+    regions, months = ["11680", "11710", "11740"], ["202606", "202608", "202609", "202610", "202611"]
+    for day in (date(2026, 10, 12), date(2026, 10, 13), date(2026, 10, 20)):
+        b = BootState(db, TRADE, regions, months, day)
+        for r in regions:
+            for m in months:
+                assert b(r, m) == should_bootstrap(db, r, m, day), (day, r, m)
+    # 칸을 반영한 뒤 mark 하면 다음 칸 판단도 DB 에 묻는 것과 같다
+    day = date(2026, 10, 20)
+    b = BootState(db, TRADE, regions, months, day)
+    for r in regions:
+        for m in months:
+            boot = b(r, m)
+            assert boot == should_bootstrap(db, r, m, day), (r, m)
+            apply_snapshot_pg(db, r, m, [], day, boot)
+            b.mark(r, m)
+
+
+def test_complexes_upsert_skips_unchanged_rows():
+    if not URL:
+        return
+    from collector.pg_store import complexes_sql
+    db = _db()
+    db.query("DROP TABLE IF EXISTS complexes, kapt_complexes CASCADE;")
+    db.query((ROOT / "db" / "migrations" / "0008_complexes.sql").read_text(encoding="utf-8"))
+    deals, _ = parse_trade_page(XML)
+    xmin = lambda: {r["apt_seq"]: r["x"] for r in select(db, "SELECT apt_seq, xmin::text AS x FROM complexes")}
+    # 단지 upsert 를 스냅샷 반영과 같은 트랜잭션에 싣는다
+    apply_snapshot_pg(db, "11680", "202608", deals, date(2026, 10, 11), True, extra_sql=complexes_sql(deals, date(2026, 10, 11)))
+    a = xmin()
+    assert a
+    db.query(complexes_sql(deals, date(2026, 10, 12)))                  # 같은 속성 → 다시 쓰지 않는다
+    assert xmin() == a
+    d0 = deals[0]
+    db.query(complexes_sql([replace(d0, apt_name=d0.apt_name + "X")], date(2026, 10, 13)))
+    b = xmin()
+    assert sum(a[k] != b[k] for k in a) == 1

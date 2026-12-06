@@ -18,11 +18,13 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from collector.db import DbError, connect
-from collector.pg_store import KINDS, apply_snapshot_pg, complexes_sql, done_cells, should_bootstrap
+from collector.pg_store import KINDS, BootState, apply_snapshot_pg, complexes_sql, done_cells
 from collector.regions import REGIONS, select_regions
 from collector.sources.molit import ApiError, QuotaExceeded, fetch_rents, fetch_trades
 
@@ -88,44 +90,66 @@ def main(argv: list[str] | None = None) -> int:
     failures = skipped = 0
     totals = {"rows": 0, "registered": 0, "cancelled": 0, "disappeared": 0}
     t0 = time.monotonic()
-    t_api = t_db = 0.0   # 2026-12-05: 어디서 시간이 드는지(공공데이터 API vs DB) 기록에 남긴다
+    t_api = t_wait = t_db = 0.0   # API: 받기에 든 시간 합, 대기: DB 쪽이 API 를 기다린 시간, DB: 반영에 든 시간
+    cells = []
     for kind in kinds:
         kmonths = months + ([recheck_month(today)] if not a.months and kind.name == "trade" else [])
         done = done_cells(db, kind, regions, kmonths) if (db is not None and a.skip_done) else set()
-        for code in regions:
-            for ym in kmonths:
-                if (code, ym) in done:
-                    skipped += 1
+        skipped += sum((c, m) in done for c in regions for m in kmonths)
+        cells += [(kind, c, m) for c in regions for m in kmonths if (c, m) not in done]
+
+    def fetch(kind, code, ym):
+        t = time.monotonic()
+        rows = FETCH[kind.name](code, ym)
+        return rows, time.monotonic() - t
+
+    # 2026-12-06: 다음 칸을 미리 받아 둔다(받는 스레드 1개 = API 는 지금처럼 한 번에 하나, 차례도 같다).
+    # 앞 칸을 DB 에 쓰는 동안 뒤 칸을 받으므로 하루 시간이 'API + DB' 에서 대략 'DB' 로 준다.
+    pool = ThreadPoolExecutor(max_workers=1)
+    ahead: deque = deque()
+    nxt = 0
+    boots: dict[str, BootState] = {}
+    try:
+        for kind, code, ym in cells:
+            while nxt < len(cells) and len(ahead) < 3:
+                ahead.append(pool.submit(fetch, *cells[nxt]))
+                nxt += 1
+            fut = ahead.popleft()
+            tag = f"  {LABEL[kind.name]} {code} {REGIONS[code]} {ym}:"
+            try:
+                t1 = time.monotonic()
+                rows, dt = fut.result()
+                t2 = time.monotonic()
+                t_wait += t2 - t1
+                t_api += dt
+                totals["rows"] += len(rows)
+                if db is None:
+                    print(f"{tag} {len(rows)}건 (dry-run)")
                     continue
-                tag = f"  {LABEL[kind.name]} {code} {REGIONS[code]} {ym}:"
-                try:
-                    t1 = time.monotonic()
-                    rows = FETCH[kind.name](code, ym)
-                    t2 = time.monotonic()
-                    t_api += t2 - t1
-                    totals["rows"] += len(rows)
-                    if db is None:
-                        print(f"{tag} {len(rows)}건 (dry-run)")
-                        continue
-                    boot = a.bootstrap or should_bootstrap(db, code, ym, today, kind)
-                    ev = apply_snapshot_pg(db, code, ym, rows, today, boot, kind)
-                    sql = complexes_sql(rows, today) if kind.name == "trade" else ""
-                    if sql:
-                        db.query(sql)  # 단지 속성 (K-apt 연결용)
-                    t_db += time.monotonic() - t2
-                    c = {k: sum(e.event == k for e in ev) for k in ("registered", "cancelled", "disappeared")}
-                    for k, v in c.items():
-                        totals[k] += v
-                    print(f"{tag} {len(rows)}건 신규{c['registered']} 해제{c['cancelled']} "
-                          f"사라짐{c['disappeared']}{' [bootstrap]' if boot else ''}")
-                except QuotaExceeded as e:
-                    print(f"{tag} 호출 한도 초과로 중단: {e}", file=sys.stderr)
-                    print(f"[daily] stopped in {time.monotonic() - t0:.0f}s totals={totals} failures={failures}")
-                    return 2
-                except (ApiError, DbError) as e:
-                    failures += 1
-                    print(f"{tag} 실패 {e}", file=sys.stderr)
-    print(f"[daily] done in {time.monotonic() - t0:.0f}s (API {t_api:.0f}s, DB {t_db:.0f}s) totals={totals} skipped={skipped} failures={failures}")
+                if not a.bootstrap and kind.name not in boots:
+                    boots[kind.name] = BootState(db, kind, regions, sorted({m for k, _, m in cells if k is kind}), today)
+                boot = a.bootstrap or boots[kind.name](code, ym)
+                extra = complexes_sql(rows, today) if kind.name == "trade" else ""   # 단지 속성 (K-apt 연결용), 같은 트랜잭션
+                ev = apply_snapshot_pg(db, code, ym, rows, today, boot, kind, extra)
+                if not a.bootstrap:
+                    boots[kind.name].mark(code, ym)
+                t_db += time.monotonic() - t2
+                c = {k: sum(e.event == k for e in ev) for k in ("registered", "cancelled", "disappeared")}
+                for k, v in c.items():
+                    totals[k] += v
+                print(f"{tag} {len(rows)}건 신규{c['registered']} 해제{c['cancelled']} "
+                      f"사라짐{c['disappeared']}{' [bootstrap]' if boot else ''}")
+            except QuotaExceeded as e:
+                print(f"{tag} 호출 한도 초과로 중단: {e}", file=sys.stderr)
+                print(f"[daily] stopped in {time.monotonic() - t0:.0f}s totals={totals} failures={failures}")
+                return 2
+            except (ApiError, DbError) as e:
+                failures += 1
+                print(f"{tag} 실패 {e}", file=sys.stderr)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    print(f"[daily] done in {time.monotonic() - t0:.0f}s (API {t_api:.0f}s, API 대기 {t_wait:.0f}s, DB {t_db:.0f}s) "
+          f"totals={totals} skipped={skipped} failures={failures}")
     return 1 if failures else 0
 
 
