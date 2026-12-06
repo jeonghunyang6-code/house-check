@@ -1856,7 +1856,7 @@ function cardStats(seq) {
   const byD = {}; yr.filter(x => x.dong).forEach(x => (byD[x.dong] = byD[x.dong] || []).push(x.r));
   const dg = (DGS[seq] || []).map(([d, fl, hh]) => ({ d, fl, hh, n: (byD[d] || []).length, r: med(byD[d] || []) }));
   Object.keys(byD).filter(d => !dg.some(x => x.d === d)).forEach(d => dg.push({ d, fl: null, hh: null, n: byD[d].length, r: med(byD[d]) }));
-  dg.sort((a, b) => (a.d.length - b.d.length) || a.d.localeCompare(b.d, 'ko'));   // 동 번호 순(잘 팔린 동은 색으로)
+  dg.sort((a, b) => (b.n > 0) - (a.n > 0) || (a.d.length - b.d.length) || a.d.localeCompare(b.d, 'ko'));   // 거래 있는 동 먼저, 그 안은 동 번호 순(잘 팔린 동은 색으로)
   const top = dg.filter(x => x.n >= 3).sort((a, b) => b.r - a.r).slice(0, 3).map(x => x.d);
   return { ag, n: yr.length, nd: yr.filter(x => x.dong).length, band, dg, top };
 }
