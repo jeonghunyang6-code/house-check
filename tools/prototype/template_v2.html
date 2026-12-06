@@ -559,9 +559,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="card" id="dAuthCard" hidden><h2>작가 기준 점검 <small id="dAuthSub"></small></h2><div id="dAuth"></div>
         <p class="src">전고점 21.01~22.06 · 저점 22.07~23.06 기준. 판정이 아니라 참고예요.</p></div>
       <div class="card" id="dRivalCard" hidden><h2>라이벌 격차 <small id="dRivalSub"></small></h2><p id="dRivalHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRival"></div>
-        <p class="src">격차 = 이 단지 ÷ 라이벌 − 1 (반기 중간값)<br>라이벌 = 같은 생활권 · 시세 ±7% · 500세대+<br>평소보다 줄면 덜 오른 것 · 🔧 판정 없음</p></div>
+        <p class="src">같은 생활권 비슷한 시세 단지와 비교 · 🔧 판정 없음</p></div>
       <div class="card" id="dRaceCard" hidden><h2>주변 하락 레이스 <small>반경 1km · 300세대+</small></h2><p id="dRaceHead" style="margin:0 0 6px;font-size:14px;font-weight:700"></p><div id="dRace"></div>
-        <p class="src">최근 3개월 마지막 거래 ÷ 앞 2년 최고가 − 1<br>거래 한 건이라 단정 금지 · 🔧 판정 없음</p></div>
+        <p class="src">최근 거래 ÷ 2년 최고가 · 한 건이라 참고만</p></div>
     </div>
   </section>
 
@@ -576,7 +576,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">가진 돈 + 대출 − 부대비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <p class="src">대출·금리·소득은 찾기 탭 '내 예산' 값<br>월 상환 소득 40% 넘으면 DSR에 막힐 수 있음<br>'오르면' = 지난 1년 흐름이 이어진다는 가정</p>
+        <p class="src">값은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
       </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
@@ -597,12 +597,12 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_wait">하락을 기다린다면 — 언제 사고, 안 떨어지면?<input id="r_wait" placeholder="예: 고점 −15%면 산다, 28년 말엔 산다"></label>
           <label for="r_move">어떤 조건이면 갈아탈까<input id="r_move" placeholder="예: 상급지와 격차가 5억 아래로 줄면"></label>
         </form>
-        <p class="src" id="respSrc">송희구: 기준 없이 예측만 하며 시간을 보내는 게 가장 위험. 적어 두고 나중에 처음 판단과 비교.</p>
+        <p class="src" id="respSrc">송희구: 적어 두고 나중에 비교</p>
       </div>
       <div class="card" id="pSteps">
         <h2>살 때 순서 <small>서울·토지거래허가구역 실거주</small></h2>
         <div class="list" id="pStepList" style="gap:0"></div>
-        <p class="src">제도는 자주 바뀌어요. 계약 전 구청·은행에서 다시 확인하세요.</p>
+        <p class="src">제도는 자주 바뀌어요 · 계약 전 다시 확인</p>
       </div>
       <details class="card" id="pLater">
         <summary><span style="font-size:16px">집 산 뒤에</span><span class="muted" style="font-weight:400;font-size:12.5px">갈아타기·재개발 3개</span></summary>
@@ -614,7 +614,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </div>
         <div id="moveMain" style="display:grid;gap:10px"></div>
         <details class="more-f"><summary>추천 목표 단지는 이렇게 골랐어요</summary><div class="body"><div id="moveAuto"></div>
-          <p class="src">1.5~2.5배 · 10km 안 · 같이 거래 12분기+<br>하락기 거래 50분위 미만 제외<br>작가 사다리 먼저, 나머지는 격차 좁은 순</p></div></details>
+          <p class="src">1.5~2.5배 · 10km 안 · 되팔기 쉬운 곳만</p></div></details>
       </div>
       <div class="msub">
         <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
@@ -633,7 +633,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="stack" id="fundStack" aria-hidden="true"></div>
         <div class="legend" id="fundLegend"></div>
         <div id="fundDates" style="display:grid;gap:4px;font-size:13px"></div>
-        <p class="src">쓸 돈 = 판 돈 − 비용·양도세 − 남은 대출 + 현금<br>양도세는 1주택 실거주 어림<br>대출 한도 15억 이하 6억, LTV 40% (10·15 대책)</p>
+        <p class="src">양도세·대출 한도는 어림 · 은행·세무사 확인</p>
       </div>
       <div class="msub">
         <h2>갈아타기 테크트리 <small>몇 번, 언제 갈아탈까</small></h2>
@@ -657,7 +657,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_new" style="grid-column:1/-1">입주 뒤 예상 새 아파트 시세 (만원)<input id="r_new" inputmode="numeric" value="150000"></label>
         </form>
         <div class="kpis" id="rdKpis"></div>
-        <p class="src">기다리는 해 = 서울 재개발 단계별 중앙값 + 착공 뒤 3년<br>두 채면 1주택 비과세 빠짐<br>관리처분 뒤 사면 조합원 자격 못 받을 수도(확인 필요)</p>
+        <p class="src">두 채면 비과세 빠짐 · 조합원 자격 확인 필요</p>
         </div></details>
       </div>
       </details>
@@ -1504,7 +1504,7 @@ function drawWhen() {
 }
 $('#pSave').value = (store.get('v2-plan', {}) || {}).save ?? 250;
 { const R = ['why', 'hold', 'wait', 'move'], cur = (store.get('v2-plan', {}) || {}).resp || {};   // F9 대응 원칙(v2-plan.resp, 서버 저장)
-  const show = (c) => { $('#respSrc').textContent = c.at ? `${c.at} 적음 · 송희구: 기준 없이 예측만 하며 시간을 보내는 게 가장 위험.` : '송희구: 기준 없이 예측만 하며 시간을 보내는 게 가장 위험. 적어 두고 나중에 처음 판단과 비교.'; };
+  const show = (c) => { $('#respSrc').textContent = c.at ? `${c.at} 적음` : '송희구: 적어 두고 나중에 비교'; };
   R.forEach(k => { $('#r_' + k).value = cur[k] || ''; $('#r_' + k).addEventListener('change', () => {
     const p = store.get('v2-plan', {}) || {}, r = { ...(p.resp || {}), [k]: $('#r_' + k).value.trim(), at: new Date().toISOString().slice(0, 10) };
     store.set('v2-plan', { ...p, resp: r }); show(r); }); });
@@ -1548,8 +1548,7 @@ function drawTax() {
       + `<table class="per">${head}${rows.slice(0, 6).map(tr).join('')}${rows.length > 6 ? '' : mtr}</table>`
       + (rows.length > 6 ? `<details class="more-f"><summary>나머지 ${rows.length - 6 + miss.length}곳</summary><table class="per">${head}${rows.slice(6).map(tr).join('')}${mtr}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 공시가격 자료가 있어야 계산해요.</p>';
-  $('#pTaxSrc').innerHTML = `공시가격 ${(D.v2_gongsi || {})._y || ''}.1.1 국토부, 같은 평형 중앙값<br>재산세 1주택 특례, 7·9월 반씩<br>종부세 실거주 1주택 14억 공제 (법 본문 미확인)`
-    + (rows.some(r => r.g > J2 && r.g <= J) ? '<br>* 실거주 아니면 12억부터 종부세' : '') + (miss.some(m => m.why.startsWith('새 아파트')) ? '<br>새 아파트는 다음 공시에 나와요' : '');   // 2026-12-06 사용자: 짧게. 과표상한 5%·2026-12-02 국회 통과는 계산에 그대로
+  $('#pTaxSrc').innerHTML = `공시가 ${(D.v2_gongsi || {})._y || ''}.1.1 · 종부세 14억 공제(법 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? '<br>* 비실거주면 종부세' : '');   // 2026-12-06 사용자: 짧게. 과표상한 5%·2026-12-02 국회 통과는 계산에 그대로
 }
 watchChanged.push(drawTax);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:
@@ -1578,7 +1577,7 @@ function drawWait() {
   const tr = (x) => `<tr><td>${x.nm}</td><td>${eok(x.ref)}</td><td><span class="${x.ch > 0 ? 'up' : 'dn'}">${sgn(x.ch, 1)}</span></td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
   $('#waitTab').innerHTML = `<table class="per">${head}${rows.slice(0, 5).map(tr).join('')}</table>`
     + (rows.length > 5 ? `<details class="more-f" style="margin-top:4px"><summary>나머지 ${rows.length - 5}곳</summary><table class="per">${head}${rows.slice(5).map(tr).join('')}</table></details>` : '');
-  $('#waitSrc').innerHTML = `<b>예측이 아니라 가정이에요.</b> 지난 1년 흐름이 ${m}개월 더 이어지면. 내리면 차이도 반대가 돼요.`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
+  $('#waitSrc').innerHTML = `<b>가정이에요</b> · 지난 1년 흐름이 ${m}개월 더 가면`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
 }
 document.getElementById('waitSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#waitSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWait(); });
