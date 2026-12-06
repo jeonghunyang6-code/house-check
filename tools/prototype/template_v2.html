@@ -414,12 +414,6 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="legend" id="bLegend"></div>
         <p class="src" id="bRule"></p>
       </div>
-      <div class="card" id="dropCard">
-        <h2>최고가 대비 하락 거래 <small>최근 30일 계약</small></h2>
-        <div class="row" id="dropTags" style="gap:6px;margin-bottom:6px"></div>
-        <div class="list" id="dropList"></div>
-        <p class="src">최고가 = 같은 단지·평형 역대 중개 거래 최고가. 직거래·1층 제외, 저층·비선호 동일 수 있어요.</p>
-      </div>
       <div class="card">
         <h2>예산 안 후보 <small id="cCount"></small></h2>
         <div class="chips one" id="fRegion" aria-label="지역"></div>
@@ -1562,15 +1556,35 @@ function shuttleData(then) {
   if (!SHT.p) SHT.p = fetch('/api/shuttle', { headers: { 'x-hc-key': HC_WEB.key } }).then(r => r.ok ? r.json() : null).then(j => { SHT.d = j && j.o ? j : { o: [], h: [] }; SHT.cb.splice(0).forEach(f => f()); }).catch(() => { SHT.d = { o: [], h: [] }; });
   return null;
 }
-function shuttleNear(seq, then) {
+function shuttleNear(seq, then, n = 2, km = 1e9) {
   const d = shuttleData(then), inf = infoOf(seq); if (!d || inf[3] == null) return null;
   // 같은 정류장(이름의 공백·(출) 빼고 같음)은 노선이 여러 개여도 한 줄로 묶음: [거리, 이름, 노선들, 출근 탑승(가장 이른)·도착 | 퇴근 출발 시 합집합]
   const key = (n) => n.replace(/\s|\((출|퇴)\)/g, '');
   const near = (list, out) => { const g = new Map(); list.forEach(x => { const m = distM(inf[3], inf[4], x[1], x[2]), k = key(x[0]); const v = g.get(k);
-      if (!v) g.set(k, { m, nm: x[0], rt: new Set([x[3]]), t: out ? [x[4], x[5]] : new Set(x[4]) });
-      else { v.m = Math.min(v.m, m); v.rt.add(x[3]); if (out) { if (x[4] < v.t[0]) v.t = [x[4], x[5]]; } else x[4].forEach(h => v.t.add(h)); } });
-    return [...g.values()].sort((a, b) => a.m - b.m).slice(0, 2).map(v => ({ ...v, rt: [...v.rt], t: out ? v.t : [...v.t].sort() })); };
+      if (!v) g.set(k, { m, nm: x[0], la: x[1], lo: x[2], rt: new Set([x[3]]), t: out ? [x[4], x[5]] : new Set(x[4]) });
+      else { if (m < v.m) { v.m = m; v.la = x[1]; v.lo = x[2]; } v.rt.add(x[3]); if (out) { if (x[4] < v.t[0]) v.t = [x[4], x[5]]; } else x[4].forEach(h => v.t.add(h)); } });
+    return [...g.values()].filter(v => v.m <= km * 1000).sort((a, b) => a.m - b.m).slice(0, n).map(v => ({ ...v, rt: [...v.rt], t: out ? v.t : [...v.t].sort() })); };
   return { o: near(d.o, true), h: near(d.h, false) };
+}
+/* 셔틀 출근·퇴근 줄(상세 입지 사실표, 찾기에서 연 단지 '위치' 카드 공용) */
+function shuttleRows(seq, then, row) {
+  const out = [], sh = shuttleNear(seq, then);
+  if (sh && (sh.o.length || sh.h.length)) { const m = (x) => `${Math.round(x / 10) * 10}m`, pl = (x) => `<span class="pill ${x <= 500 ? 'good' : x <= 1000 ? 'warn' : 'none'}">${m(x)}</span>`;
+    const nw = (t) => `<span class="nw">${t}</span>`;
+    out.push(row('셔틀 출근', sh.o.length ? sh.o.map((v, i) => i ? `<span class="muted">${nw(v.nm + ' ' + m(v.m))} · ${nw(v.t[0] + ' 탑승')}</span>` : `<b>${v.nm}</b> ${pl(v.m)} ${nw(`<b>${v.t[0]}</b> 탑승 → ${v.t[1]} 도착`)}`).join('<br>') : '–', sh.o.length ? `${sh.o[0].rt.join(' · ')} · 통상 근무 · 직선거리` : ''));
+    out.push(row('셔틀 퇴근', sh.h.length ? sh.h.map((v, i) => i ? `<span class="muted">${nw(v.nm + ' ' + m(v.m))} · ${nw(v.t.join('·') + '시')}</span>` : `<b>${v.nm}</b> ${pl(v.m)} 하차 · ${nw(`<b>${v.t.join('·')}시</b> 출발`)}`).join('<br>') : '–', sh.h.length ? sh.h[0].rt.join(' · ') : '')); }
+  return out;
+}
+/* 지도 위 셔틀 정류장(2026-12-06 사용자): 반경 km 안 출근 승차·퇴근 하차 가까운 3곳씩. 같은 정류장이면 한 점(승·하). 비밀 문구 화면만 */
+const SHC = { o: '#7048e8', h: '#d6336c', oh: '#9c36b5' };   // 역(파랑)·마트(주황)·병원(빨강)과 안 겹치는 색
+function shuttlePins(seq, then, km) {
+  const sh = shuttleNear(seq, then, 3, km); if (!sh) return [];
+  const key = (n) => n.replace(/\s|\((출|퇴)\)/g, ''), g = new Map();
+  sh.o.forEach(v => g.set(key(v.nm), { ...v, k: 'o', info: `<b>${v.nm}</b> · ${Math.round(v.m)}m<br>출근 승차 <b>${v.t[0]}</b> → ${v.t[1]} 도착<br><span style="color:#7c8893">${v.rt.join(' · ')}</span>` }));
+  sh.h.forEach(v => { const o = g.get(key(v.nm)), line = `퇴근 하차 · <b>${v.t.join('·')}시</b> 출발<br><span style="color:#7c8893">${v.rt.join(' · ')}</span>`;
+    if (o) { o.k = 'oh'; o.info += '<br>' + line; o.th = v.t; } else g.set(key(v.nm), { ...v, k: 'h', info: `<b>${v.nm}</b> · ${Math.round(v.m)}m<br>${line}` }); });
+  return [...g.values()].map(v => ({ ...v, sym: v.k === 'o' ? '승' : v.k === 'h' ? '하' : '승하', col: SHC[v.k],
+    lb: `${v.nm.length > 7 ? v.nm.slice(0, 7) + '…' : v.nm}${v.k === 'h' ? '' : ' ' + v.t[0]}` }));
 }
 function factsHtml(seq) {
   const inf = infoOf(seq), la = inf[3], lo = inf[4], rc = inf[1] || (main(seq) || {}).rc, row = (k, v, o) => `<div class="fact"><span class="k">${k}</span><span class="v">${v}</span>${o ? `<span class="o">${o}</span>` : ''}</div>`;
@@ -1583,11 +1597,7 @@ function factsHtml(seq) {
   const wk = [['강남', inf[9]], ['여의도', inf[8]], ['사대문', inf[7]]].filter(x => x[1] != null);
   if (wk.length) { const mn = Math.min(...wk.map(x => x[1]));
     out.push(row('업무지구까지', wk.map(([n, m]) => m === mn ? `<b>${n} ${m}분</b>` : `${n} ${m}분`).join(' · '))); }
-  { const sh = shuttleNear(seq, () => { if (dSeq === seq) drawDaily(); });   // 회사 셔틀(비밀 문구 화면만)
-    if (sh && (sh.o.length || sh.h.length)) { const m = (x) => `${Math.round(x / 10) * 10}m`, pl = (x) => `<span class="pill ${x <= 500 ? 'good' : x <= 1000 ? 'warn' : 'none'}">${m(x)}</span>`;
-      const nw = (t) => `<span class="nw">${t}</span>`;
-      out.push(row('셔틀 출근', sh.o.length ? sh.o.map((v, i) => i ? `<span class="muted">${nw(v.nm + ' ' + m(v.m))} · ${nw(v.t[0] + ' 탑승')}</span>` : `<b>${v.nm}</b> ${pl(v.m)} ${nw(`<b>${v.t[0]}</b> 탑승 → ${v.t[1]} 도착`)}`).join('<br>') : '–', sh.o.length ? `${sh.o[0].rt.join(' · ')} · 통상 근무 · 직선거리` : ''));
-      out.push(row('셔틀 퇴근', sh.h.length ? sh.h.map((v, i) => i ? `<span class="muted">${nw(v.nm + ' ' + m(v.m))} · ${nw(v.t.join('·') + '시')}</span>` : `<b>${v.nm}</b> ${pl(v.m)} 하차 · ${nw(`<b>${v.t.join('·')}시</b> 출발`)}`).join('<br>') : '–', sh.h.length ? sh.h[0].rt.join(' · ') : '')); } }   // 대중교통, 가까운 역 → 업무지구 역(걷는 시간 제외). 입지 = 업무지구와의 절대거리 📖 p.85~103
+  out.push(...shuttleRows(seq, () => { if (dSeq === seq) drawDaily(); }, row));   // 회사 셔틀(비밀 문구 화면만)
   // 한강(2026-11-15 사용자: 직선거리 말고 '한강뷰 단지'인지) = B 손 관리(collector/hanview.py) 우선, 없으면 A 지도 추정(collector/hanbank.py:
   // OSM 한강 물가까지 직선 + 단지와 물가 사이에 다른 아파트 단지가 없는지). 단지 중심 한 점이라 동·층·향 차이는 못 봄 → '추정'. 2km 넘으면 줄 없음
   const HV = (D.v2_hanview || {})[seq], hb = inf[21], hf = inf[22], hk = inf[23], km = (m) => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
@@ -1761,6 +1771,7 @@ function openLight(seq) {
       <p class="src">거래가 적거나 등기 전(입주권·분양권만 신고)이라 기준 시세를 정하지 못했습니다.</p>
     </div>
     ${chart ? `<div class="card"><h2>분기 추이</h2>${chart}</div>` : ''}
+    ${cxLocHtml()}
     <div class="card">
       ${sec(`최근 1년 거래 ${trades.length}건`, trades.slice(0, 15).map(v => `<div class="deal"><span class="muted num">${v[1].slice(0, 2)}.${v[1].slice(2, 4)}.${v[1].slice(4)}</span><span>${v[2]}㎡ · ${v[3]}층${v[5] ? ' · 직거래' : ''}${v[6] ? ` <span class="pill none">${v[6]}</span>` : ''}</span><span class="p">${eok(v[4])}</span></div>`).join('') || '<p class="muted">없음</p>', true)}
       ${sec('위치', `<dl class="kv">${inf[5] ? `<dt>가까운 역</dt><dd>${inf[5]}역 ${inf[6]}m · 걸어서 ${Math.round(inf[6] / 70)}분</dd>` : '<dt>가까운 역</dt><dd>–</dd>'}${x.pre && !x.st ? '<dt>지도 위치</dt><dd>청약홈 좌표 또는 같은 동 단지들의 가운데(근사)</dd>' : ''}</dl>`)}
@@ -1770,6 +1781,7 @@ function openLight(seq) {
   detail.hidden = false; detail.scrollTop = 0;
   $('#dBack').addEventListener('click', closeDetail);
   $('#dWatch').addEventListener('click', () => { toggleWatch(seq); const o = watch.has(seq); $('#dWatch').setAttribute('aria-pressed', o); $('#dWatch').textContent = o ? '♥ 관심' : '♡ 관심'; });
+  cxLoc(seq);
 }
 function openCx(seq) {
   const c = useFull(seq) ? CXS[seq] : null, r = main(seq), inf = INFO[seq] || [];
@@ -1792,6 +1804,7 @@ function openCx(seq) {
       <div class="checks">${checks.map(([k, s, d]) => `<div><span class="dot ${s}"></span><span><b>${k}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div>
     </div>
     ${c ? `<div class="card">${cxChart(c)}</div>` : ''}
+    ${cxLocHtml()}
     <div class="card">
       ${c ? sec('가격', `<dl class="kv"><dt>전고점(2021~22)</dt><dd>${eok(c.P)}</dd><dt>저점(2022~23)</dt><dd>${eok(c.T)}</dd><dt>지금</dt><dd>${rec}</dd>
         ${m.real_chg_2020 != null ? `<dt>물가 빼고 2020년 대비</dt><dd>${sgn(+m.real_chg_2020, 0)}</dd>` : ''}${m.e2_ratio != null ? `<dt>주변 시세 대비</dt><dd>${(+m.e2_ratio).toFixed(2)}배</dd>` : ''}
@@ -1809,6 +1822,36 @@ function openCx(seq) {
   detail.hidden = false; detail.scrollTop = 0;
   $('#dBack').addEventListener('click', closeDetail);
   $('#dWatch').addEventListener('click', () => { toggleWatch(seq); const o = watch.has(seq); $('#dWatch').setAttribute('aria-pressed', o); $('#dWatch').textContent = o ? '♥ 관심' : '♡ 관심'; });
+  cxLoc(seq);
+}
+
+/* 찾기·관심 목록에서 연 단지 '위치·셔틀' 카드(2026-12-06 사용자: 상세 화면처럼 지도 + 회사 셔틀 승차·하차 위치).
+   지도 = 네이버 지도(HC_MAPKEY 있을 때, 실패하면 그림 지도). 셔틀은 비밀 문구 화면에서만(/api/shuttle) */
+let CXSEQ = null;
+const cxLocHtml = () => `<div class="card" id="cxLoc"><h2>위치·셔틀 <small id="cxMapSub">반경 1.5km · 직선거리</small></h2><div id="cxFacts"></div>
+  <div class="nmap" id="cxNmap" hidden style="height:300px;margin-top:8px"></div><svg class="lmap" id="cxMap" viewBox="-1600 -1600 3200 3200" role="img" aria-label="단지 주변 셔틀 정류장·역" style="margin-top:8px"></svg><div class="legend" id="cxMapLg"></div></div>`;
+function cxLoc(seq) {
+  CXSEQ = seq; if (!$('#cxLoc')) return;
+  const again = () => { if (CXSEQ === seq && !detail.hidden) cxLoc(seq); };
+  const row = (k, v, o) => `<div class="fact"><span class="k">${k}</span><span class="v">${v}</span>${o ? `<span class="o">${o}</span>` : ''}</div>`;
+  const rows = shuttleRows(seq, again, row);
+  $('#cxFacts').innerHTML = rows.length ? rows.join('') : `<p class="muted" style="margin:0">${window.HC_WEB && HC_WEB.ok ? (SHT.d ? '가까운 셔틀 정류장이 없어요.' : '셔틀 정류장 불러오는 중…') : '셔틀은 비밀 문구로 연 화면에서 보여요.'}</p>`;
+  const svg = () => { $('#cxNmap').hidden = true; $('#cxMap').hidden = false; drawSvg(seq, '#cxMap', '#cxMapLg', again); };
+  if (window.HC_MAPKEY && !NMAPS.fail) nmapLoad().then(M => { if (CXSEQ === seq) cxNmap(seq, M, again); }).catch(svg); else svg();
+}
+function cxNmap(seq, M, again) {
+  const inf = infoOf(seq), box = $('#cxNmap'); if (!box || !inf[3]) return;
+  box.hidden = false; $('#cxMap').hidden = true; box.innerHTML = '';
+  const C = new M.LatLng(inf[3], inf[4]), map = new M.Map(box, { center: C, zoom: 15, scaleControl: true, mapDataControl: false, zoomControl: true, zoomControlOptions: { position: M.Position.TOP_RIGHT } });
+  let iw = null;
+  const pin = (a, b, html, z, info) => { const m = new M.Marker({ map, position: new M.LatLng(a, b), zIndex: z, icon: { content: html, anchor: new M.Point(12, 12) } });
+    if (info) M.Event.addListener(m, 'click', () => { if (iw) iw.close(); iw = new M.InfoWindow({ content: `<div class="nm-iw">${info}</div>`, borderWidth: 0, backgroundColor: 'transparent', disableAnchor: true, pixelOffset: new M.Point(0, -8) }); iw.open(map, m); }); };
+  [500, 1000].forEach(r => new M.Circle({ map, center: C, radius: r, strokeColor: '#0f6a64', strokeOpacity: 0.55, strokeWeight: 1.5, strokeStyle: 'shortdash', fillOpacity: 0 }));
+  const sp = shuttlePins(seq, again, 1.5);
+  sp.forEach(v => pin(v.la, v.lo, `<div class="nm-pin"><span class="nm-dot" style="background:${v.col};font-size:${v.sym.length > 1 ? 9 : 11}px;font-weight:700;color:#fff">${v.sym}</span><span class="nm-lb">${v.lb}</span></div>`, 30, v.info));
+  pin(inf[3], inf[4], `<div class="nm-pin nm-me"><span class="nm-dot" style="background:#0f6a64;width:30px;height:30px;font-size:16px">🏠</span><span class="nm-lb" style="font-weight:700">${cxName(seq)}</span></div>`, 50, `<b>${cxName(seq)}</b>`);
+  $('#cxMapLg').innerHTML = '<span>🏠 이 단지</span>' + (sp.length ? `<span><b style="color:${SHC.o}">승</b> 출근 승차</span><span><b style="color:${SHC.h}">하</b> 퇴근 하차</span>` : '') + '<span>점선 원 500m·1km</span><span>역·노선은 지도 표시</span>';
+  setTimeout(() => { map.setSize(new M.Size(box.clientWidth, box.clientHeight)); map.setCenter(C); }, 0);
 }
 
 /* ───── ③ 관심 ───── */
@@ -1842,28 +1885,6 @@ function sigPills(seq, ag) {
     a && a.down ? `<span class="pill good">호가 내림 ${a.down}</span>` : '', rm ? `<span class="pill none">${rm}</span>` : ''].join('');
   return out || '<span class="pill none" style="opacity:.75">30일 변화 없음</span>';
 }
-/* ② 최고가 대비 하락 거래(2026-11-21 사용자, 아실 '최근 하락'): /api/drops(비밀 문구 있을 때). 관심 단지들의 시군구, 고른 평형(59 = 58~61, 84 = 83~86㎡) */
-const DROPS = {};
-function drawDrops() {
-  const rcs = [...new Set([...watch].map(s => (infoOf(s) || [])[1] || (main(s) || {}).rc).filter(x => /^\d{5}$/.test(x || '')))].slice(0, 12);
-  const [lo, hi] = AREA === '84' ? [83, 86] : [58, 61], key = rcs.join(',') + '|' + lo;
-  $('#dropTags').innerHTML = (rcs.length ? `<span class="pill acc">관심 지역: ${rcs.map(rn).join('·')}</span>` : '') + `<span class="pill acc">${AREA}㎡</span><span class="pill none">−5% 이상</span>`;
-  if (!rcs.length) { $('#dropList').innerHTML = '<p class="muted">관심 단지(♡)가 있는 시군구에서 찾아요.</p>'; return; }
-  if (!(window.HC_WEB && HC_WEB.ok)) { $('#dropList').innerHTML = '<p class="muted">비밀 문구로 연 화면에서 보여요.</p>'; return; }
-  const rows = DROPS[key];
-  if (!rows) { DROPS[key] = 'p'; fetch(`/api/drops?r=${rcs.join(',')}&lo=${lo}&hi=${hi}`, { headers: { 'x-hc-key': HC_WEB.key } }).then(r => r.ok ? r.json() : null)
-    .then(j => { DROPS[key] = j && j.d ? j.d : []; drawDrops(); }).catch(() => { DROPS[key] = []; drawDrops(); }); $('#dropList').innerHTML = '<p class="muted">불러오는 중…</p>'; return; }
-  if (rows === 'p') return;
-  const row = (r) => { const [seq, nm, rc, umd, d, ag, fl, p, h, hh, rg] = r, g = (p / h - 1) * 100;
-    return `<div class="irow"><button type="button" class="open" data-s="${seq}"><span class="nm">${nm}</span><span class="sub"><span class="nw">${rn(rc)} ${umd || ''}</span>${hh ? ' · <span class="nw">' + Number(hh).toLocaleString() + '세대</span>' : ''} · <span class="nw">${fl}층</span> · <span class="nw">${d.slice(2, 4)}.${d.slice(4)} 계약</span></span>
-      <span style="display:flex;align-items:center;gap:6px"><svg viewBox="0 0 200 22" style="width:200px;display:block;margin-top:4px" aria-hidden="true"><rect x="6" y="9" width="188" height="4" rx="2" fill="var(--line)"/><rect x="${6 + 188 * (Math.max(-20, g) + 20) / 20}" y="9" width="${188 * Math.min(20, -g) / 20}" height="4" fill="var(--accent)" opacity=".55"/><line x1="194" x2="194" y1="4" y2="18" stroke="var(--ink-2)" stroke-width="1.5"/><line x1="${6 + 188 * 15 / 20}" x2="${6 + 188 * 15 / 20}" y1="7" y2="15" stroke="var(--ink-3)" stroke-dasharray="2 2"/><circle cx="${6 + 188 * (Math.max(-20, g) + 20) / 20}" cy="11" r="4" fill="var(--accent)"/></svg><span class="muted" style="font-size:11px">최고가 ${eok(h)}</span></span>
-      <span class="tags"><span class="pill" style="background:var(--accent-bg);color:var(--accent)">−${eok(h - p)} (${g.toFixed(0)}%)</span>${rg ? '<span class="pill good">등기</span>' : '<span class="pill none">등기 전</span>'}${watch.has(seq) ? '<span class="pill acc">관심</span>' : ''}</span></button>
-      <span class="side"><span class="pr">${eok(p)}</span></span></div>`; };
-  $('#dropList').innerHTML = rows.length ? rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? `<details class="more-f"><summary>나머지 ${rows.length - 5}건 보기</summary>${rows.slice(5).map(row).join('')}</details>` : '')
-    : '<p class="muted">최근 30일에 최고가보다 5% 이상 싸게 팔린 거래가 없어요.</p>';
-}
-$('#dropList').addEventListener('click', (e) => { const o = e.target.closest('.open'); if (o) openCx(o.dataset.s); });
-watchChanged.push(drawDrops);
 
 /* ③ 그때부터 얼마나 올랐나(2026-11-21 사용자 B안. 처음엔 시세선 겹치기였으나 '무엇을 보라는지 불분명' → 기준 시점 뒤 상승률 막대).
    관심 단지 고른 평형 분기 중앙가(E6, 공개 데이터): 기준 분기 → 마지막 분기. 판정 없음(작가 기준 아님), 관심 단지 중간값 점선만 */
@@ -2417,8 +2438,10 @@ function nmapDraw(seq, M) {
     NMAPS.zv.push(['proj', m]); }));
   nmapZones();
   [...watch].filter(s2 => s2 !== seq).forEach(s2 => { const i2 = infoOf(s2); if (i2[3] && distM(la, lo, i2[3], i2[4]) <= 3000) pin(i2[3], i2[4], dot('#0f6a64', cxName(s2), '♥'), 40, `<b>${cxName(s2)}</b><br>${eok(pxOf(s2))}`); });
+  const sp = shuttlePins(seq, () => { if (dSeq === seq) drawDaily(); }, 1.5);
+  sp.forEach(v => pin(v.la, v.lo, `<div class="nm-pin"><span class="nm-dot" style="background:${v.col};font-size:${v.sym.length > 1 ? 9 : 11}px;font-weight:700;color:#fff">${v.sym}</span><span class="nm-lb">${v.lb}</span></div>`, 30, v.info));
   pin(la, lo, `<div class="nm-pin nm-me"><span class="nm-dot" style="background:#0f6a64;width:30px;height:30px;font-size:16px">🏠</span><span class="nm-lb" style="font-weight:700">${cxName(seq)}</span></div>`, 50, `<b>${cxName(seq)}</b><br>${eok(pxOf(seq))}`);
-  $('#dMapLg').innerHTML = '<span>🏠 이 단지</span><span>♥ 관심</span><span>🛒 마트</span><span>🏥 병원</span><span>🏫 초·중학교</span><span>점선 원 500m·1km</span>';
+  $('#dMapLg').innerHTML = '<span>🏠 이 단지</span><span>♥ 관심</span>' + (sp.length ? `<span><b style="color:${SHC.o}">승</b> 셔틀 출근 승차</span><span><b style="color:${SHC.h}">하</b> 퇴근 하차</span>` : '') + '<span>🛒 마트</span><span>🏥 병원</span><span>🏫 초·중학교</span><span>점선 원 500m·1km</span>';
   const n = { after: 0, before: 0, proj: 0 }; NMAPS.zv.forEach(([k]) => n[k]++);
   $$('#dMapZ input').forEach(c => { c.nextSibling.textContent = ` ${ZLB[c.dataset.z]} ${n[c.dataset.z]}곳`; });
   setTimeout(nmapFit, 0);
@@ -2450,8 +2473,8 @@ function drawMap(seq) {
   }
   drawSvg(seq);
 }
-function drawSvg(seq) {
-  const inf = infoOf(seq), la = inf[3], lo = inf[4], svg = $('#dMap'); svg.innerHTML = '';
+function drawSvg(seq, sel = '#dMap', lgSel = '#dMapLg', then = () => { if (dSeq === seq && !NMAPS.map) drawSvg(seq); }) {
+  const inf = infoOf(seq), la = inf[3], lo = inf[4], svg = $(sel); svg.innerHTML = '';
   if (!la) { txt(svg, 0, 0, '좌표 없음', 'middle'); return; }
   const P = (a, b) => [(b - lo) * 111320 * Math.cos(la * Math.PI / 180), (la - a) * 110540];
   [500, 1000, 1500].forEach(r => { el('circle', { cx: 0, cy: 0, r, fill: 'none', stroke: 'var(--line)', 'stroke-width': 10, 'stroke-dasharray': r === 1500 ? '0' : '40 30' }, svg); txt(svg, r * 0.71 + 40, -r * 0.71, r >= 1000 ? r / 1000 + 'km' : r + 'm', 'start', { style: 'font-size:84px;fill:var(--ink-3)' }); });
@@ -2470,9 +2493,18 @@ function drawSvg(seq) {
   }));
   // 다른 관심 단지
   [...watch].filter(s => s !== seq && INFO[s] && INFO[s][3] && distM(la, lo, INFO[s][3], INFO[s][4]) <= 1550).forEach(s => { const [px, py] = P(INFO[s][3], INFO[s][4]); el('path', { d: `M${px},${py - 90}l80,70v90h-160v-90z`, fill: 'var(--accent)', 'fill-opacity': .55 }, svg); txt(svg, px, py + 170, cxName(s), 'middle', { style: 'font-size:96px' }); });
+  const sp = shuttlePins(seq, then, 1.55);   // 회사 셔틀 승차·하차(비밀 문구 화면만)
+  placed.push([0, 210], [0, -40]);   // 이 단지 집 모양·이름 자리는 비워 둔다
+  sp.forEach(v => { const [px, py] = P(v.la, v.lo); el('rect', { x: px - 95, y: py - 95, width: 190, height: 190, rx: 44, fill: v.col, stroke: 'var(--surface)', 'stroke-width': 16 }, svg);
+    txt(svg, px, py + (v.sym.length > 1 ? 26 : 34), v.sym, 'middle', { style: `font-size:${v.sym.length > 1 ? 66 : 96}px;font-weight:700;fill:#fff;stroke:none` });
+    // 글씨 자리: 위 → 아래 → 오른쪽 → 왼쪽 중 다른 글씨와 안 겹치는 곳(가운데 기준 x 로 비교)
+    const w = v.lb.length * 88, hit = (cx, y) => placed.some(q => Math.abs(q[0] - cx) < (w + 500) / 2 && Math.abs(q[1] - y) < 130);
+    const spot = [[px, py - 140, 'middle'], [px, py + 230, 'middle'], [px + 130 + w / 2, py + 34, 'start'], [px - 130 - w / 2, py + 34, 'end']].find(([cx, y]) => !hit(cx, y));
+    if (!spot) return; placed.push([spot[0], spot[1]]);
+    txt(svg, spot[2] === 'middle' ? px : spot[2] === 'start' ? px + 130 : px - 130, spot[1], v.lb, spot[2], { style: `font-size:96px;font-weight:700;fill:${v.col}` }); });
   el('path', { d: 'M0,-130l110,95v125h-220v-125z', fill: 'var(--accent)', stroke: 'var(--surface)', 'stroke-width': 18 }, svg);
   txt(svg, 0, 210, cxName(seq), 'middle', { style: 'font-size:124px;font-weight:700;fill:var(--ink)' });
-  $('#dMapLg').innerHTML = [['var(--accent)', '이 단지·관심 단지'], ['var(--c1)', '역'], ['var(--bad)', '큰 병원'], ['var(--warn)', '대형마트'], ['var(--c3)', '중학교']].map(([c, n]) => `<span><i style="background:${c};height:8px;width:8px;border-radius:2px"></i>${n}</span>`).join('')
+  $(lgSel).innerHTML = [['var(--accent)', '이 단지·관심 단지'], ...(sp.length ? [[SHC.o, '셔틀 승차'], [SHC.h, '셔틀 하차']] : []), ['var(--c1)', '역'], ['var(--bad)', '큰 병원'], ['var(--warn)', '대형마트'], ['var(--c3)', '중학교']].map(([c, n]) => `<span><i style="background:${c};height:8px;width:8px;border-radius:2px"></i>${n}</span>`).join('')
     + '<span style="flex-basis:100%">네이버 지도를 불러오지 못해 위치만 그림으로 보여요.</span>';
 }
 $('#dSel').addEventListener('change', () => { dSeq = $('#dSel').value; drawDaily(); });
@@ -2733,6 +2765,6 @@ function drawPeriods() {
 document.getElementById('perKind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; perSt.kind = b.dataset.v;
   document.querySelectorAll('#perKind button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawPeriods(); });
 watchChanged.push(drawPeriods);
-syncArea(); drawWatch(); window.runBudget(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawDrops(); drawRise(); drawWhen(); drawTax();
+syncArea(); drawWatch(); window.runBudget(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawRise(); drawWhen(); drawTax();
 if (location.hash.startsWith('#ask=')) importAskHash(); else go((location.hash || '').slice(1) || store.get('v2-tab', 'home'));
 </script>
