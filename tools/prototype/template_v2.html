@@ -1781,13 +1781,13 @@ function openLight(seq) {
       <p class="src">거래가 적거나 등기 전(입주권·분양권만 신고)이라 기준 시세를 정하지 못했습니다.</p>
     </div>
     ${chart ? `<div class="card"><h2>분기 추이</h2>${chart}</div>` : ''}
-    ${cxLocHtml()}
     <div class="card">
       ${sec(`최근 1년 거래 ${trades.length}건`, trades.slice(0, 15).map(v => `<div class="deal"><span class="muted num">${v[1].slice(0, 2)}.${v[1].slice(2, 4)}.${v[1].slice(4)}</span><span>${v[2]}㎡ · ${v[3]}층${v[5] ? ' · 직거래' : ''}${v[6] ? ` <span class="pill none">${v[6]}</span>` : ''}</span><span class="p">${eok(v[4])}</span></div>`).join('') || '<p class="muted">없음</p>', true)}
       ${sec('위치', `<dl class="kv">${inf[5] ? `<dt>가까운 역</dt><dd>${inf[5]}역 ${inf[6]}m · 걸어서 ${Math.round(inf[6] / 70)}분</dd>` : '<dt>가까운 역</dt><dd>–</dd>'}${x.pre && !x.st ? '<dt>지도 위치</dt><dd>청약홈 좌표 또는 같은 동 단지들의 가운데(근사)</dd>' : ''}</dl>`)}
+      ${window.HC_WEB && HC_WEB.ok ? sec('셔틀', '<div id="cxFacts"></div>') : ''}
       ${sec('개발 호재', devHtml(seq))}
       ${sec('현장에서 확인할 것', `<ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li>입주 전이면 입주 시기·잔금 일정, 입주장 전세 물량</li><li>입주권은 추가분담금·이주비 대출 승계 조건</li><li>역까지 실제로 걸어 보기, 동별 조망·향</li></ul>`)}
-    </div></div>`;
+    </div>${cxLocHtml()}</div>`;
   detail.hidden = false; detail.scrollTop = 0;
   $('#dBack').addEventListener('click', closeDetail);
   $('#dWatch').addEventListener('click', () => { toggleWatch(seq); const o = watch.has(seq); $('#dWatch').setAttribute('aria-pressed', o); $('#dWatch').textContent = o ? '♥ 관심' : '♡ 관심'; });
@@ -1814,7 +1814,6 @@ function openCx(seq) {
       <div class="checks">${checks.map(([k, s, d]) => `<div><span class="dot ${s}"></span><span><b>${k}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div>
     </div>
     ${c ? `<div class="card">${cxChart(c)}</div>` : ''}
-    ${cxLocHtml()}
     <div class="card">
       ${c ? sec('가격', `<dl class="kv"><dt>전고점(2021~22)</dt><dd>${eok(c.P)}</dd><dt>저점(2022~23)</dt><dd>${eok(c.T)}</dd><dt>지금</dt><dd>${rec}</dd>
         ${m.real_chg_2020 != null ? `<dt>물가 빼고 2020년 대비</dt><dd>${sgn(+m.real_chg_2020, 0)}</dd>` : ''}${m.e2_ratio != null ? `<dt>주변 시세 대비</dt><dd>${(+m.e2_ratio).toFixed(2)}배</dd>` : ''}
@@ -1825,10 +1824,11 @@ function openCx(seq) {
       ${sec('거래·환금성', `<dl class="kv">${(c ? m.turnover_pct : r.tv) != null ? `<dt>월 거래 회전율</dt><dd>${(+(c ? m.turnover_pct : r.tv)).toFixed(2)}%</dd>` : ''}${(c ? c.liq && c.liq.down_rank : r.dr) != null ? `<dt>하락기(2022~23) 거래</dt><dd>구 안 ${Math.round(+(c ? c.liq.down_rank : r.dr))}분위</dd>` : ''}<dt>최근 90일 거래</dt><dd>${(DEALS[seq] || []).length}건</dd></dl>`)}
       ${sec('위치·급지', `<dl class="kv">${grade ? `<dt>급지</dt><dd>${c ? g.umd_name : r.umd} ${grade}급지</dd>` : ''}${st ? `<dt>가까운 역</dt><dd>${st}역 ${stm}m · 걸어서 ${Math.round(stm / 70)}분</dd>` : ''}
         ${mins.length ? `<dt>${mins.map(x => x[0]).join(' · ')}</dt><dd>${mins.map(x => x[1]).join(' · ')}분</dd>` : ''}${z.name ? `<dt>생활권</dt><dd>${z.name}</dd>` : ''}${inf[10] ? `<dt>대형마트</dt><dd>${inf[10]} ${inf[11]}m</dd>` : ''}${inf[12] ? `<dt>큰 병원</dt><dd>${inf[12]} ${(inf[13] / 1000).toFixed(1)}km</dd>` : ''}${inf[14] ? `<dt>중학교군</dt><dd>${inf[14]}</dd>` : ''}</dl>`)}
+      ${window.HC_WEB && HC_WEB.ok ? sec('셔틀', '<div id="cxFacts"></div>') : ''}
       ${sec('개발 호재', devHtml(seq))}
       ${redev || (b && b.vl_rat) || (r && r.vl) ? sec('재건축', `<dl class="kv">${redev ? `<dt>정비사업</dt><dd>${redev.zone_nm} · <b>${redev.stage}</b></dd>` : ''}${b && b.vl_rat ? `<dt>용적률</dt><dd>${Math.round(+b.vl_rat)}%${zoneTag(b.use_zone || (r && r.uz), +b.vl_rat)}</dd>` : r && r.vl ? `<dt>용적률</dt><dd>${Math.round(r.vl)}%${zoneTag(r.uz, r.vl)}</dd>` : ''}${b && b.land_per_hh ? `<dt>세대당 대지</dt><dd>${(+b.land_per_hh).toFixed(0)}㎡</dd>` : ''}</dl>`) : ''}
       ${sec('현장에서 확인할 것', `<ul style="margin:0;padding-left:18px;display:grid;gap:4px"><li>역까지 실제로 걸어 보기: 평지인지, 밝은 상권길인지</li><li>동·층 차이: 저층은 중고층보다 약 10%, 로얄동과 기피동 5~10%</li><li>호가가 최근 실거래보다 5% 넘게 높으면 이유 물어보기</li><li>부동산 여러 곳에서 급매·전세 매물 분위기</li></ul>`)}
-    </div></div>`;
+    </div>${cxLocHtml()}</div>`;
   detail.hidden = false; detail.scrollTop = 0;
   $('#dBack').addEventListener('click', closeDetail);
   $('#dWatch').addEventListener('click', () => { toggleWatch(seq); const o = watch.has(seq); $('#dWatch').setAttribute('aria-pressed', o); $('#dWatch').textContent = o ? '♥ 관심' : '♡ 관심'; });
@@ -1838,20 +1838,21 @@ function openCx(seq) {
 /* 찾기·관심 목록에서 연 단지 '위치·셔틀' 카드(2026-12-06 사용자: 상세 화면처럼 지도 + 회사 셔틀 승차·하차 위치).
    지도 = 네이버 지도(HC_MAPKEY 있을 때, 실패하면 그림 지도). 셔틀은 비밀 문구 화면에서만(/api/shuttle) */
 let CXSEQ = null;
-const cxLocHtml = () => `<div class="card" id="cxLoc"><h2>위치·셔틀 <small id="cxMapSub">반경 1.5km · 직선거리</small></h2><div id="cxFacts"></div>
-  <div class="nmap" id="cxNmap" hidden style="height:300px;margin-top:8px"></div><svg class="lmap" id="cxMap" viewBox="-1600 -1600 3200 3200" role="img" aria-label="단지 주변 셔틀 정류장·역" style="margin-top:8px"></svg><div class="legend" id="cxMapLg"></div></div>`;
+const cxLocHtml = () => `<div class="card" id="cxLoc"><h2>주변 지도 <small id="cxMapSub">반경 1.5km${window.HC_WEB && HC_WEB.ok ? ' · 셔틀 승차·하차' : ''}</small></h2>
+  <div class="nmap" id="cxNmap" hidden style="height:300px"></div><svg class="lmap" id="cxMap" hidden viewBox="-1600 -1600 3200 3200" role="img" aria-label="단지 주변 셔틀 정류장·역"></svg><div class="legend" id="cxMapLg"></div></div>`;
+const cxSvgShow = (on) => { const v = $('#cxMap'); if (v) v.toggleAttribute('hidden', !on); };   // svg 는 .hidden 이 안 먹는다(svgShow 와 같음)
 function cxLoc(seq) {
   CXSEQ = seq; if (!$('#cxLoc')) return;
   const again = () => { if (CXSEQ === seq && !detail.hidden) cxLoc(seq); };
   const row = (k, v, o) => `<div class="fact"><span class="k">${k}</span><span class="v">${v}</span>${o ? `<span class="o">${o}</span>` : ''}</div>`;
-  const rows = shuttleRows(seq, again, row);
-  $('#cxFacts').innerHTML = rows.length ? rows.join('') : `<p class="muted" style="margin:0">${window.HC_WEB && HC_WEB.ok ? (SHT.d ? '가까운 셔틀 정류장이 없어요.' : '셔틀 정류장 불러오는 중…') : '셔틀은 비밀 문구로 연 화면에서 보여요.'}</p>`;
-  const svg = () => { $('#cxNmap').hidden = true; $('#cxMap').hidden = false; drawSvg(seq, '#cxMap', '#cxMapLg', again); };
+  if ($('#cxFacts')) { const rows = shuttleRows(seq, again, row);
+    $('#cxFacts').innerHTML = rows.length ? rows.join('') : `<p class="muted" style="margin:0">${SHT.d ? '가까운 셔틀 정류장이 없어요.' : '셔틀 정류장 불러오는 중…'}</p>`; }
+  const svg = () => { $('#cxNmap').hidden = true; cxSvgShow(true); drawSvg(seq, '#cxMap', '#cxMapLg', again); };
   if (window.HC_MAPKEY && !NMAPS.fail) nmapLoad().then(M => { if (CXSEQ === seq) cxNmap(seq, M, again); }).catch(svg); else svg();
 }
 function cxNmap(seq, M, again) {
   const inf = infoOf(seq), box = $('#cxNmap'); if (!box || !inf[3]) return;
-  box.hidden = false; $('#cxMap').hidden = true; box.innerHTML = '';
+  box.hidden = false; cxSvgShow(false); box.innerHTML = '';
   const C = new M.LatLng(inf[3], inf[4]), map = new M.Map(box, { center: C, zoom: 15, scaleControl: true, mapDataControl: false, zoomControl: true, zoomControlOptions: { position: M.Position.TOP_RIGHT } });
   let iw = null;
   const pin = (a, b, html, z, info) => { const m = new M.Marker({ map, position: new M.LatLng(a, b), zIndex: z, icon: { content: html, anchor: new M.Point(12, 12) } });
