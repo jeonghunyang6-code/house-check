@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     t0 = time.monotonic()
     try:
-        db, today = connect(a.db), datetime.now(KST).date()
+        db, today = connect(a.db, keep=True), datetime.now(KST).date()   # psql 하나를 계속(2026-12-05)
         rc = run_atch(db, a.limit, today) if a.atch else run(db, a.limit, today)
     except DbError as e:
         print(f"[bldg] 실패: {e}", file=sys.stderr)

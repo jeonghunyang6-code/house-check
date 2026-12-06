@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--weeks", type=int, default=8, help="breadth 모드: 최근 몇 주")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
-    db = connect(a.db)
+    db = connect(a.db, keep=True)   # psql 하나를 계속(2026-12-05)
     t0 = time.monotonic()
     today = datetime.now(KST).date()
     rc = (run_weekly(db, today) if a.mode == "weekly" else run_backfill(db) if a.mode == "backfill"

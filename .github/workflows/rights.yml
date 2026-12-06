@@ -2,9 +2,8 @@
 # 매일 새벽 최근 3개월을 다시 받아(늦은 신고·해제 반영) 아침 알림(notify)·화면(site) 전에 들어가게 한다. 필요한 시크릿: DATA_GO_KR_SERVICE_KEY, DATABASE_URL
 name: rights
 
+# 2026-12-05: 매일 실행은 morning.yml 로 옮김(Actions 분 줄이기). 여기는 손으로 돌릴 때만.
 on:
-  schedule:
-    - cron: "17 19 * * *"   # 04:17 KST
   workflow_dispatch:
     inputs:
       months:

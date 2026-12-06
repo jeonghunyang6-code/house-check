@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     regions = a.regions.split(",") if a.regions else sorted(REGIONS)
     try:
-        return run(connect(a.db), regions, a.months, a.backfill)
+        return run(connect(a.db, keep=True), regions, a.months, a.backfill)   # psql 하나를 계속(2026-12-05)
     except DbError as e:
         print(f"[right_deals] 실패: {e}", file=sys.stderr)
         return 1

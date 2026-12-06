@@ -1,0 +1,59 @@
+# 새벽 수집 묶음(2026-12-05, 저장소 비공개 대비 Actions 분 줄이기): 분양권·입주권 → 건축물대장 → K-apt 를 한 작업에서 차례로.
+# GitHub 는 작업마다 분 단위로 올려 세므로 따로 돌던 셋(rights·bldg·kapt)을 묶는다. 앞 단계가 실패해도 다음 단계는 돌고, 하나라도 실패면 작업 실패
+# (jobs/notify 의 실패 알림에 실패한 단계 이름이 나옴). 손으로 다시 돌리거나 입력값(개월·한도·단계)을 바꿀 땐 rights.yml·bldg.yml·kapt.yml(수동 실행만).
+# 분양권이 먼저: 아침 알림(notify)·화면(site, 매일 수집 05:47 뒤) 전에 들어가야 한다.
+name: morning
+
+on:
+  schedule:
+    - cron: "17 19 * * *"   # 04:17 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morning
+  cancel-in-progress: false
+
+jobs:
+  morning:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      HC_DB_BACKEND: psql
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: psql 확인
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - name: 분양권·입주권
+        timeout-minutes: 60
+        env:
+          HC_PAGE_SIZE: "1000"
+        run: python -m jobs.right_deals --months 3
+      - name: 건축물대장
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: |
+          rc=0
+          python -m jobs.bldg --limit 4000 || rc=$?
+          [ "$rc" -eq 2 ] || python -m jobs.bldg --atch --limit 3000 || rc=$?   # 부속 지번(여러 필지 단지, 0061)
+          exit $rc
+      - name: K-apt 단지 정보
+        if: ${{ !cancelled() }}
+        timeout-minutes: 120
+        env:
+          HC_PAGE_SIZE: "1000"
+        run: |
+          rc=0
+          for s in list info match detail; do
+            python -m jobs.kapt "$s" --regions sudogwon --months 202001-202608 || rc=$?
+            [ "$rc" -eq 2 ] && break   # 호출 한도 초과·연속 접속 실패 → 다음 날 이어서
+          done
+          exit $rc
