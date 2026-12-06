@@ -86,6 +86,21 @@ p { margin: 0; }
 .chips.one button { padding: 4px 8px; font-size: 12px; flex: none; }
 .chips.one { gap: 5px; }
 .chips .clab { flex: none; width: 26px; font-size: 12px; color: var(--ink-3); }
+/* 세대수 막대(2026-12-06 사용자: 부동산 사이트처럼 끌어서 범위). 두 손잡이 = 겹친 range 두 개, 손잡이만 누를 수 있게 */
+.rng { display: flex; align-items: flex-start; gap: 5px; }
+.rng .clab { flex: none; width: 26px; font-size: 12px; color: var(--ink-3); padding-top: 2px; }
+.rng-box { flex: 1; min-width: 0; padding-right: 10px; }
+.rng-val { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+.rng-track { position: relative; height: 28px; margin: 0 10px; }
+.rng-track::before { content: ''; position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--line); }
+.rng-fill { position: absolute; top: 12px; height: 4px; border-radius: 2px; background: var(--accent); }
+.rng-track input { position: absolute; left: -10px; width: calc(100% + 20px); top: 0; height: 28px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.rng-track input::-webkit-slider-runnable-track { background: none; height: 28px; }
+.rng-track input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 22px; height: 22px; margin-top: 3px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.2); cursor: pointer; }
+.rng-track input::-moz-range-track { background: none; }
+.rng-track input::-moz-range-thumb { pointer-events: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); cursor: pointer; }
+.rng-tick { position: relative; height: 14px; margin: 0 10px; font-size: 10.5px; color: var(--ink-3); }
+.rng-tick span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 svg.chart:not(.map) text { fill: var(--ink-3); font-size: 10px; font-family: var(--font); }
@@ -420,7 +435,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="chips one" id="fArea" aria-label="면적"></div>
         <div class="chips" id="fRec" aria-label="작가 기준"></div>
         <details class="more-f" id="moreF"><summary>조건 더 보기 <span id="moreSub">· 세대수·연식·역·셔틀 외</span><span id="moreN"></span></summary><div class="body" style="gap:10px">
-          <div class="chips one" id="fHh" aria-label="세대수"></div>
+          <div class="rng" id="fHh" aria-label="세대수"><span class="clab">세대</span><div class="rng-box"><div class="rng-val" id="hhVal"></div><div class="rng-track"><div class="rng-fill" id="hhFill"></div><input type="range" id="hhLo" min="0" max="10" step="1" aria-label="세대수 최소"><input type="range" id="hhHi" min="0" max="10" step="1" aria-label="세대수 최대"></div><div class="rng-tick" id="hhTick"></div></div></div>
           <div class="chips one" id="fAge" aria-label="연식"></div>
           <div class="chips one" id="fSt" aria-label="역세권"></div>
           <div class="chips one" id="fShut" aria-label="회사 셔틀" hidden></div>
@@ -1206,14 +1221,35 @@ const budget = { price: 0 };
   window.runBudget = calc;
 })();
 
-const cst = { region: '전체', area: '84형', phase: '지역 국면 전체', hh: '세대수 전체', age: '연식 전체', work: '직장 무관', min: '45분 이내', st: '역 거리 무관', sort: '급지순', shown: 10 };
+const cst = { region: '전체', area: '84형', phase: '지역 국면 전체', age: '연식 전체', work: '직장 무관', min: '45분 이내', st: '역 거리 무관', sort: '급지순', shown: 10 };
 // 동남권: 서울 강남·서초·송파·강동 / 경기 성남(분당·수정·중원)·수원 영통(광교)·용인 수지·기흥·화성 동탄·하남
 const SE_SEOUL = ['11680', '11650', '11710', '11740'], SE_GG = ['41131', '41133', '41135', '41117', '41465', '41463', '41597', '41450'];
 const REGF = { '전체': () => true, '서울': (rc) => rc.startsWith('11'), '경기': (rc) => rc.startsWith('41'), '인천': (rc) => rc.startsWith('28'),
   '서울 동남권': (rc) => SE_SEOUL.includes(rc), '경기 동남권': (rc) => SE_GG.includes(rc) };
 const AREAF = { '59형': (a) => a >= 59 && a <= 60, '84형': (a) => a >= 84 && a <= 85, '전체 면적': () => true };
 // 세대수: 2026-10 84형 후보 4,735곳 중앙 605세대, 상위 25% 949세대 → 300~500·500~1,000·1,000+ (1,000 = 대단지)
-const HHF = { '세대수 전체': () => true, '300~500세대': (h) => h >= 300 && h < 500, '500~1,000세대': (h) => h >= 500 && h < 1000, '1,000세대+': (h) => h >= 1000 };
+// 세대수 막대: 칸 = HHS 순번. 맨 끝 칸(3천+)은 상한 없음. 낮은 쪽을 촘촘히(부동산 사이트 100·300·500·1천·2천·3천 단계 + 사이 값)
+const HHS = [0, 100, 200, 300, 400, 500, 700, 1000, 1500, 2000, 3000], HHN = HHS.length - 1;
+cst.hhR = [0, HHN];
+const hhAll = () => cst.hhR[0] === 0 && cst.hhR[1] === HHN;
+const hhOk = (h) => hhAll() || (h && h >= HHS[cst.hhR[0]] && (cst.hhR[1] === HHN || h < HHS[cst.hhR[1]]));
+const hhTxt = (i) => HHS[i] >= 1000 ? (HHS[i] / 1000) + '천' : String(HHS[i]);
+function hhDraw() {
+  const [a, b] = cst.hhR; $('#hhLo').value = a; $('#hhHi').value = b;
+  $('#hhFill').style.left = (a / HHN * 100) + '%'; $('#hhFill').style.width = ((b - a) / HHN * 100) + '%';
+  $('#hhVal').textContent = hhAll() ? '전체' : b === HHN ? `${HHS[a].toLocaleString()}세대 이상` : a === 0 ? `${HHS[b].toLocaleString()}세대 미만` : `${HHS[a].toLocaleString()} ~ ${HHS[b].toLocaleString()}세대`;
+  $('#hhVal').style.color = hhAll() ? 'var(--ink-3)' : '';
+}
+function hhInit() {
+  $('#hhTick').innerHTML = [0, 3, 5, 7, HHN].map(i => `<span style="left:${i / HHN * 100}%">${i === HHN ? '3천+' : hhTxt(i)}</span>`).join('');
+  const lo = $('#hhLo'), hi = $('#hhHi');
+  const on = (which) => () => { let a = +lo.value, b = +hi.value;
+    if (a >= b) { if (which === 'lo') a = Math.max(0, b - 1); else b = Math.min(HHN, a + 1); }   // 두 손잡이는 한 칸 이상 떨어짐
+    cst.hhR = [a, b]; hhDraw(); };
+  lo.addEventListener('input', on('lo')); hi.addEventListener('input', on('hi'));
+  [lo, hi].forEach(x => x.addEventListener('change', () => { cst.shown = 10; candSave(); drawCand(); }));   // 손을 뗄 때 목록 다시
+  hhDraw();
+}
 const AGEF = { '연식 전체': () => true, '10년 미만': (a) => a < 10, '10~20년': (a) => a >= 10 && a < 20, '20~30년': (a) => a >= 20 && a < 30, '30년 이상': (a) => a >= 30 };
 // 직장: 숫자 = INFO 대중교통 시간 칸(역 → 업무지구 역), 배열 = 자차 목적지 좌표(입지톡 지오코딩 2026-10-20)
 const WORK = { '직장 무관': null, '강남': 9, '여의도': 8, '사대문': 7, 'SK하이닉스 이천': [37.25298, 127.48069, 'skh_icheon'], '용인 반도체 클러스터': [37.16232, 127.33242, 'yongin_cluster'] };
@@ -1231,12 +1267,12 @@ const SORTF = { '급지순': (a, c) => (a.grade || 9) - (c.grade || 9) || (c.new
 const phPill = (p) => p ? `<span class="pill ${p === '상승장' ? 'warn' : p === '하락장' ? 'bad' : 'none'}">지역 ${p}</span>` : '';
 let candList = [];
 function drawCand() {
-  { const n = [['hh', '세대수 전체'], ['age', '연식 전체'], ['work', '직장 무관'], ['st', '역 거리 무관'], ['phase', '지역 국면 전체'], ['shut', '셔틀 무관'], ['sort', '급지순']].filter(([k, d]) => cst[k] !== d).length;
+  { const n = (hhAll() ? 0 : 1) + [['age', '연식 전체'], ['work', '직장 무관'], ['st', '역 거리 무관'], ['phase', '지역 국면 전체'], ['shut', '셔틀 무관'], ['sort', '급지순']].filter(([k, d]) => cst[k] !== d).length;
     $('#moreN').innerHTML = n ? `<span class="pill acc" style="font-size:11px;padding:0 7px">${n}개 적용</span>` : ''; $('#moreSub').hidden = !!n; }   // 2026-11-26: 좁은 화면에서 제목이 두 줄로 넘어가 아래 칩이 밀림 → 적용 중이면 설명 대신 개수만   // 접힌 안에 고른 조건이 있으면 보이게
   const b = budget.price, wmin = MINF[cst.min], car = Array.isArray(WORK[cst.work]);
   // 2026-11-26 사용자: 직장·출퇴근 시간 조건 삭제(셔틀 조건으로 충분) — cst.work 는 '직장 무관' 고정
   candList = CAND.filter(r => r.ref <= b && r.ref >= b * 0.8 && REGF[cst.region](r.rc) && AREAF[cst.area](r.ag) && (cst.phase === '지역 국면 전체' || r.phase === cst.phase)
-    && (cst.hh === '세대수 전체' || (r.hh && HHF[cst.hh](r.hh))) && (cst.age === '연식 전체' || (r.by && AGEF[cst.age](YEAR - r.by)))
+    && hhOk(r.hh) && (cst.age === '연식 전체' || (r.by && AGEF[cst.age](YEAR - r.by)))
     && (WORK[cst.work] == null || (workMin(r.seq) != null && workMin(r.seq) <= wmin)) && STF[cst.st]((INFO[r.seq] || [])[6])
     && (SHF[cst.shut] == null || (shutDist(r.seq) != null && shutDist(r.seq) <= SHF[cst.shut]))
     && (!cst.rec || ((r.ab & 3) !== 3 && !(r.ab & 4)))).sort(SORTF[cst.sort]);   // 작가: 회복 지연·2023년 초 대비 반등 없음 = 사면 안 되는 단지
@@ -1255,16 +1291,17 @@ $('#cList').addEventListener('click', (e) => {
   const o = e.target.closest('.open'); if (o) openCx(candList[+o.dataset.i].seq);
 });
 /* 고른 조건 기억(2026-12-06 사용자: 새로고침하면 풀림) → v2-cand(비밀 문구 화면이면 서버에도). 없는 값이면 기본값 */
-const CKEEP = ['region', 'area', 'phase', 'hh', 'age', 'st', 'shut', 'sort', 'rec'];
+const CKEEP = ['region', 'area', 'phase', 'hhR', 'age', 'st', 'shut', 'sort', 'rec'];
 const candSave = () => store.set('v2-cand', Object.fromEntries(CKEEP.map(k => [k, cst[k]])));
-{ const sv = store.get('v2-cand', {}) || {}, ok = { region: REGF, area: AREAF, hh: HHF, age: AGEF, st: STF, shut: SHF, sort: SORTF };
+{ const sv = store.get('v2-cand', {}) || {}, ok = { region: REGF, area: AREAF, age: AGEF, st: STF, shut: SHF, sort: SORTF };
   CKEEP.forEach(k => { const v = sv[k]; if (v == null) return; if (k === 'rec') { if (typeof v === 'boolean') store.set('v2-frec', v); return; }
+    if (k === 'hhR') { if (Array.isArray(v) && v.length === 2 && v.every(i => Number.isInteger(i) && i >= 0 && i < HHS.length) && v[0] <= v[1]) cst.hhR = v; return; }
     if (k === 'phase' ? ['지역 국면 전체', '상승장', '보합장', '하락장'].includes(v) : ok[k] && v in ok[k]) cst[k] = v; });
   cst.shut0 = cst.shut || '셔틀 무관'; }
 const reset = (k) => (v) => { cst[k] = v; cst.shown = 10; candSave(); drawCand(); };
 chips('#fRegion', Object.keys(REGF), cst.region, reset('region'), '지역', { '서울 동남권': '서울동남', '경기 동남권': '경기동남' }); chips('#fArea', Object.keys(AREAF), cst.area, reset('area'), '면적', { '전체 면적': '전체' });
 chips('#fPhase', ['지역 국면 전체', '상승장', '보합장', '하락장'], cst.phase, reset('phase'), '국면', { '지역 국면 전체': '전체' });
-chips('#fHh', Object.keys(HHF), cst.hh, reset('hh'), '세대', { '세대수 전체': '전체', '300~500세대': '300~500', '500~1,000세대': '500~1천', '1,000세대+': '1천+' }); chips('#fAge', Object.keys(AGEF), cst.age, reset('age'), '연식', { '연식 전체': '전체', '10년 미만': '10년↓', '10~20년': '10~20', '20~30년': '20~30', '30년 이상': '30년↑' });
+hhInit(); chips('#fAge', Object.keys(AGEF), cst.age, reset('age'), '연식', { '연식 전체': '전체', '10년 미만': '10년↓', '10~20년': '10~20', '20~30년': '20~30', '30년 이상': '30년↑' });
 cst.rec = store.get('v2-frec', true);
 const recBtn = () => { $('#fRec').innerHTML = `<button type="button" class="chip" aria-pressed="${cst.rec}">회복 지연·반등 없음 빼기</button><span class="muted" style="font-size:12px;align-self:center">작가: 사면 안 되는 단지</span>`; };
 recBtn(); $('#fRec').addEventListener('click', (e) => { if (!e.target.closest('button')) return; cst.rec = !cst.rec; store.set('v2-frec', cst.rec); candSave(); recBtn(); cst.shown = 10; drawCand(); });
