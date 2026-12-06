@@ -1823,6 +1823,9 @@ function cxChart(c) {
   return s + '</svg><div class="legend"><span><i style="background:var(--c3);height:6px;width:6px;border-radius:50%"></i>실거래</span><span><i style="background:var(--c1)"></i>기준 시세</span><span><i style="background:var(--c2)"></i>전세 중앙값</span></div>';
 }
 /* 기준 시세 없는 단지(거래 적은 신축·등기 전·분양 단지) 상세: 최근 거래가, 분기 추이(분양권·입주권 포함), 1년 거래, 위치, 호재 */
+/* 아파트위키 링크(2026-12-06 사용자 시안). collector/aptwiki.py 가 시군구 안에서 이름을 맞춘 단지만(D.v2_wiki: 단지 → 위키 문서 이름).
+   본문은 가져오지 않고 링크만: 이용 조건 미확인, 문서에 사실 오류도 있어 출처로 쓰지 않음 */
+const wikiLink = (seq) => { const t = (D.v2_wiki || {})[seq]; return t ? `<a href="https://apt.wiki/wiki/${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);white-space:nowrap">아파트위키 ↗</a>` : ''; };
 function openLight(seq) {
   const x = SR[seq], inf = infoOf(seq), on = watch.has(seq), lp = lastPx(seq), sec = (t, inner, open) => `<details${open ? ' open' : ''}><summary>${t}</summary><div class="body">${inner}</div></details>`;
   const t1 = new Date(D.asof).getTime(), d2 = (v) => new Date(`20${v.slice(0, 2)}-${v.slice(2, 4)}-${v.slice(4)}`).getTime();
@@ -1840,7 +1843,7 @@ function openLight(seq) {
       <p class="src">${AREA}㎡대 분기 중앙가(중개·1층 제외). 속 빈 점 = 매매가 없어 분양권·입주권 거래로 채운 분기(입주권은 추가분담금이 빠져 낮게 보일 수 있음).</p>`;
   }
   $('#detailInner').innerHTML = `<div class="dtop wrap"><button type="button" class="icon-btn" id="dBack" aria-label="뒤로">←</button><h1>${cxName(seq)}</h1><button type="button" class="icon-btn" id="dWatch" aria-pressed="${on}">${on ? '♥ 관심' : '♡ 관심'}</button></div>
-    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${rn(x.rc)} ${x.umd || ''}${x.hh ? ' · ' + Number(x.hh).toLocaleString() + '세대' : ''}${x.pre ? ' · ' + preNote(x) : x.by ? ' · ' + x.by + '년 준공' : ''}${x.kn && cxName(seq) !== x.n ? ' · 옛 이름 ' + x.n : ''}</p>
+    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${rn(x.rc)} ${x.umd || ''}${x.hh ? ' · ' + Number(x.hh).toLocaleString() + '세대' : ''}${x.pre ? ' · ' + preNote(x) : x.by ? ' · ' + x.by + '년 준공' : ''}${x.kn && cxName(seq) !== x.n ? ' · 옛 이름 ' + x.n : ''}${wikiLink(seq) ? ' · ' + wikiLink(seq) : ''}</p>
     <div class="card">
       <div class="row" style="justify-content:space-between"><span class="muted">${lp ? (lp.n ? '최근 3개월 중간값' : '최근 거래가') : '거래 없음'}</span><span class="pill none">기준 시세 없음</span></div>
       <div class="big">${lp ? eok(lp.p) : '–'}</div>
@@ -1872,7 +1875,7 @@ function openCx(seq) {
   const st = a.station_name || inf[5], stm = a.station_m ?? inf[6];
   const mins = [['강남', a.h2_gbd_min ?? inf[9]], ['여의도', a.h2_ybd_min ?? inf[8]], ['사대문', a.h2_cbd_min ?? inf[7]]].filter(x => x[1] != null);
   $('#detailInner').innerHTML = `<div class="dtop wrap"><button type="button" class="icon-btn" id="dBack" aria-label="뒤로">←</button><h1>${name}</h1><button type="button" class="icon-btn" id="dWatch" aria-pressed="${on}">${on ? '♥ 관심' : '♡ 관심'}</button></div>
-    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${region} ${c ? g.umd_name || '' : r.umd}${(c && c.hh) || inf[16] ? ' · ' + Number((c && c.hh) || inf[16]).toLocaleString() + '세대' : ''}${inf[15] ? ' · ' + inf[15] + '년 준공' : ''}</p>
+    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${region} ${c ? g.umd_name || '' : r.umd}${(c && c.hh) || inf[16] ? ' · ' + Number((c && c.hh) || inf[16]).toLocaleString() + '세대' : ''}${inf[15] ? ' · ' + inf[15] + '년 준공' : ''}${wikiLink(seq) ? ' · ' + wikiLink(seq) : ''}</p>
     <div class="card">
       <div class="row" style="justify-content:space-between"><span class="muted">${c ? '84㎡' : r.ag + '㎡'} 기준 시세${!c && r.est ? ' (다른 평형으로 추정)' : ''}</span><span class="row">${grade ? `<span class="pill none">${grade}급지</span>` : ''}${phPill(phase)}</span></div>
       <div class="big">${eok(ref)}</div>

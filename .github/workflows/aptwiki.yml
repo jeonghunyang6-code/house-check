@@ -1,0 +1,33 @@
+# 아파트위키(apt.wiki) 단지 링크 표(jobs/aptwiki.py → apt_wiki). 매달 1회, 지역 페이지 약 170곳을 1초 간격으로 읽음.
+# 403·429 면 멈추고 표는 그대로. 필요한 시크릿: DATABASE_URL
+name: aptwiki
+
+on:
+  schedule:
+    - cron: "29 19 2 * *"   # 매달 3일 04:29 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aptwiki
+  cancel-in-progress: false
+
+jobs:
+  aptwiki:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: psql 확인
+        run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+      - name: 아파트위키 연결 표
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          HC_DB_BACKEND: psql
+          PYTHONUNBUFFERED: "1"
+        run: python -m jobs.aptwiki --db psql
