@@ -192,6 +192,15 @@ details summary { cursor: pointer; font-weight: 700; list-style: none; display: 
 details summary::-webkit-details-marker { display: none; }
 details summary::after { content: "펼치기"; font-size: 12px; font-weight: 500; color: var(--accent); }
 details[open] summary::after { content: "접기"; }
+/* 갈아타기 테크트리(2026-12-06 사용자 시안): 세로 단계 */
+.tree { position: relative; display: grid; gap: 10px; padding-left: 20px; }
+.tree::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.tnode { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; background: var(--surface); font-size: 13.5px; }
+.tnode::before { content: ""; position: absolute; left: -20px; top: 13px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-sizing: border-box; }
+.tnode.wait { border-style: dashed; background: transparent; }
+.tnode.wait::before { background: var(--line); }
+.tnode .td { font-size: 12.5px; color: var(--ink-3); }
+.tnode .nm { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 #rdBox { border-top: 0; padding-top: 0; }   /* 재개발 칸 접어 둠(2026-12-06): 바깥 칸이 열려 있어도 제 상태로 표시 */
 #rdBox > summary::after { content: "펼치기"; }
 #rdBox[open] > summary::after { content: "접기"; }
@@ -625,6 +634,16 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="legend" id="fundLegend"></div>
         <div id="fundDates" style="display:grid;gap:4px;font-size:13px"></div>
         <p class="src">쓸 수 있는 돈 = 판 돈 − 중개보수 − 양도세 − 남은 대출 + 현금. 양도세는 1주택·실거주(보유 = 거주) 어림값, 취득 비용은 빼지 않아 조금 크게 나와요. 대출 한도 = 10·15 대책(15억 이하 6억, 규제지역 LTV 40%). 은행 DSR·세무사 확인.</p>
+      </div>
+      <div class="msub">
+        <h2>갈아타기 테크트리 <small>몇 번, 언제 갈아탈까</small></h2>
+        <div class="seg" id="treeSeg" role="group" aria-label="루트"><button type="button" data-v="safe">보수적</button><button type="button" data-v="bold">공격적</button></div>
+        <form class="form" id="treeForm" autocomplete="off">
+          <label for="t_save">한 달에 남는 돈 (만원)<input id="t_save" inputmode="numeric" value="350"></label>
+          <label for="t_grow">집값 연 상승률 (%) 🔧<input id="t_grow" inputmode="decimal" value="0"></label>
+        </form>
+        <div id="treeOut"></div>
+        <p class="src" id="treeSrc"></p>
       </div>
       <div class="msub">
         <!-- 2026-12-06 사용자: 작가 시나리오(📖 p.441)라 계산은 두되, 하남·강동 실거주 계획과 거리가 있어 접어 둠 -->
@@ -2655,23 +2674,24 @@ function liqRows(a, b) {
 const AUTHOR_CX = { '11710-6346': 'L1·L2', '11740-5273': 'L1·L2', '11740-4628': 'L1·L2·L17', '11740-4799': 'L2', '11440-5407': 'L17', '11440-5406': 'L17', '11440-5410': 'L17',
   '11200-2980': 'L17', '11590-5152': 'L17', '11170-66': 'L17' };
 const MT = {};
-function moveTargets(my) {
-  const ta = TA(), key = AREA + ta + my; if (MT[key]) return MT[key];
-  const S = ta === '84' ? E6.s : (E6.s59 || {}), a = serAt(my, AREA), n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
+function moveTargets(my) { return moveFrom(my, AREA, TA()); }
+function moveFrom(my, myAr, ta, top = 5) {
+  const key = myAr + ta + my + top; if (MT[key]) return MT[key];
+  const S = ta === '84' ? E6.s : (E6.s59 || {}), a = serAt(my, myAr), n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
   if (!a || a[n - 1] == null || ia[3] == null || a.filter(v => v != null).length < 12) return (MT[key] = res);
   const out = [];
   for (const b in S) {
     const sb = S[b]; if (b === my || sb[n - 1] == null) continue;
     const ib = infoOf(b); if (ib[3] == null) continue;
     const d = distM(ia[3], ia[4], ib[3], ib[4]); if (d > 10000) continue;
-    const pa = pxOf(my), pb = pxAt(b, ta), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < 1.5 || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
+    const pa = pxAt(my, myAr), pb = pxAt(b, ta), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < 1.5 || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
     const g = []; for (let i = 0; i < n; i++) if (a[i] != null && sb[i] != null) g.push(sb[i] - a[i]);
     if (g.length < 12) continue;
     const cur = g[g.length - 1], pct = g.filter(v => v <= cur).length * 100 / g.length, dr = (main(b) || {}).dr;
     if (dr != null && dr < 50) { res.cut++; continue; }
     out.push([my, b, r, pct, d, null, dr ?? null, AUTHOR_CX[b] || null]);
   }
-  res.list = out.sort((x, y) => (!!y[7] - !!x[7]) || ((x[6] == null) - (y[6] == null)) || x[3] - y[3] || x[2] - y[2]).slice(0, 5);
+  res.list = out.sort((x, y) => (!!y[7] - !!x[7]) || ((x[6] == null) - (y[6] == null)) || x[3] - y[3] || x[2] - y[2]).slice(0, top);
   return (MT[key] = res);
 }
 function drawMove() {
@@ -2700,11 +2720,60 @@ function drawMove() {
   $('#moveAuto').innerHTML = (auto.length ? auto.map(([, ts, r, pos, d, , dr, au]) => `<div style="display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${cxName(ts)}</b><span class="num">${r.toFixed(2)}배 · ${(d / 1000).toFixed(1)}km</span></div>`
     + `<div class="row" style="gap:4px;flex-wrap:wrap">${au ? '<span class="pill warn">작가 사다리</span>' : ''}<span class="pill ${pos <= 20 ? 'good' : 'none'}">격차 하위 ${Math.round(pos)}%</span>${liq(dr)}</div></div>`).join('')
     : `<p class="muted">${AREA === TA() ? AREA + '㎡' : AREA + '㎡ → ' + TA() + '㎡'} 조건에 맞는 추천이 없습니다.</p>`) + (MTR.cut ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">하락기 거래가 50분위 아래라 뺀 곳 ${MTR.cut}곳</p>` : '');
-  drawFund();
+  drawFund(); drawTree();
 }
-$('#mySel').addEventListener('change', () => { store.set('v2-my2', $('#mySel').value); myTarget = null; fundTouched = false; drawMove(); });
+$('#mySel').addEventListener('change', () => { store.set('v2-my2', $('#mySel').value); $('#f_paid').value = ''; myTarget = null; fundTouched = false; drawMove(); });
 $('#taSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tgArea = b.dataset.v === AREA ? null : { from: AREA, v: b.dataset.v }; fundTouched = false; drawMove(); });
 $('#tgSel').addEventListener('change', () => { myTarget = $('#tgSel').value; store.set('v2-tg', myTarget); fundTouched = false; drawMove(); });
+/* 갈아타기 테크트리(2026-12-06 사용자 시안). '언제 갈아탈까' 추천(moveFrom)을 단계마다 다시 돌려 이어 붙인다.
+   다음 집 = 추천 순서(작가 사다리 → 하락기 자료 있음 → 격차)대로 보고 🔧20년 안에 갈 수 있는 첫 곳. 2년 보유·거주(소득세법 제89조) 뒤부터 🔧3개월 단위로 본다.
+   갈 수 있다 = 대출이 10·15 한도(RULE) 안 + 월 상환이 소득 🔧30%(보수적)·🔧40%(공격적, 은행 DSR 어림) 이하. 시세는 오늘 그대로, 상승률을 넣으면 모든 단지 같은 비율 🔧.
+   모으는 돈 = 한 달에 남는 돈 − 그때 대출 상환(원리금 균등), 남은 대출도 원리금 균등으로 줄어든다 */
+let TREE_MODE = store.get('v2-tree', 'safe');
+function drawTree() {
+  const out = $('#treeOut'); if (!out) return;
+  document.querySelectorAll('#treeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === TREE_MODE));
+  const num = (id, d) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : d; };
+  const my = $('#mySel').value; if (!my) { out.innerHTML = '<p class="muted">관심 단지에서 내 집을 골라 주세요.</p>'; $('#treeSrc').textContent = ''; return; }
+  const lim = TREE_MODE === 'bold' ? 0.4 : 0.3, rate = parseFloat($('#b_rate').value) || 4.5, yrs = parseFloat($('#b_years').value) || 30, inc = num('b_income', 0);
+  const save = num('t_save', 0), g = num('t_grow', 0) / 100, now = ym(D.asof), t0 = ym($('#f_bought').value) ?? now, ta = TA();
+  const grow = (p, t) => p * Math.pow(1 + g, (t - now) / 12), pay = (L) => Calc.payment(L * 10000, rate, yrs) / 10000;
+  const rem = (L, k) => { const r = rate / 1200, n = yrs * 12; return !L || k >= n ? 0 : r ? L * (Math.pow(1 + r, n) - Math.pow(1 + r, k)) / (Math.pow(1 + r, n) - 1) : L * (1 - k / n); };
+  const okLoan = (cap) => Math.min(cap, inc ? inc * lim / pay(1) : Infinity);
+  let st = { seq: my, ar: AREA, paid: num('f_paid', 0) || pxOf(my), px: pxOf(my), t: t0, loan: num('f_debt', 0), cash: num('f_cash', 0) };
+  const start = st, steps = [], seen = new Set([my]);
+  for (let k = 0; k < 3; k++) {
+    const cur = st, tMin = cur.t + 24, cands = moveFrom(cur.seq, cur.ar, ta, 8).list.filter(c => !seen.has(c[1]));
+    if (!cands.length) { steps.push({ end: `${cxName(cur.seq)}에서 갈 만한 다음 단지가 없어요(1.5~2.5배·10km)` }); break; }
+    const at = (c, t) => { const held = t - cur.t, sale = grow(cur.px, t), P = grow(pxAt(c[1], ta), t), tx = sellTax(sale, cur.paid, held).tax;
+      const net = sale - Calc.brokerFee(sale) - tx - rem(cur.loan, held) + cur.cash + Math.max(0, save - pay(cur.loan)) * held, need = P + Calc.costs(P), L = Math.max(0, need - net);
+      const cap = Math.min(RULE.cap(P), P * RULE.ltv(zoneOf(c[1]).reg)), ok = okLoan(cap);
+      return { ok: L <= ok, short: L - ok, sale, P, tx, L, m: pay(L), cost: Calc.brokerFee(sale) + tx + Calc.costs(P), left: Math.max(0, net - need) }; };
+    const when = cands.map(c => { for (let t = tMin; t <= tMin + 240; t += 3) { const e = at(c, t); if (e.ok) return { c, t, e }; } return { c, t: null, e: at(c, tMin) }; });
+    const pick = when.find(w => w.t != null);
+    if (!pick) { const best = when.slice().sort((a, b) => a.e.short - b.e.short)[0]; steps.push({ wait: true, t: tMin, short: best.e.short, best: best.c[1], end: true }); break; }
+    if (pick.t > tMin) steps.push({ wait: true, t: tMin, until: pick.t, short: at(pick.c, tMin).short });
+    steps.push({ c: pick.c, t: pick.t, quick: pick.t === tMin, e: pick.e, alt: when.filter(w => w !== pick).slice(0, 3) });
+    seen.add(pick.c[1]);
+    st = { seq: pick.c[1], ar: ta, paid: pick.e.P, px: pxAt(pick.c[1], ta), t: pick.t, loan: pick.e.L, cash: pick.e.left };
+  }
+  const liq = (dr) => dr == null ? '' : `<span class="pill good">하락기 ${Math.round(dr)}분위</span>`;
+  out.innerHTML = `<div class="tree">
+    <div class="tnode"><span class="td">${ymTxt(start.t)} · 시작</span><div class="nm"><b>${cxName(my)}</b><span class="num">${AREA}㎡ · ${eok(start.paid)}</span></div><span class="muted">대출 ${man(start.loan)} · 현금 ${man(start.cash)}</span></div>
+    ${steps.map(x => x.wait ? `<div class="tnode wait"><span class="td">${ymTxt(x.t)} · 2년 채움</span><b>지금 집 유지</b><span class="muted">${x.end ? `20년 안엔 다음 칸이 어려워요<br>가장 가까운 ${cxName(x.best)}도 ${man(x.short)} 모자람` : `바로 옮기면 ${man(x.short)} 모자라요 → <b>${ymTxt(x.until)}</b>에 가능`}</span></div>`
+      : x.end ? `<p class="muted">${x.end}</p>`
+      : `<div class="tnode"><span class="td">${ymTxt(x.t)} · ${x.quick ? '2년 채우고 바로' : '돈 모여서'}</span>
+        <div class="nm"><b>${cxName(x.c[1])}</b><span class="num">${ta}㎡ · ${eok(x.e.P)}</span></div>
+        <div class="row" style="gap:4px;flex-wrap:wrap">${x.c[7] ? '<span class="pill warn">작가 사다리</span>' : ''}${ratioPill(x.e.P / x.e.sale)}${liq(x.c[6])}</div>
+        <span>대출 ${man(x.e.L)} · 월 ${man(x.e.m)}${inc ? ` <span class="muted">(소득 ${Math.round(x.e.m / inc * 100)}%)</span>` : ''}</span>
+        <span class="muted">세금·중개 등 ${man(x.e.cost)}${x.e.tx ? ` (양도세 ${man(x.e.tx)})` : ''}</span>
+        ${x.alt.length ? `<span class="muted" style="font-size:12.5px">다른 후보: ${x.alt.map(w => `${cxName(w.c[1])} ${w.t ? ymTxt(w.t) : '20년+'}`).join(' · ')}</span>` : ''}</div>`).join('')}
+  </div>`;
+  $('#treeSrc').textContent = `${TREE_MODE === 'bold' ? '공격적: 월 상환 소득 40%(은행 DSR 어림)까지' : '보수적: 월 상환 소득 30% 이하'}. 다음 집은 '언제 갈아탈까' 추천 규칙으로 고른 단지를 추천 순서대로 보고 20년 안에 갈 수 있는 첫 곳, 2년 보유·거주 뒤부터 봐요. 시세 ${g ? `연 ${g * 100}%씩 오른다고 치고(🔧 추정)` : '오늘 그대로'}, 대출 한도 10·15 대책, 한 달에 남는 돈에서 그때 대출 상환을 빼고 모아요. 시작 값은 위 '갈아타기 자금'(산 가격·남은 대출·현금·산 때).`;
+}
+$('#treeForm').addEventListener('input', drawTree);
+$('#treeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; TREE_MODE = b.dataset.v; store.set('v2-tree', TREE_MODE); drawTree(); });
+$('#fundForm').addEventListener('input', drawTree); $('#budgetForm').addEventListener('input', drawTree);
 let fundTouched = false;
 function drawFund() {
   const num = (id) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : 0; };
