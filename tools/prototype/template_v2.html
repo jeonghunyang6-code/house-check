@@ -1254,17 +1254,27 @@ $('#cList').addEventListener('click', (e) => {
   const h = e.target.closest('.heart'); if (h) { toggleWatch(h.dataset.s); return; }
   const o = e.target.closest('.open'); if (o) openCx(candList[+o.dataset.i].seq);
 });
-const reset = (k) => (v) => { cst[k] = v; cst.shown = 10; drawCand(); };
+/* 고른 조건 기억(2026-12-06 사용자: 새로고침하면 풀림) → v2-cand(비밀 문구 화면이면 서버에도). 없는 값이면 기본값 */
+const CKEEP = ['region', 'area', 'phase', 'hh', 'age', 'st', 'shut', 'sort', 'rec'];
+const candSave = () => store.set('v2-cand', Object.fromEntries(CKEEP.map(k => [k, cst[k]])));
+{ const sv = store.get('v2-cand', {}) || {}, ok = { region: REGF, area: AREAF, hh: HHF, age: AGEF, st: STF, shut: SHF, sort: SORTF };
+  CKEEP.forEach(k => { const v = sv[k]; if (v == null) return; if (k === 'rec') { if (typeof v === 'boolean') store.set('v2-frec', v); return; }
+    if (k === 'phase' ? ['지역 국면 전체', '상승장', '보합장', '하락장'].includes(v) : ok[k] && v in ok[k]) cst[k] = v; });
+  cst.shut0 = cst.shut || '셔틀 무관'; }
+const reset = (k) => (v) => { cst[k] = v; cst.shown = 10; candSave(); drawCand(); };
 chips('#fRegion', Object.keys(REGF), cst.region, reset('region'), '지역', { '서울 동남권': '서울동남', '경기 동남권': '경기동남' }); chips('#fArea', Object.keys(AREAF), cst.area, reset('area'), '면적', { '전체 면적': '전체' });
 chips('#fPhase', ['지역 국면 전체', '상승장', '보합장', '하락장'], cst.phase, reset('phase'), '국면', { '지역 국면 전체': '전체' });
 chips('#fHh', Object.keys(HHF), cst.hh, reset('hh'), '세대', { '세대수 전체': '전체', '300~500세대': '300~500', '500~1,000세대': '500~1천', '1,000세대+': '1천+' }); chips('#fAge', Object.keys(AGEF), cst.age, reset('age'), '연식', { '연식 전체': '전체', '10년 미만': '10년↓', '10~20년': '10~20', '20~30년': '20~30', '30년 이상': '30년↑' });
 cst.rec = store.get('v2-frec', true);
 const recBtn = () => { $('#fRec').innerHTML = `<button type="button" class="chip" aria-pressed="${cst.rec}">회복 지연·반등 없음 빼기</button><span class="muted" style="font-size:12px;align-self:center">작가: 사면 안 되는 단지</span>`; };
-recBtn(); $('#fRec').addEventListener('click', (e) => { if (!e.target.closest('button')) return; cst.rec = !cst.rec; store.set('v2-frec', cst.rec); recBtn(); cst.shown = 10; drawCand(); });
+recBtn(); $('#fRec').addEventListener('click', (e) => { if (!e.target.closest('button')) return; cst.rec = !cst.rec; store.set('v2-frec', cst.rec); candSave(); recBtn(); cst.shown = 10; drawCand(); });
 chips('#fSt', Object.keys(STF), cst.st, reset('st'), '역', { '역 거리 무관': '무관', '역 700m 이내': '700m', '역 1km 이내': '1km' });
-cst.shut = '셔틀 무관'; chips('#fShut', Object.keys(SHF), cst.shut, (v) => { cst.shut = v; cst.shown = 10; if (SHF[v] != null && !SHT.d) { $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; shuttleData(() => drawCand()); return; } drawCand(); }, '셔틀', { '셔틀 무관': '무관', '셔틀 300m': '300m', '셔틀 500m': '500m', '셔틀 700m': '700m' });
+// 셔틀 조건·정렬은 비밀 문구 화면에서만 살린다(아니면 정류장 자료가 없어 목록이 비므로 무관·급지순으로)
+const shutOK = !!(window.HC_WEB && HC_WEB.ok); cst.shut = shutOK ? cst.shut0 : '셔틀 무관'; if (!shutOK && cst.sort === '셔틀 가까운 순') cst.sort = '급지순';
+if (SHF[cst.shut] != null || cst.sort === '셔틀 가까운 순') shuttleData(() => drawCand());
+chips('#fShut', Object.keys(SHF), cst.shut, (v) => { cst.shut = v; cst.shown = 10; candSave(); if (SHF[v] != null && !SHT.d) { $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; shuttleData(() => drawCand()); return; } drawCand(); }, '셔틀', { '셔틀 무관': '무관', '셔틀 300m': '300m', '셔틀 500m': '500m', '셔틀 700m': '700m' });
 { const showShut = () => { $('#fShut').hidden = !(window.HC_WEB && HC_WEB.ok); }; showShut(); setTimeout(showShut, 2500); }   // 비밀 문구로 연 화면에서만
-chips('#fSort', Object.keys(SORTF).filter(k => k !== '셔틀 가까운 순' || (window.HC_WEB && HC_WEB.key)), cst.sort, (v) => { cst.sort = v; cst.shown = 10; if (v === '셔틀 가까운 순' && !SHT.d) { shuttleData(() => drawCand()); return; } drawCand(); }, '정렬', { '급지순': '급지', '싼 순': '싼', '새 아파트순': '신축', '역 가까운 순': '역 가까운', '셔틀 가까운 순': '셔틀 가까운' });
+chips('#fSort', Object.keys(SORTF).filter(k => k !== '셔틀 가까운 순' || (window.HC_WEB && HC_WEB.key)), cst.sort, (v) => { cst.sort = v; cst.shown = 10; candSave(); if (v === '셔틀 가까운 순' && !SHT.d) { shuttleData(() => drawCand()); return; } drawCand(); }, '정렬', { '급지순': '급지', '싼 순': '싼', '새 아파트순': '신축', '역 가까운 순': '역 가까운', '셔틀 가까운 순': '셔틀 가까운' });
 $('#cMore').addEventListener('click', () => { cst.shown += 10; drawCand(); });
 /* 단지 검색: 이름·동 (띄어쓰기 무시, 2글자 이상) */
 let SEARCH_ = null;   // 검색 목록은 처음 찾을 때 만든다(첫 화면 약 0.1초, 2026-10-26)
