@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import re
+
 from collector.kapt import _get_json
 
 RECAP_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrRecapTitleInfo"
@@ -116,14 +118,20 @@ def dong_key(name: str | None) -> str:
     return s[:-1] if s.endswith("동") and len(s) > 1 else s
 
 
+# 2026-12-06 첫 수집: '공동주택' 용도로 경비실·지하주차장·관리사무소 등 부속 건물도 들어옴(9,319개 중 2,814개) →
+# 세대가 있거나, 동 이름이 번호·한 글자(가·A)이고 3층 이상인 것만
+_FACILITY = re.compile(r"주차|경비|관리|상가|어린이|경로|도서|보육|커뮤니티|주민|복리|기계|전기|펌프|근린|부대|문주|정자|게이트|유치원|노인|공동시설|기전")
+_DONG_OK = re.compile(r"^(\d{1,4}|[가-힣]|[A-Za-z])$")
+
+
 def dong_rows(items: list[dict]) -> list[dict]:
     out: dict[str, dict] = {}
     for i in items:
         hh = int(_f(i.get("hhldCnt")))
-        if not ("공동주택" in (i.get("mainPurpsCdNm") or "") or hh > 0):
-            continue
         k = dong_key(i.get("dongNm"))
-        if not k:
+        if not k or _FACILITY.search(k) or "부속" in (i.get("mainAtchGbCdNm") or ""):
+            continue
+        if not (hh > 0 or (_DONG_OK.match(k) and _f(i.get("grndFlrCnt")) >= 3 and "공동주택" in (i.get("mainPurpsCdNm") or ""))):
             continue
         r = {"dong": k, "floors": int(_f(i.get("grndFlrCnt"))) or None, "ugrnd": int(_f(i.get("ugrndFlrCnt"))) or None,
              "hhld": hh or None, "height": _f(i.get("heit")) or None}

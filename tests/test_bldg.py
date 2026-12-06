@@ -44,9 +44,13 @@ def test_dong_rows():
         {"dongNm": "상가동", "mainPurpsCdNm": "제1종근린생활시설", "grndFlrCnt": "2", "hhldCnt": "0"},
         {"dongNm": "102동", "mainPurpsCdNm": "공동주택(아파트)", "grndFlrCnt": "15", "hhldCnt": "28"},
         {"dongNm": "1001동", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "3", "hhldCnt": "6"},
+        {"dongNm": "경비실1", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "1", "hhldCnt": "0"},
+        {"dongNm": "지하주차장", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "0", "hhldCnt": "0"},
+        {"dongNm": "관리동", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "3", "hhldCnt": "0"},
+        {"dongNm": "103동", "mainPurpsCdNm": "공동주택", "grndFlrCnt": "20", "hhldCnt": ""},   # 오래된 대장: 세대수 빈칸
     ]
     r = dong_rows(items)
-    assert [x["dong"] for x in r] == ["101", "102", "1001"]
+    assert [x["dong"] for x in r] == ["101", "102", "103", "1001"]
     assert r[0] == {"dong": "101", "floors": 29, "ugrnd": 3, "hhld": 112, "height": 86.5}
     assert r[1]["ugrnd"] is None
 
