@@ -602,7 +602,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </div>
         <div id="moveMain" style="display:grid;gap:10px"></div>
         <details class="more-f"><summary>추천 목표 단지는 이렇게 골랐어요</summary><div class="body"><div id="moveAuto"></div>
-          <p class="src">84㎡ 분기 중앙가로 지금 집의 1.5~2.5배, 직선 10km 안, 2021Q4~ 12분기 이상 거래가 있는 단지 중 '격차 위치'가 낮은 순 5곳(jobs/gap.py). 원하는 단지는 관심에 담으면 '갈아탈 곳'에서 고를 수 있습니다.</p></div></details>
+          <p class="src">고른 평형(84·59㎡) 분기 중앙가로 지금 집의 1.5~2.5배, 직선 10km 안, 최근 5년 중 12분기 이상 같이 거래된 단지. 하락기 거래 50분위 아래는 빼고(되팔기 어려움), 작가가 꼽은 사다리 단지(잠실엘스·올림픽파크포레온·고덕그라시움·고덕자이·마래푸·옥수리버젠·흑석리버파크자이·이촌 한가람)를 먼저, 나머지는 격차가 좁혀진 순 5곳. 원하는 단지는 관심에 담으면 '갈아탈 곳'에서 고를 수 있어요.</p></div></details>
       </div>
       <div class="msub">
         <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
@@ -2637,12 +2637,39 @@ function liqRows(a, b) {
   const L = (s) => sigList(s) || [], cell = (s, k) => { const x = L(s).find(r => r[0] === k); return x ? `<span class="dot ${x[1] === 'good' ? 'good' : x[1] === 'none' ? 'none' : 'warn'}" style="display:inline-block;vertical-align:-1px;width:10px;height:10px;margin:0"></span> ${x[2]}` : '–'; };
   return [['거래량', cell(a, '거래량'), cell(b, '거래량')], ['하락기 거래', cell(a, '하락기 거래'), cell(b, '하락기 거래')]];
 }
+/* 갈아타기 추천(2026-12-06 사용자 1·2·3 시안). 서버 jobs/gap.py(84㎡)와 같은 규칙을 화면에서 고른 평형(84·59)으로 계산:
+   직선 🔧10km 안, 🔧1.5~2.5배(📖 p.436~438 최소 1.5배), 함께 거래된 분기 🔧12개+, 격차 위치 낮은 순(📖 p.438~439).
+   ① 환금성: 하락기 거래 50분위 미만은 뺌(V4 📖 p.138~142, 사용자 4신호 기준 50), 자료 없으면 뒤로
+   ③ 작가가 이름으로 꼽은 단지는 맨 앞: L1 [▶ 집값은 반드시 떨어집니다 0:45] 잠실엘스·올림픽파크포레온·고덕, L2 📖 p.358~359 고덕자이→고덕그라시움→올림픽파크포레온→잠실엘스,
+   L17 📖 p.264 마포래미안푸르지오·래미안옥수리버젠·흑석리버파크자이·고덕그라시움·이촌 한가람(쪽수는 사용자 제공 책 요약, 원문 대조 전) */
+const AUTHOR_CX = { '11710-6346': 'L1·L2', '11740-5273': 'L1·L2', '11740-4628': 'L1·L2·L17', '11740-4799': 'L2', '11440-5407': 'L17', '11440-5406': 'L17', '11440-5410': 'L17',
+  '11200-2980': 'L17', '11590-5152': 'L17', '11170-66': 'L17' };
+const MT = {};
+function moveTargets(my) {
+  const key = AREA + my; if (MT[key]) return MT[key];
+  const S = AREA === '84' ? E6.s : (E6.s59 || {}), a = S[my], n = E6.q.length, ia = infoOf(my), res = { list: [], cut: 0 };
+  if (!a || a[n - 1] == null || ia[3] == null || a.filter(v => v != null).length < 12) return (MT[key] = res);
+  const out = [];
+  for (const b in S) {
+    const sb = S[b]; if (b === my || sb[n - 1] == null) continue;
+    const ib = infoOf(b); if (ib[3] == null) continue;
+    const d = distM(ia[3], ia[4], ib[3], ib[4]); if (d > 10000) continue;
+    const pa = pxOf(my), pb = pxOf(b), r = pa && pb ? pb / pa : sb[n - 1] / a[n - 1]; if (r < 1.5 || r > 2.5) continue;   // 배수는 위 칸과 같은 기준 시세(없으면 마지막 분기 중앙가)
+    const g = []; for (let i = 0; i < n; i++) if (a[i] != null && sb[i] != null) g.push(sb[i] - a[i]);
+    if (g.length < 12) continue;
+    const cur = g[g.length - 1], pct = g.filter(v => v <= cur).length * 100 / g.length, dr = (main(b) || {}).dr;
+    if (dr != null && dr < 50) { res.cut++; continue; }
+    out.push([my, b, r, pct, d, null, dr ?? null, AUTHOR_CX[b] || null]);
+  }
+  res.list = out.sort((x, y) => (!!y[7] - !!x[7]) || ((x[6] == null) - (y[6] == null)) || x[3] - y[3] || x[2] - y[2]).slice(0, 5);
+  return (MT[key] = res);
+}
 function drawMove() {
   const mySel = $('#mySel'), tgSel = $('#tgSel'), seqs = [...watch].filter(s => pxOf(s)), cur = store.get('v2-my2', null);
   mySel.innerHTML = seqs.map(s => `<option value="${s}">${cxName(s)} · ${eok(pxOf(s))}${pxTag(s)}</option>`).join('');
-  mySel.value = seqs.includes(cur) ? cur : seqs.find(s => (E6T[s] || []).length) || seqs[0] || '';
-  const my = mySel.value, auto = (E6T[my] || []).slice(0, 5);
-  const opts = [...seqs.filter(s => s !== my).map(s => [s, cxName(s)]), ...auto.filter(t => !watch.has(t[1])).map(t => [t[1], cxName(t[1]) + ' (추천)'])];
+  mySel.value = seqs.includes(cur) ? cur : seqs[0] || '';
+  const my = mySel.value, MTR = moveTargets(my), auto = MTR.list;
+  const opts = [...seqs.filter(s => s !== my).map(s => [s, cxName(s)]), ...auto.filter(t => !watch.has(t[1])).map(t => [t[1], cxName(t[1]) + (t[7] ? ' (추천·작가)' : ' (추천)')])];
   tgSel.innerHTML = opts.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
   if (!opts.find(o => o[0] === myTarget)) myTarget = auto[0] ? auto[0][1] : opts[0] ? opts[0][0] : null;
   tgSel.value = myTarget || '';
@@ -2657,7 +2684,10 @@ function drawMove() {
     <p style="font-size:14px">${st ? `지금 차이 <b>${eok(st.cur)}</b>은 지난 ${st.n}분기 중 <b>하위 ${st.pct}%</b> 위치입니다. ${st.pct <= 20 ? '<b>좁혀진 때</b>라 갈아타기 좋은 구간입니다.' : `${eok(st.p20)} 이하(하위 20%)로 좁혀지면 갈아타기 좋은 때입니다. 지금보다 ${eok(st.cur - st.p20)} 더 좁혀져야 합니다.`}` : (light(my) || light(myTarget) ? `${[my, myTarget].filter(light).map(cxName).join('·')}은(는) 기준 시세가 없어 최근 거래가(${[my, myTarget].filter(light).map(pxNote).join(', ')})로 배율만 계산했습니다. 겹치는 분기 거래가 6개 이상 쌓이면 격차 추이가 나옵니다.` : `겹치는 ${AREA}㎡ 분기 거래가 6개 미만이라 격차 추이를 못 그려요. 다른 평형으로 바꿔 보세요.`)}</p>
     ${st ? gapChart(st) : ''}${st && [my, myTarget].some(x => (D.v2_qr || {})[x]) ? `<p class="src">${[my, myTarget].filter(x => (D.v2_qr || {})[x]).map(cxName).join('·')}: 매매가 없던 분기(등기 전)는 분양권·입주권 거래 중앙가로 채웠습니다. 입주권은 추가분담금이 빠져 실제보다 낮게 보일 수 있습니다.</p>` : ''}
     <table class="cmp"><thead><tr><th></th><th>${cxName(my).slice(0, 8)}</th><th>${cxName(myTarget).slice(0, 8)}</th></tr></thead><tbody>${cmp.map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`;
-  $('#moveAuto').innerHTML = auto.length ? auto.map(([, ts, r, pos, d]) => `<div class="deal" style="grid-template-columns:1fr auto auto"><span>${cxName(ts)} <span class="muted">${(d / 1000).toFixed(1)}km</span></span><span class="num">${r.toFixed(2)}배</span><span class="pill ${pos <= 20 ? 'good' : 'none'}">하위 ${Math.round(pos)}%</span></div>`).join('') : '<p class="muted">조건에 맞는 자동 추천이 없습니다.</p>';
+  const liq = (dr) => dr == null ? '<span class="pill none">하락기 자료 없음</span>' : `<span class="pill good">하락기 ${Math.round(dr)}분위</span>`;
+  $('#moveAuto').innerHTML = (auto.length ? auto.map(([, ts, r, pos, d, , dr, au]) => `<div style="display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${cxName(ts)}</b><span class="num">${r.toFixed(2)}배 · ${(d / 1000).toFixed(1)}km</span></div>`
+    + `<div class="row" style="gap:4px;flex-wrap:wrap">${au ? '<span class="pill warn">작가 사다리</span>' : ''}<span class="pill ${pos <= 20 ? 'good' : 'none'}">격차 하위 ${Math.round(pos)}%</span>${liq(dr)}</div></div>`).join('')
+    : `<p class="muted">${AREA}㎡ 조건에 맞는 추천이 없습니다.</p>`) + (MTR.cut ? `<p class="muted" style="font-size:12.5px;margin:6px 0 0">하락기 거래가 50분위 아래라 뺀 곳 ${MTR.cut}곳</p>` : '');
   drawFund();
 }
 $('#mySel').addEventListener('change', () => { store.set('v2-my2', $('#mySel').value); myTarget = null; fundTouched = false; drawMove(); });
@@ -2665,7 +2695,7 @@ $('#tgSel').addEventListener('change', () => { myTarget = $('#tgSel').value; sto
 let fundTouched = false;
 function drawFund() {
   const num = (id) => { const v = parseFloat(String($('#' + id).value).replace(/,/g, '')); return isFinite(v) ? v : 0; };
-  const my = $('#mySel').value, t = (E6T[my] || []).find(x => x[1] === myTarget);
+  const my = $('#mySel').value, t = my ? moveTargets(my).list.find(x => x[1] === myTarget) : null;
   if (!fundTouched && my) { const c0 = pxOf(my) || 0, tp = pxOf(myTarget) || c0 * (t ? t[2] : 1.5), tr = main(myTarget) || {};
     $('#f_cur').value = Math.round(c0); $('#f_target').value = Math.round(tp / 100) * 100; $('#f_tjeonse').value = Math.round((tr.js || tp * 0.5) / 100) * 100;
     if (!$('#f_paid').value) $('#f_paid').value = Math.round(c0 / 100) * 100; }
