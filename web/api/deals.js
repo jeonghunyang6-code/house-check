@@ -11,11 +11,14 @@ module.exports = async (req, res) => {
   await db.connect();
   try {
     const r = await db.query(`SELECT to_char(contract_date, 'YYMMDD') d, area_group ag, floor fl, price_10k p, CASE WHEN deal_type = '직거래' THEN 1 ELSE 0 END dt,
-        CASE WHEN rgst_date IS NOT NULL THEN 1 ELSE 0 END rg
+        CASE WHEN rgst_date IS NOT NULL THEN 1 ELSE 0 END rg, apt_dong dg
       FROM deals WHERE apt_seq = $1 AND NOT is_cancelled AND contract_date >= (now() AT TIME ZONE 'Asia/Seoul')::date - 760
       AND area_group BETWEEN 40 AND 135 ORDER BY contract_date DESC`, [s]);
+    // 2026-12-06 단지 카드(동·층): 8번째 = 동(등기 뒤 채워짐, 0093), dg = 건축물대장 동별 [동, 지상 층수, 세대수](0094)
+    const g = await db.query('SELECT dong, floors, hhld FROM complex_dong WHERE apt_seq = $1', [s]).catch(() => ({ rows: [] }));
     res.setHeader('Cache-Control', 'private, max-age=3600');
-    return res.status(200).json({ d: r.rows.map(x => [x.d, x.ag, x.fl, x.p, x.dt, null, x.rg]) });   // 6번째 칸은 비움(화면에서 분양권·입주권 표시 칸), 7번째 = 등기 1/0
+    return res.status(200).json({ d: r.rows.map(x => [x.d, x.ag, x.fl, x.p, x.dt, null, x.rg, x.dg]),   // 6번째 칸은 비움(화면에서 분양권·입주권 표시 칸), 7번째 = 등기 1/0
+      dg: g.rows.map(x => [x.dong, x.floors, x.hhld]) });
   } catch (e) {
     return res.status(500).json({ error: 'db' });
   } finally {
