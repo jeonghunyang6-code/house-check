@@ -175,6 +175,12 @@ form[hidden] { display: none !important; }   /* 2026-11-21: display 가 hidden �
 .xled .sv button { background: none; border: 0; color: var(--ink-3); cursor: pointer; padding: 0 2px; font: inherit; }
 .dtop h1 { font-size: 18px; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* 매수 전 4신호(2026-12-06 사용자: 줄글 말고 색으로). 초록 = 기준 통과, 노랑 = 미달, 빨강 = 위험, 회색 = 자료 없음 */
+.sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sigs > div { border-radius: 10px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; }
+.sigs b { font-size: 14px; white-space: nowrap; }
+.sig-good { background: var(--good-bg); color: var(--good); } .sig-warn { background: var(--warn-bg); color: var(--warn); } .sig-bad { background: var(--bad-bg); color: var(--bad); } .sig-none { background: var(--none-bg); color: var(--ink-3); }
+.sigmini { display: flex; gap: 3px; margin-top: 4px; } .sigmini i { font-style: normal; font-size: 10.5px; font-weight: 600; border-radius: 4px; padding: 0 5px; line-height: 17px; }
 .checks div { display: grid; grid-template-columns: 18px 1fr; gap: 6px; align-items: start; font-size: 13px; line-height: 1.4; }
 .dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 2px; background: var(--ink-3); }
 .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); } .dot.none { background: var(--line); }
@@ -1281,7 +1287,7 @@ function drawCand() {
     const inf = INFO[r.seq] || [], wm = workMin(r.seq);
     return `<div class="irow"><button type="button" class="open" data-i="${i}"><span class="nm">${r.name}</span>
       <span class="sub"><span class="nw">${rn(r.rc)} ${r.umd}</span>${r.by ? ` · <span class="nw">${YEAR - r.by}년차</span>` : ''}${r.hh ? ` · <span class="nw">${r.hh.toLocaleString()}세대</span>` : ''}${inf[6] != null ? ` · <span class="nw">${inf[5]}역 ${inf[6]}m</span>` : ''}${SHT.d && shutDist(r.seq) != null ? ` · <span class="nw">셔틀 ${Math.round(shutDist(r.seq) / 10) * 10}m</span>` : ''}${wm != null ? ` · <span class="nw">${cst.work} ${car ? '차 ' : ''}${wm}분</span>` : ''}</span>
-      <span class="tags">${r.grade ? `<span class="pill none">${r.grade}급지</span>` : ''}${phPill(r.phase)}${r.newbig ? '<span class="pill acc">신축 대단지</span>' : ''}${abPill(r.ab)}${r.stage ? `<span class="pill ${r.sno >= 3 ? 'acc' : 'warn'}">정비 ${r.stage}</span>` : ''}</span></button>
+      <span class="tags">${r.grade ? `<span class="pill none">${r.grade}급지</span>` : ''}${phPill(r.phase)}${r.newbig ? '<span class="pill acc">신축 대단지</span>' : ''}${abPill(r.ab)}${r.stage ? `<span class="pill ${r.sno >= 3 ? 'acc' : 'warn'}">정비 ${r.stage}</span>` : ''}</span>${sigMini(r.seq)}</button>
       <span class="side"><span class="pr">${eok(r.ref)}${r.est ? '<span class="muted">*</span>' : ''}</span><button type="button" class="heart" data-s="${r.seq}" aria-pressed="${watch.has(r.seq)}" aria-label="관심 단지">${watch.has(r.seq) ? '♥' : '♡'}</button></span></div>`;
   }).join('') || '<p class="muted" style="padding:12px 0">조건에 맞는 단지가 없습니다. 조건을 넓혀 보세요.</p>';
   $('#cMore').hidden = candList.length <= cst.shown;
@@ -1760,6 +1766,15 @@ function cxChecks(c) {
     ['역전세', !c.m || c.m.reverse_risk == null ? 'none' : c.m.reverse_risk ? 'bad' : 'good', !c.m || c.m.reverse_risk == null ? '자료 없음' : c.m.reverse_risk ? '위험: 2년 전 전세보다 낮음' : '안전: 2년 전 전세보다 높음'],
   ];
 }
+/* 4신호 짧은 값: [이름, 상태, 값]. 기준은 cxChecks/liteChecks 그대로(전세가율 가격대 범위 p.148~152, 회전율 0.5% p.137, 하락기 50분위, 역전세 p.153) */
+function sigList(seq) {
+  const c = useFull(seq) ? CXS[seq] : null, r = main(seq); if (!c && !r) return null;
+  const ck = c ? cxChecks(c) : liteChecks(r), v = (i, re) => ((ck[i][2].match(re) || [])[0] || '–');
+  return [['전세가율', ck[0][1], ck[0][1] === 'none' ? '–' : v(0, /^\d+%/)], ['거래량', ck[1][1], ck[1][1] === 'none' ? '–' : '월 ' + v(1, /[\d.]+%/)],
+    ['하락기 거래', ck[2][1], ck[2][1] === 'none' ? '–' : v(2, /\d+분위/)], ['역전세', ck[3][1], ck[3][1] === 'none' ? '–' : ck[3][1] === 'bad' ? '위험' : '안전']];
+}
+const sigTiles = (seq) => { const L = sigList(seq); return L ? `<div class="sigs">${L.map(([k, st, val]) => `<div class="sig-${st}"><span>${k}</span><b>${val}</b></div>`).join('')}</div>` : ''; };
+const sigMini = (seq) => { const L = sigList(seq); return L ? `<span class="sigmini">${L.map(([k, st]) => `<i class="sig-${st}">${k === '하락기 거래' ? '하락기' : k === '거래량' ? '거래' : k === '전세가율' ? '전세' : k}</i>`).join('')}</span>` : ''; };
 function liteRatio(r) { return r && r.js && r.ref ? r.js / r.ref * 100 : null; }
 function liteChecks(r) {
   const ratio = liteRatio(r), b = r ? bandFor(r.ref) : [0, 0];
@@ -1836,7 +1851,6 @@ function openCx(seq) {
   const sec = (title, inner, open) => `<details${open ? ' open' : ''}><summary>${title}</summary><div class="body">${inner}</div></details>`;
   const name = c ? c.name : r.name, region = c ? c.region : D.region_names[r.rc] || '', on = watch.has(seq);
   const g = c ? c.grade || {} : {}, m = c ? c.m || {} : {}, a = c ? c.acc || {} : {}, z = c ? c.zone || {} : {};
-  const checks = c ? cxChecks(c) : liteChecks(r);
   const ref = c ? c.C : r.ref, phase = c && c.rph ? c.rph.phase : r && r.phase, grade = c ? g.grade : r && r.grade;
   const rec = c && c.P && c.T && c.C ? (c.C >= c.P ? `전고점 ${eok(c.P)}보다 ${sgn((c.C / c.P - 1) * 100, 0)}` : `전고점의 ${Math.round(c.C / c.P * 100)}%`) : '–';
   const redev = c ? (c.redev || [])[0] : null, b = c ? c.bldg : null;
@@ -1848,7 +1862,7 @@ function openCx(seq) {
       <div class="row" style="justify-content:space-between"><span class="muted">${c ? '84㎡' : r.ag + '㎡'} 기준 시세${!c && r.est ? ' (다른 평형으로 추정)' : ''}</span><span class="row">${grade ? `<span class="pill none">${grade}급지</span>` : ''}${phPill(phase)}</span></div>
       <div class="big">${eok(ref)}</div>
       ${c ? `<p class="muted">${c.C ? `최근 ${c.cs.days}일 중개 ${c.cn}건 · ${eok(c.cs.lo)}~${eok(c.cs.hi)} · 자료 충분도 ${c.conf}` : '최근 거래 3건 미만'}</p>` : `<p class="muted">자료 충분도 ${r.conf || '–'}</p>`}
-      <div class="checks">${checks.map(([k, s, d]) => `<div><span class="dot ${s}"></span><span><b>${k}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div>
+      ${sigTiles(seq)}
     </div>
     ${c ? `<div class="card">${cxChart(c)}</div>` : ''}
     <div class="card">
