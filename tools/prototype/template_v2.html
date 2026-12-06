@@ -192,6 +192,9 @@ details summary { cursor: pointer; font-weight: 700; list-style: none; display: 
 details summary::-webkit-details-marker { display: none; }
 details summary::after { content: "펼치기"; font-size: 12px; font-weight: 500; color: var(--accent); }
 details[open] summary::after { content: "접기"; }
+#rdBox { border-top: 0; padding-top: 0; }   /* 재개발 칸 접어 둠(2026-12-06): 바깥 칸이 열려 있어도 제 상태로 표시 */
+#rdBox > summary::after { content: "펼치기"; }
+#rdBox[open] > summary::after { content: "접기"; }
 details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -624,7 +627,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <p class="src">쓸 수 있는 돈 = 판 돈 − 중개보수 − 양도세 − 남은 대출 + 현금. 양도세는 1주택·실거주(보유 = 거주) 어림값, 취득 비용은 빼지 않아 조금 크게 나와요. 대출 한도 = 10·15 대책(15억 이하 6억, 규제지역 LTV 40%). 은행 DSR·세무사 확인.</p>
       </div>
       <div class="msub">
-        <h2>재개발로 분리하면 <small>지금 집에 살면서</small></h2>
+        <!-- 2026-12-06 사용자: 작가 시나리오(📖 p.441)라 계산은 두되, 하남·강동 실거주 계획과 거리가 있어 접어 둠 -->
+        <details id="rdBox"><summary><span style="font-size:15px">재개발로 분리하면 <small class="muted" style="font-weight:400;font-size:12.5px">작가 시나리오</small></span></summary><div class="body">
         <form class="form" id="rdForm" autocomplete="off">
           <label for="r_price">재개발 물건 매수가 (만원)<input id="r_price" inputmode="numeric" value="70000"></label>
           <label for="r_dep">그 집 전세·보증금 (만원)<input id="r_dep" inputmode="numeric" value="20000"></label>
@@ -634,7 +638,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_new" style="grid-column:1/-1">입주 뒤 예상 새 아파트 시세 (만원)<input id="r_new" inputmode="numeric" value="150000"></label>
         </form>
         <div class="kpis" id="rdKpis"></div>
-        <p class="src">취득세율은 물건·지역마다 달라 세무 확인. 기다리는 해 = 서울 재개발 단계별 중앙값 + 착공 뒤 3년. 이주비 이자 제외.</p>
+        <p class="src">취득세율은 물건·지역마다 달라 세무 확인. 기다리는 해 = 서울 재개발 단계별 중앙값 + 착공 뒤 3년. 이주비 이자 제외. 두 채가 되면 지금 집 1주택 비과세가 빠지고, 서울(투기과열지구) 재개발은 관리처분 뒤 매수 시 조합원 자격이 안 넘어올 수 있어요(확인 필요).</p>
+        </div></details>
       </div>
       </details>
     </div>
