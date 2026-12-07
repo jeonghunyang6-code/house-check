@@ -164,6 +164,16 @@ today = [{**r, 'region': REG[r['region_code']], 'status': status(r)} for r in d[
 rh = d['recent_highs']
 
 # R-ONE 주간: 최신 주 대비 직전 주(주간), 52주 전 이전의 가장 가까운 주(연간). 연속 상승 주수는 서울·수도권 시계열에서.
+def week_run(s):
+    """주간 지수 s → (같은 방향 연속 주수, 방향 1 상승·-1 하락·0 보합, 그 전 반대 방향 주수).
+    2026-12-07: 예전엔 오른 주만 세서 하락 전환 주에 '0주 연속 하락'으로 보였음"""
+    sg = lambda i: (s[i] > s[i - 1]) - (s[i] < s[i - 1])
+    n, dirn = 0, (sg(len(s) - 1) if len(s) > 1 else 0)
+    i = len(s) - 1
+    while dirn and i > 0 and sg(i) == dirn: n += 1; i -= 1
+    prev = 0
+    while dirn and i > 0 and sg(i) == -dirn: prev += 1; i -= 1
+    return n, dirn, prev
 def weekly():
     rows = d['rone']
     dates = sorted({r['d'] for r in rows})
@@ -205,12 +215,9 @@ def weekly():
         for cls, nm in ((50008, 'seoul'), (50002, 'sudo')):
             sr = [x for x in d['rone_series'] if x['stat'] == stat and x['cls_id'] == cls]
             s = [x['value'] for x in sr]
-            n = 0
-            for i in range(len(s) - 1, 0, -1):
-                if s[i] > s[i - 1]: n += 1
-                else: break
+            n, dirn, prev = week_run(s)
             # c12: 최근 12주 주간 변동률(시장 탭 숫자 카드 막대, 2026-11-14 디자인 3-A)
-            tot[f'{nm}_{k}'] = {'w': round((s[-1] / s[-2] - 1) * 100, 2), 'streak': n, 'weeks': len(s),
+            tot[f'{nm}_{k}'] = {'w': round((s[-1] / s[-2] - 1) * 100, 2), 'streak': n, 'dir': dirn, 'prev': prev, 'weeks': len(s),
                                 'c12': [round((s[i] / s[i - 1] - 1) * 100, 3) for i in range(max(1, len(s) - 12), len(s))],
                                 'c12d': [sr[i]['d'] for i in range(max(1, len(s) - 12), len(s))]}   # 막대마다 그 주(마우스 올리면 표시, 2026-11-15)
     from collector.regions import REGIONS
