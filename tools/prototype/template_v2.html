@@ -126,7 +126,7 @@ svg.chart:not(.map) text { fill: var(--ink-3); font-size: 10px; font-family: var
 .per tr.gap td { border-bottom: 2px solid var(--line); }
 .policy { border-color: var(--accent); background: linear-gradient(0deg, var(--surface), var(--surface)) padding-box; }
 .policy .tag { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
-.list { display: grid; }
+.list { display: grid; } .list > * { min-width: 0; }   /* 360px '오늘 볼 것' 넘침(긴 한 줄이 칸을 밀어냄) */
 .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 2px; border-bottom: 1px solid var(--line); cursor: pointer; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; font: inherit; color: inherit; width: 100%; }
 .item:last-child { border-bottom: 0; }
 .item .nm { font-weight: 600; min-width: 0; }
@@ -768,6 +768,12 @@ const Calc = {
 
 /* ───── 탭 ───── */
 const TABS = ['home', 'find', 'watch', 'daily', 'plan'];
+/* 주간 연속(compute.py week_run). dir 없는 옛 데이터는 변동률 부호로. 1주째인데 그 전 4주 넘게 반대였으면 '전환' (2026-12-07 '0주 연속 하락' 고침) */
+function weekRun(t) {
+  const dir = t.dir ?? Math.sign(t.w), w = dir > 0 ? '상승' : '하락';
+  if (!dir || !t.streak) return '보합';
+  return t.streak === 1 && t.prev >= 4 ? `${w} 전환 (직전 ${t.prev}주 ${dir > 0 ? '하락' : '상승'})` : `${t.streak}주 연속 ${w}`;
+}
 function go(t) {
   if (!TABS.includes(t)) t = 'home';
   TABS.forEach(x => { $('#' + x).hidden = x !== t; });
@@ -779,14 +785,14 @@ function go(t) {
 $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
 
 /* ───── ① 시장 ───── */
-$('#hAsof').textContent = `${D.asof.slice(5).replace('-', '월 ')}일 기준`;
+$('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // 날짜는 MM.DD 하나로(2026-12-07)
 (function headline() {
   const b1 = S.b1_seoul || {}, b1c = S.b1_sudo || {}, hot = S.b5_low_highs || {};
   const hotTxt = hot.state === '과열' ? '과열 신호가 켜졌습니다' : hot.state === '주의' ? '과열 주의 단계입니다' : '과열은 아직 아닙니다';
   $('#headline').innerHTML = `서울은 <b>${b1.state || '–'}</b>(1년 ${sgn(+b1.value)}), ${hotTxt}.`;
   const met = +((S.b4_class || {}).value || 0), t = D.weekly.tot.seoul_t;
   $('#headChips').innerHTML = [`<span class="pill acc">수도권 ${b1c.state || '–'} ${sgn(+b1c.value)}</span>`, `<span class="pill ${met >= 2 ? 'bad' : 'good'}">대세 하락 신호 ${met}/3</span>`,
-    `<span class="pill none">주간 ${t.streak}주 연속 ${t.w >= 0 ? '상승' : '하락'}</span>`].join('');
+    `<span class="pill none">주간 ${weekRun(t)}</span>`].join('');
 })();
 
 (function signals() {
@@ -843,7 +849,7 @@ function labelPt(k, g) {
   const bbox = (ks) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; ks.forEach(k => (G[k].d.match(/-?[\d.]+,-?[\d.]+/g) || []).forEach(p => { const [x, y] = p.split(',').map(Number); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
     const pad = (x1 - x0) * 0.03; return [x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2].map(v => Math.round(v)); };
   const VB = { seoul: [600, 692, 346, 286], sudo: [90, 100, 1384, 1414], mine: bbox([...MINE]) };
-  $('#wkDate').textContent = `${dt(W.date)} 주`;
+  $('#wkDate').textContent = `${W.date.slice(5).replace('-', '.')} 주`;
   const BINS = [[-Infinity, -0.3, '--dn3', 1], [-0.3, -0.1, '--dn2', 1], [-0.1, -0.02, '--dn1', 0], [-0.02, 0.02, '--mid', 0], [0.02, 0.1, '--up1', 0], [0.1, 0.3, '--up2', 1], [0.3, Infinity, '--up3', 1]];
   const bin = (v) => BINS.find(b => v >= b[0] && v < b[1]) || BINS[3];
   const fmt = (v) => (v > 0 ? '+' : '') + v.toFixed(2) + '%';
@@ -893,7 +899,7 @@ function labelPt(k, g) {
         + `</svg><span class="spl"><span>${c.length}주 전</span><span>이번 주</span></span>`; };
     $('#wkKpis').innerHTML = [['서울 전체', 'seoul'], ['수도권 전체', 'sudo']].map(([n, id]) => {
       const t = W.tot[`${id}_${st.kind}`], up = t.w >= 0;
-      return `<div class="kpi"><span class="k">${n} ${st.kind === 't' ? '매매' : '전세'}</span><span class="v" style="color:var(${up ? '--up2' : '--dn2'})">${fmt(t.w)}</span><span class="d">${t.streak}주 연속 ${up ? '상승' : '하락'}</span>${spark12(t.c12)}</div>`;
+      return `<div class="kpi"><span class="k">${n} ${st.kind === 't' ? '매매' : '전세'}</span><span class="v" style="color:var(${up ? '--up2' : '--dn2'})">${fmt(t.w)}</span><span class="d">${weekRun(t)}</span>${spark12(t.c12)}</div>`;
     }).join('');
     // 막대에 마우스(휴대폰은 누르기) → 그 주 변동률(지도처럼, 2026-11-15 사용자)
     [['seoul', 0], ['sudo', 1]].forEach(([id, j]) => { const t = W.tot[`${id}_${st.kind}`], box = document.querySelectorAll('#wkKpis .kpi')[j];
@@ -1471,9 +1477,9 @@ function priceHtml(seq) {
   const tile = (k, v, d, c) => `<div class="kpi"><span class="k">${k}</span><span class="v"${c ? ` style="color:var(${c})"` : ''}>${v}</span><span class="d">${d}</span></div>`;
   // 2026-11-21 사용자 A안: 기준 시세는 위 카드에 있으니 적정가 칸을 빼고 3칸 + 한 줄씩. 매물 분포 그림은 아래 '호가 매물' 맨 위 사다리
   const ch = q1y(seq), q = refInfo(seq);
-  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('설명 가능선', eok(ok3), '기준 +3%')}${tile('저장 호가 최저', sale.length ? eok(sale[0]) : '–', sale.length ? `${sale.length}개 · ${dt(last).slice(-5)}` : '붙여넣으면 나와요')}</div>`
-    + `<p class="rmnext" style="margin-top:8px">${sale.length ? `급매선 이하 매물 <b style="color:var(--accent)">${nq}개</b> · 설명 가능선 안 ${n3}개 · +5% 넘음 ${n5}개<br>` : ''}`
-    + (r && r.js ? (() => { const jr = r.js / ref * 100, [a, b] = bandFor(ref); return `전세가율 <b>${jr.toFixed(0)}%</b> (정상 ${a}~${b}%${jr < a ? ' · 낮은 편' : jr > b ? ' · 높은 편' : ''}) · 역전세 위험 ${r.rr ? '<b style="color:var(--warn)">있음</b>' : '없음'}`; })() : '') + '</p>'
+  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('설명 가능선', eok(ok3), '기준 +3%')}${tile('호가 최저', sale.length ? eok(sale[0]) : '–', sale.length ? `${sale.length}개 · ${dt(last).slice(-5)}` : '붙여넣으면 나와요')}</div>`
+    + `${sale.length ? `<div class="row" style="gap:4px;margin-top:8px"><span class="pill acc">급매선 아래 ${nq}개</span><span class="pill none">기준 근처 ${n3 - nq}개</span><span class="pill none">+5% 넘음 ${n5}개</span></div>` : ''}<p class="rmnext" style="margin-top:6px">`
+    + (r && r.js ? (() => { const jr = r.js / ref * 100, [a, b] = bandFor(ref); return `전세가율 <b>${jr.toFixed(0)}%</b> · 정상 ${a}~${b}%${jr < a ? '(낮은 편)' : jr > b ? '(높은 편)' : ''} · 역전세 ${r.rr ? '<b style="color:var(--warn)">위험</b>' : '없음'}`; })() : '') + '</p>'
     + (q && q.days === 180 && ch > 0 ? '<p class="src" style="margin:6px 0 0;color:var(--warn)">거래가 적어 6개월치 기준 → 실제보다 낮을 수 있어요.</p>' : '')
     + (r && r.est && !useFull(seq) ? `<p class="src" style="margin:6px 0 0;color:var(--warn)">${r.est > 1 ? r.est + '㎡' : '다른 평형'} 시세로 환산한 추정이라 급매선은 참고만 하세요.</p>` : '');   // A5(2026-11-25 송파더센트레)
 }
@@ -1487,10 +1493,10 @@ function drawWhen() {
   const ltv = first ? RULE.ltvFirst : RULE.ltv(reg), loan = (p) => Math.min(want, RULE.cap(p), p * ltv), need = (p) => p - loan(p) - other + Calc.costs(p);
   const pay = (p) => Calc.payment(loan(p) * 10000, rate, yrs) / 10000 + oPay;
   const save = Math.max(0, num('pSave'));
-  $('#pSeed').textContent = eok(seed); $('#pSeedNote').textContent = '찾기 탭 예산';
+  $('#pSeed').textContent = eok(seed).replace(/\.0+억$/, '억');   // 한 값 칸은 4.00억 → 4억(목록은 자릿수 고정 유지) $('#pSeedNote').textContent = '찾기 탭 예산';
   $('#pLoan').textContent = (want === Infinity ? '최대' : man(want)) + (other ? ` + ${man(other)}` : '');
   $('#pLoanNote').textContent = `주담대 ${first ? '생애최초' : reg ? '규제지역' : '비규제'} ${rate}% ${yrs}년${other ? ` · 그 밖 대출 ${num('b_orate')}% ${Math.max(1, num('b_oyears'))}년` : ''}`;
-  $('#pMax').textContent = budget.price ? eok(budget.price) : '–';
+  $('#pMax').textContent = budget.price ? eok(budget.price).replace(/\.0+억$/, '억') : '–';
   const rows = [...watch].map(s => { const ref = cxRef(s); if (!ref) return null; const c = useFull(s) ? CXS[s] : null, ch = c && c.phase ? +c.phase.chg_12m : q1y(s);
     const when = (g) => { for (let m = 0; m <= 72; m++) { const p = ref * Math.pow(1 + g / 100, m / 12); if (seed + save * m >= need(p)) return m; } return null; };
     const sh = inc ? pay(ref) / inc * 100 : null;
@@ -1506,7 +1512,11 @@ function drawWhen() {
       + `<td>${eok(r.loan)}<br><span style="font-size:11.5px;color:var(--${shc(r.sh) || 'ink-3'})">월 ${man(r.mp)}${r.sh != null ? `<br>소득 ${Math.round(r.sh)}%` : ''}</span></td>`
       + `<td><b>${eok(r.need)}</b>${ok ? '' : `<br><span class="up" style="font-size:11.5px">${eok(r.need - seed)} 부족</span>`}</td>`
       + `<td>${fm(r.m0)}${r.m1 !== undefined && r.m1 !== r.m0 ? `<br><span class="muted" style="font-size:11px">오르면 ${r.m1 == null ? '6년+' : r.m1 === 0 ? '지금' : r.m1 + '개월'}</span>` : ''}</td></tr>`; });
-  $('#pWhenTab').innerHTML = rows.length ? `<table class="per" style="margin-top:6px;width:100%">${th}${trs.slice(0, K).join('')}</table>`
+  // 결론 한 줄(2026-12-07): 지금 살 수 있는 곳이 있으면 그 수, 없으면 가장 가까운 곳과 부족한 돈
+  const now0 = rows.filter(r => r.m0 === 0), r0 = rows[0];
+  const head = !rows.length ? '' : now0.length ? `<p style="margin:12px 0 0;font-size:14.5px">지금 가진 돈으로 <b style="color:var(--good)">${now0.length}곳</b> 살 수 있어요</p>`
+    : `<p style="margin:12px 0 0;font-size:14.5px">가장 가까운 곳 <b>${escA(r0.nm.replace(/^미사강변\s*/, ''))}</b> · <b class="up">${eokT(r0.need - seed)} 부족</b>${r0.m0 ? ` · 저축 ${r0.m0}개월` : ''}</p>`;
+  $('#pWhenTab').innerHTML = rows.length ? `${head}<table class="per" style="margin-top:6px;width:100%">${th}${trs.slice(0, K).join('')}</table>`
     + (rows.length > K ? `<details class="more-f"><summary>나머지 ${rows.length - K}곳</summary><table class="per">${th}${trs.slice(K).join('')}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 기준 시세가 있어야 계산해요.</p>';
 }
@@ -1595,13 +1605,15 @@ function drawToday() {
   const items = [];
   const mine = (D.today || []).filter(t => watch.has(t.apt_seq));
   if (mine.length) items.push(`🔔 관심 단지 새 실거래 <b>${mine.length}건</b>: ${mine.slice(0, 2).map(t => `${t.apt_name} ${Math.round(t.area_m2)}㎡ ${eok(t.price_10k)}${t.prev_high && t.price_10k > t.prev_high ? ' <span class="pill bad">신고가</span>' : ''}`).join(' · ')}${mine.length > 2 ? ` 외 ${mine.length - 2}건` : ''}`);
+  { const tt = (D.weekly || {}).tot || {}, fl = [['서울', tt.seoul_t], ['수도권', tt.sudo_t]].filter(([, t]) => t && t.dir && t.streak === 1 && t.prev >= 4);   // 주간 매매 방향 전환(4주 넘게 이어지던 흐름이 바뀜)
+    if (fl.length) items.push(fl.map(([n, t]) => `${t.dir > 0 ? '📈' : '📉'} ${n} 주간 매매 <b>${t.dir > 0 ? '상승' : '하락'} 전환</b> <span class="muted nw" style="font-size:12.5px">직전 ${t.prev}주 ${t.dir > 0 ? '하락' : '상승'}</span>`).join('<br>')); }
   const NM = { b5_low_highs: '하위 신고가', c11_outer: '외곽 신고가', b4_class: '하락신호', g3_mortgage_rate: '주담대 금리', f3_unsold: '미분양', g4_household_loans: '가계대출' };
   const on = Object.keys(NM).filter(k => S[k] && /주의|과열|경고|끝물|위험|증가|둔화/.test(S[k].state || ''));
   if (on.length) items.push(`⚠️ ${on.map(k => `<span style="white-space:nowrap">${NM[k]} <b>${S[k].state}</b></span>`).join(' · ')}`);
   const t0 = new Date(D.asof).getTime(), up = (D.v2_upcoming || []).filter(u => { const d = (new Date(u[0]).getTime() - t0) / 864e5; return d >= 0 && d <= 60; });
   if (up.length) { const u = up[0], dd = Math.round((new Date(u[0]).getTime() - t0) / 864e5); items.push(`<div style="display:flex;gap:8px;align-items:baseline"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📅 <b>D-${dd}</b> ${u[2].replace(/\s*\([^)]*\)/g, '').replace(/ 아파트 /, ' ')}</span>${up.length > 1 ? `<span class="muted" style="white-space:nowrap;font-size:12.5px">외 ${up.length - 1}건</span>` : ''}</div>`); }
   $('#todayCard').hidden = !items.length;
-  $('#todayDate').textContent = D.asof.slice(5).replace('-', '월 ') + '일';
+  $('#todayDate').textContent = D.asof.slice(5).replace('-', '.');
   $('#todayList').innerHTML = items.slice(0, 3).map(x => `<div style="font-size:14px;line-height:1.5;padding:6px 0;border-bottom:1px dashed var(--line)">${x}</div>`).join('');
 }
 watchChanged.push(drawToday);
@@ -2186,7 +2198,7 @@ function drawDaily() {
   // 임시 기준 시세(2026-11-21 사용자 ②, 🔧 출처 없는 우리 규칙 — 백테스트 전): 기준 시세 없는 단지의 같은 평형(±1㎡) 1년 거래
   // 최근 5건(매매·분양권·입주권, 직거래 뺌) 중앙값, 3건 미만이면 없음. 입주권은 추가분담금이 빠져 낮게 나올 수 있어 섞이면 표시
   const tmp = lite ? tmpRef(seq) : null;   // 위 고르기 상자·관심 목록과 같은 함수
-  $('#dHead').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:17px">${cxName(seq)} ${lite ? '<span class="pill none">기준 시세 없음</span>' : agTag(seq)}</b><button type="button" class="icon-btn" id="dOpen">단지 상세 →</button></div><div class="row" id="dSub" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:var(--fs-note);min-width:0">${D.asof.slice(5).replace('-', '월 ')}일 아침 갱신${lite && sx ? ` · ${rn(sx.rc)} ${sx.umd || ''}${sx.pre ? ' · ' + preNote(sx) : sx.by ? ' · ' + sx.by + '년' : ''}${sx.hh ? ' · ' + Number(sx.hh).toLocaleString() + '세대' : ''}` : ''}</span></div>
+  $('#dHead').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:17px">${cxName(seq)} ${lite ? '<span class="pill none">기준 시세 없음</span>' : agTag(seq)}</b><button type="button" class="icon-btn" id="dOpen">단지 정보 →</button></div><div class="row" id="dSub" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:var(--fs-note);min-width:0">${D.asof.slice(5).replace('-', '.')} 아침 갱신${lite && sx ? ` · ${rn(sx.rc)} ${sx.umd || ''}${sx.pre ? ' · ' + preNote(sx) : sx.by ? ' · ' + sx.by + '년' : ''}${sx.hh ? ' · ' + Number(sx.hh).toLocaleString() + '세대' : ''}` : ''}</span></div>
     <div class="kpis"><div class="kpi"><span class="k">${tmp ? mainAg + '㎡ 임시 기준 <span class="pill warn" style="font-size:10.5px;padding:0 6px">🔧 임시</span>' : lite ? '최근 거래가' : r && r.est ? mainAg + '㎡ 추정 시세 <span class="pill warn" style="font-size:10.5px;padding:0 6px">추정</span>' : mainAg + '㎡ 기준 시세'}</span><span class="v">${tmp ? eok(tmp.v) : lite ? eok(lp && lp.p) : eok(ref)}</span>${!lite && !c && r && r.est ? `<span class="d">${r.est > 1 ? r.est + '㎡ 시세로 환산' : '다른 평형으로 환산'}</span>` : ''}${!lite && refInfo(seq) ? (() => { const q = refInfo(seq); return `<span class="d">${q.days}일${q.n ? ` ${q.n}건` : ''}${q.n ? ` · <span class="nw">${eok(q.lo).replace('억', '')}~${eok(q.hi)}</span>` : ' 중앙값'} ${confPill(q)}</span>`; })() : ''}${tmp ? `<span class="d">최근 ${tmp.n}건 중앙값${tmp.ip ? ' · 입주권 포함' : tmp.bun ? ' · 분양권 포함' : ''}</span>` : lite && lp ? `<span class="d">${lp.k} · ${lp.d.slice(0, 2)}.${lp.d.slice(2, 4)}.${lp.d.slice(4)} · ${lp.ag}㎡</span>` : ''}</div><div class="kpi"><span class="k">최근 ${lite ? '1년' : '90일'} 거래</span><span class="v">${deals.length}건</span><span class="d">${mainAg}㎡ ${same.length}건${(RG[seq] || []).length ? ' · <span class="nw">분양권·입주권 포함</span>' : ''}${TODAY_NEW.has(seq) ? ' · 오늘 새로 등록' : ''}</span></div></div>
     ${lite ? '<p class="src" style="margin:0">거래 적거나 등기 전이라 기준 시세 없음</p>' : ''}`;   // 입주권·분양권만 신고. 입주권 가격은 추가분담금이 빠져 실제 집값보다 낮게 보일 수 있음
   $('#dOpen').addEventListener('click', () => openCx(seq));
@@ -2359,11 +2371,11 @@ function drawAsks() {
     const band = (x) => { const f = String(x.fl || ''), t = +x.tot || 0; if (/^[저중고]$/.test(f)) return f; if (/^\d+$/.test(f) && t) { const q = +f / t; return q <= 1 / 3 ? '저' : q <= 2 / 3 ? '중' : '고'; } return null; };
     const L0 = ds0[ds0.length - 1], E0 = [...ds0].reverse().find(d => (new Date(L0) - new Date(d)) / 864e5 >= 21);
     const now = L0 ? askUniq(A0[L0], ag0) : [], old = E0 ? askUniq(A0[E0], ag0) : [], B = ['저', '중', '고'].map(b => [b, now.filter(x => band(x) === b).map(x => x.p), old.filter(x => band(x) === b).map(x => x.p)]).filter(x => x[1].length);
-    $('#askFloor').innerHTML = now.length >= 4 && B.length >= 2 ? `<p style="margin:10px 0 4px;font-size:13.5px;font-weight:700">층별 하단 <span class="muted" style="font-weight:400;font-size:12px">· ${ag0}㎡ ${L0.slice(5).replace('-', '.')} 저장</span></p>`
+    $('#askFloor').innerHTML = now.length >= 4 && B.length >= 2 ? `<details class="more-f"><summary>층별 하단 (저·중·고) <span class="muted" style="font-weight:400;font-size:12px">· ${L0.slice(5).replace('-', '.')} 저장</span></summary>`
       + `<table class="per" style="width:100%"><tr><th style="text-align:left">층</th><th style="text-align:right">매물</th><th style="text-align:right">하단</th><th style="text-align:right">가운데</th><th style="text-align:right">기준 대비</th></tr>`
       + B.map(([b, ps, os]) => { const lo = askLow3(ps), ol = askLow3(os), g = ref0 ? (lo / ref0 - 1) * 100 : null;
         return `<tr><td><b>${b}층</b>${ol ? `<br><span class="muted" style="font-size:10.5px">3주 전 하단 ${eok(ol)}</span>` : ''}</td><td style="text-align:right">${ps.length}</td><td style="text-align:right"><b>${eok(lo)}</b></td><td style="text-align:right">${eok(askMid(ps))}</td><td style="text-align:right${g != null && g <= -5 ? ';color:var(--accent);font-weight:700' : ''}">${g == null ? '–' : sgn(g, 1)}</td></tr>`; }).join('') + '</table>'
-      + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 쪽 호가 3개 가운데 값 · 매물 적으면 흔들림 🔧</p>' : ''; }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
+      + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 쪽 호가 3개 가운데 값 · 매물 적으면 흔들림 🔧</p></details>' : ''; }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
   { const no = Object.keys(NMAP).find(k => NMAP[k] === dSeq), nm = (cxName(dSeq) || '').replace(/\(.*\)$/, '');   // 2026-11-30 사용자: 흐름 칸 '열기'처럼 상세 탭에서도 네이버 매물 바로(번호를 알면 새 부동산 단지 화면, 모르면 검색)
     $('#askOpen').href = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 아파트')}`; }
   const A = store.get('v2-naver', {})[dSeq] || {}, dates = Object.keys(A).sort(), ref = cxRef(dSeq), r = areaRow(dSeq), ag = r ? r.ag : +AREA;
@@ -2372,7 +2384,7 @@ function drawAsks() {
   const sale = now.filter(x => x.t === '매매').sort((a, b) => a.p - b.p), jeon = now.filter(x => x.t === '전세').sort((a, b) => a.p - b.p);
   const med = (a) => { const n = a.length; return n ? (a[(n - 1) >> 1].p + a[n >> 1].p) / 2 : null; }, gap = (p) => ref && p ? (p / ref - 1) * 100 : null;
   const cl = (g) => g == null ? 'none' : g <= -5 ? 'acc' : g <= 3 ? 'good' : g <= 5 ? 'warn' : 'bad';
-  $('#askAsof').textContent = last ? `${dt(last)} 기록 · ${ag}㎡` : '';
+  $('#askAsof').textContent = last ? `${last.slice(5).replace('-', '.')} 기록 · ${ag}㎡` : '';
   // 호가 추이(2026-10-27 사용자: 설명 없이 한눈에, 횟수가 아니라 기간): 한 칸 = 한 주(그 주 마지막 저장), 저장 안 한 주는 빈 칸.
   // 8주 = 점 하나가 매물 하나(초록 = 기준 시세보다 쌈) / 6개월 = 한 칸 = 한 달(그 달 마지막 저장, 2026-10-28 사용자), 최저~최고 막대(기준보다 싼 부분 초록). 파란 짧은 막대 = 중간 호가, 점선 = 기준 시세
   const span = store.get('v2-askspan', '8w'), MO = span === '6m', NW = MO ? 6 : 8;
@@ -2448,7 +2460,7 @@ function drawAsks() {
   }
   const pn = prevD ? snap(prevD).filter(x => x.t === '매매').length : null, gm = gap(med(sale));
   $('#askSum').innerHTML = !now.length ? '' : `
-    <div class="kpi"><span class="k">매매 매물</span><span class="v">${sale.length}개</span><span class="d">${pn == null ? '지난 기록 없음' : `${dt(prevD)} 대비 ${sale.length - pn >= 0 ? '+' : ''}${sale.length - pn}개`}${jeon.length ? `<br>전세 ${jeon.length}개` : ''}</span></div>
+    <div class="kpi"><span class="k">매매 매물</span><span class="v">${sale.length}개</span><span class="d">${pn == null ? '지난 기록 없음' : `${prevD.slice(5).replace('-', '.')} 대비 ${sale.length - pn >= 0 ? '+' : ''}${sale.length - pn}개`}${jeon.length ? `<br>전세 ${jeon.length}개` : ''}</span></div>
     <div class="kpi"><span class="k">중간 호가 <span class="pill ${cl(gm)}">${gm == null ? '–' : sgn(gm, 1)}</span></span><span class="v">${sale.length ? eok(med(sale)) : '–'}</span><span class="d">최저 ${sale.length ? eok(sale[0].p) : '–'} · 기준 ${eok(ref)}</span></div>
 `;   // 2026-11-22: 전세 매물 칸은 매매 칸 아래 줄로(세 칸이면 휴대폰에서 한 칸만 남음)
   /* 지난 저장 대비 매물 변화(2026-11-11 사용자 요청 시안): 같은 동·전체 층·층 구간(저·중·고)·전용(정수 ㎡) = 같은 매물로 본다.
@@ -2980,7 +2992,7 @@ function drawPeriods() {
   const all = [...(window.HC_MINE || [])].filter(rc => W.v[rc]).sort((a, b) => yv(b) - yv(a));
   $('#perTab').innerHTML = `<table class="per">${head}${tr('수도권', W.agg.sudo, 'tot')}${tr('서울', W.agg.seoul, 'tot' + (mine.length ? ' gap' : ''))}${mine.map(rc => tr(rn(rc), W.v[rc])).join('')}</table>`
     + `<details class="more-f" style="margin-top:4px"><summary>관심권 전체 ${all.length}곳 (1년 높은 순)</summary><table class="per">${head}${all.map(rc => tr(rn(rc), W.v[rc])).join('')}</table></details>`;
-  $('#perDate').textContent = `${dt(W.date)} 주 기준`; drawSigMine(); drawRentP();
+  $('#perDate').textContent = `${W.date.slice(5).replace('-', '.')} 주 기준`; drawSigMine(); drawRentP();
   $('#perSrc').textContent = `한국부동산원 R-ONE 주간 아파트 ${k === 't' ? '매매' : '전세'} 가격지수, 각 기간 전 발표 주 대비`;
 }
 document.getElementById('perKind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; perSt.kind = b.dataset.v;
