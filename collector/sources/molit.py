@@ -310,9 +310,13 @@ def parse_rent_page(xml_text: str) -> tuple[list[Rent], int]:
     return _parse_page(xml_text, _item_to_rent)
 
 
+SERVER_RETRY = (5, 15)   # 5xx 재시도 전 쉬는 초(2026-12-08: HTTP 500 이 18칸 → 다시 부르면 바로 받아짐)
+
+
 def _get(url: str, params: dict[str, str | int], retries: int = 5) -> str:
-    """429·403 은 재시도하지 않고 멈춘다. 터널 끊김 같은 연결 오류만 짧게 재시도한다."""
+    """429·403 은 재시도하지 않고 멈춘다. 연결 오류는 짧게, 서버 오류(5xx)는 두 번까지 쉬었다 다시."""
     full = url + "?" + urllib.parse.urlencode(params)
+    srv = 0
     while True:
         for attempt in range(retries):
             try:
@@ -323,6 +327,10 @@ def _get(url: str, params: dict[str, str | int], retries: int = 5) -> str:
             except urllib.error.HTTPError as e:
                 if e.code == 429:
                     raise QuotaExceeded("HTTP 429") from None
+                if 500 <= e.code < 600 and srv < len(SERVER_RETRY):
+                    time.sleep(SERVER_RETRY[srv])
+                    srv += 1
+                    continue
                 raise ApiError(f"HTTP {e.code}") from None  # URL(키 포함)을 예외에 싣지 않는다
             except (urllib.error.URLError, ConnectionError, TimeoutError):
                 if attempt < retries - 1:

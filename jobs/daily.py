@@ -32,6 +32,7 @@ FETCH = {"trade": fetch_trades, "rent": fetch_rents}
 LABEL = {"trade": "매매", "rent": "전월세"}
 
 KST = ZoneInfo("Asia/Seoul")
+RETRY_PAUSE = 30   # 실패한 칸을 다시 부르기 전 쉬는 초
 
 
 def default_months(today: date) -> list[str]:
@@ -88,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
           f"dry_run={a.dry_run} skip_done={a.skip_done}")
 
     failures = skipped = 0
+    failed: list = []   # 처음 실패한 칸 (kind, 시군구, 월)
     totals = {"rows": 0, "registered": 0, "cancelled": 0, "disappeared": 0}
     t0 = time.monotonic()
     t_api = t_wait = t_db = 0.0   # API: 받기에 든 시간 합, 대기: DB 쪽이 API 를 기다린 시간, DB: 반영에 든 시간
@@ -144,10 +146,38 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[daily] stopped in {time.monotonic() - t0:.0f}s totals={totals} failures={failures}")
                 return 2
             except (ApiError, DbError) as e:
-                failures += 1
+                failed.append((kind, code, ym))
                 print(f"{tag} 실패 {e}", file=sys.stderr)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+    # 2026-12-08: 실패한 칸은 끝에 한 번 더(서버 일시 오류가 몰릴 때). 그래도 실패면 failures 로 센다
+    if failed and db is not None:
+        time.sleep(RETRY_PAUSE)
+        print(f"[daily] 실패 {len(failed)}칸 다시")
+    for kind, code, ym in (failed if db is not None else []):
+        tag = f"  {LABEL[kind.name]} {code} {REGIONS[code]} {ym} (다시):"
+        try:
+            rows = FETCH[kind.name](code, ym)
+            totals["rows"] += len(rows)
+            if not a.bootstrap and kind.name not in boots:   # 그 종류 첫 칸부터 실패했으면 아직 없음
+                boots[kind.name] = BootState(db, kind, regions, sorted({m for k, _, m in cells if k is kind}), today)
+            boot = a.bootstrap or boots[kind.name](code, ym)
+            extra = complexes_sql(rows, today) if kind.name == "trade" else ""
+            ev = apply_snapshot_pg(db, code, ym, rows, today, boot, kind, extra)
+            if not a.bootstrap:
+                boots[kind.name].mark(code, ym)
+            c = {k: sum(e.event == k for e in ev) for k in ("registered", "cancelled", "disappeared")}
+            for k, v in c.items():
+                totals[k] += v
+            print(f"{tag} {len(rows)}건 신규{c['registered']} 해제{c['cancelled']} 사라짐{c['disappeared']}")
+        except QuotaExceeded as e:
+            print(f"{tag} 호출 한도 초과로 중단: {e}", file=sys.stderr)
+            return 2
+        except (ApiError, DbError) as e:
+            failures += 1
+            print(f"{tag} 또 실패 {e}", file=sys.stderr)
+    if db is None:
+        failures = len(failed)
     print(f"[daily] done in {time.monotonic() - t0:.0f}s (API {t_api:.0f}s, API 대기 {t_wait:.0f}s, DB {t_db:.0f}s) "
           f"totals={totals} skipped={skipped} failures={failures}")
     return 1 if failures else 0
