@@ -590,7 +590,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <p class="src" id="pTaxSrc"></p>
       </div>
       <div class="card">
-        <h2>기다림 비용 <small>지난 1년 흐름 그대로라면</small></h2>
+        <h2>기다림 비용 <small>1년 흐름 그대로면</small></h2>
         <div class="seg" id="waitSeg"><button type="button" data-v="6" aria-pressed="false">6개월</button><button type="button" data-v="12" aria-pressed="true">1년</button><button type="button" data-v="18" aria-pressed="false">1년 반</button><button type="button" data-v="24" aria-pressed="false">2년</button></div>
         <div id="waitTab"></div>
         <p class="src" id="waitSrc"></p>
@@ -1502,7 +1502,7 @@ function drawWhen() {
     const sh = inc ? pay(ref) / inc * 100 : null;
     return { nm: cxName(s).replace(/아파트$/, ''), ref, need: need(ref), loan: loan(ref), mp: pay(ref), sh, m0: when(0), m1: ch != null && isFinite(ch) ? when(ch) : undefined, ch }; }).filter(Boolean).sort((a, b) => a.need - b.need);
   const fm = (m) => m === undefined ? '<span class="muted">–</span>' : m == null ? '<span class="up">6년+</span>' : m === 0 ? '<b style="color:var(--good)">지금</b>'
-    : (() => { const d = new Date(D.asof); d.setMonth(d.getMonth() + m); return `${m}개월 <span class="muted">(${String(d.getFullYear()).slice(2)}.${String(d.getMonth() + 1).padStart(2, '0')})</span>`; })();
+    : (() => { const d = new Date(D.asof); d.setMonth(d.getMonth() + m); return `${m}개월<br><span class="muted" style="font-size:var(--fs-note)">${String(d.getFullYear()).slice(2)}.${String(d.getMonth() + 1).padStart(2, '0')}</span>`; })();   // 2026-12-08 360px 넘침: 날짜는 둘째 줄
   const shc = (v) => v == null ? '' : v > 40 ? 'bad' : v > 30 ? 'warn' : 'good';
   let line = false;
   const th = '<tr><th>관심 단지</th><th>대출</th><th class="nw">필요 현금</th><th>언제</th></tr>', K = Math.max(5, rows.filter(r => r.m0 === 0).length + 3);   // 가까운 5곳(지금 살 수 있는 곳이 많으면 그 + 3)만, 나머지 접기(2026-12-07)
@@ -1591,8 +1591,9 @@ function drawWait() {
   const rows = [...watch].map(seq => { const c = useFull(seq) ? CXS[seq] : null, r = main(seq), ref = cxRef(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq);
     return ref && ch != null && isFinite(ch) ? { nm: cxName(seq), ref, ch, fut: ref * Math.pow(1 + ch / 100, m / 12) } : null; }).filter(Boolean).sort((a, b) => (b.fut - b.ref) - (a.fut - a.ref));
   if (!rows.length) { $('#waitTab').innerHTML = '<p class="muted">관심 단지(♡)의 1년 변화가 있어야 계산해요.</p>'; return; }
-  const head = `<tr><th>단지</th><th>지금</th><th>1년 변화</th><th>${m}개월 뒤</th><th>차이</th></tr>`;
-  const tr = (x) => `<tr><td>${x.nm}</td><td>${eok(x.ref)}</td><td><span class="${x.ch > 0 ? 'up' : 'dn'}">${sgn(x.ch, 1)}</span></td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
+  // 2026-12-08 360px 넘침: 5칸 → 4칸. '1년 변화'는 단지 이름 아래 둘째 줄, 이름은 줄바꿈 허용
+  const head = `<tr><th>단지 · 1년</th><th>지금</th><th>${m}개월 뒤</th><th>차이</th></tr>`;
+  const tr = (x) => `<tr><td style="white-space:normal">${x.nm}<br><span class="${x.ch > 0 ? 'up' : 'dn'}" style="font-size:var(--fs-note)">${sgn(x.ch, 1)}</span></td><td>${eok(x.ref)}</td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
   $('#waitTab').innerHTML = `<table class="per">${head}${rows.slice(0, 5).map(tr).join('')}</table>`
     + (rows.length > 5 ? `<details class="more-f" style="margin-top:4px"><summary>나머지 ${rows.length - 5}곳</summary><table class="per">${head}${rows.slice(5).map(tr).join('')}</table></details>` : '');
   $('#waitSrc').innerHTML = `<b>가정이에요</b> · 지난 1년 흐름이 ${m}개월 더 가면`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
