@@ -136,3 +136,40 @@ def test_connection_pause_then_recover():
     finally:
         urllib.request.urlopen, molit.time.sleep = orig, sleep
         molit.note_ok()
+
+
+def test_server_error_retried_then_ok(monkeypatch):
+    """HTTP 5xx 는 두 번까지 쉬었다 다시 부른다(2026-12-08). 403 은 다시 부르지 않는다."""
+    import io
+    import urllib.error
+    import urllib.request
+    from collector.sources import molit
+
+    seq, slept = [], []
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"<ok/>"
+
+    def fake(url, timeout=30):
+        seq.append(1)
+        if len(seq) <= 2:
+            raise urllib.error.HTTPError(url, 500, "err", {}, io.BytesIO())
+        return Resp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    monkeypatch.setattr(molit.time, "sleep", lambda s: slept.append(s))
+    assert molit._get("https://example.invalid", {}) == "<ok/>" and len(seq) == 3 and slept == list(molit.SERVER_RETRY)
+
+    seq.clear(); slept.clear()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout=30: (_ for _ in ()).throw(urllib.error.HTTPError(url, 500, "e", {}, io.BytesIO())))
+    with pytest.raises(molit.ApiError):
+        molit._get("https://example.invalid", {})
+    assert len(slept) == len(molit.SERVER_RETRY)
+
+    slept.clear()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout=30: (_ for _ in ()).throw(urllib.error.HTTPError(url, 403, "e", {}, io.BytesIO())))
+    with pytest.raises(molit.ApiError):
+        molit._get("https://example.invalid", {})
+    assert slept == []
