@@ -1098,9 +1098,18 @@ function areaRow(seq, pref = AREA) {
   const rs = CANDBY[seq] || [], t = +pref, ex = t === 84 ? [84, 85] : [59, 60], bd = t === 84 ? [75, 99] : [50, 74];
   return rs.find(r => r.ag >= ex[0] && r.ag <= ex[1]) || rs.filter(r => r.ag >= bd[0] && r.ag <= bd[1]).sort((a, b) => Math.abs(a.ag - t) - Math.abs(b.ag - t))[0] || null;
 }
-const main = (seq) => areaRow(seq) || areaRow(seq, AREA === '84' ? '59' : '84') || (CANDBY[seq] || [])[0] || null;
+/* 2026-12-11 사용자(강동밀레니얼: 59㎡ 실거래 0건인데 47㎡ 시세 12.7억이 떠서 헷갈림, '실거래 없어도 다 59로'): 고른 평형 행이 없고
+   저장한 같은 평형 호가가 🔧 3개 이상이면 그 호가 중간값을 고른 평형 값으로(ask = 호가 개수). 평형별 지표(전세·국면·신뢰도)는 비움, 단지 단위(거래 활발·하락기)는 둠.
+   호가가 없으면 예전처럼 다른 평형(대표 ○㎡). 호가 비교(askRef)·추정 비교엔 안 씀 */
+function askRow(seq) {
+  const rs = CANDBY[seq]; if (useFull(seq) || !rs || !rs.length) return null;
+  const a = asksOf(seq, +AREA); if (!a || a.xs.length < 3) return null;
+  const v = a.xs.map(x => x.p).sort((x, y) => x - y), h = v.length >> 1;   // askMid 는 아래(2300줄대) const 라 여기선 직접
+  return Object.assign({}, rs[0], { ag: +AREA, ref: v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2, est: 0, conf: null, phase: null, js: null, jn: null, rr: null, j24: null, ask: a.xs.length, askD: a.d });
+}
+const main = (seq) => areaRow(seq) || askRow(seq) || areaRow(seq, AREA === '84' ? '59' : '84') || (CANDBY[seq] || [])[0] || null;
 const useFull = (seq) => AREA === '84' && !!CXS[seq];
-const agTag = (seq) => { const r = areaRow(seq); return !r ? `<span class="pill warn">${AREA}㎡ 없음</span>` : (r.ag !== +AREA && r.ag !== +AREA + 1) ? `<span class="pill none">대표 ${r.ag}㎡</span>` : ''; };
+const agTag = (seq) => { const r = areaRow(seq); return !r ? (askRow(seq) ? `<span class="pill warn">${AREA}㎡ 호가 기준</span>` : `<span class="pill warn">${AREA}㎡ 없음</span>`) : (r.ag !== +AREA && r.ag !== +AREA + 1) ? `<span class="pill none">대표 ${r.ag}㎡</span>` : ''; };
 function bandFor(p) {   // D1 가격대별 전세가율 정상 범위(compute.py band 와 같음)
   const pts = [[0, [60, 90]], [50000, [60, 90]], [80000, [50, 60]], [150000, [50, 60]], [200000, [30, 50]], [1e9, [30, 50]]];
   for (let i = 0; i < pts.length - 1; i++) { const [x0, r0] = pts[i], [x1, r1] = pts[i + 1]; if (p >= x0 && p <= x1) { const t = x1 === x0 ? 0 : (p - x0) / (x1 - x0); return [Math.round(r0[0] + (r1[0] - r0[0]) * t), Math.round(r0[1] + (r1[1] - r0[1]) * t)]; } }
@@ -2068,7 +2077,7 @@ function drawWatch() {
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${X && X[0] !== 59 ? `<title>${X[0]}㎡ 분기 추이</title>` : ''}<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('')}" fill="none" stroke="var(--c1)" stroke-width="1.5"${X && X[0] !== 59 ? ' stroke-dasharray="3 2"' : ''}/></svg>`; };
   const Q = E6.q || [], iN = Q.length - 1, i0 = Q.indexOf('2025Q4');
   const info = Object.fromEntries(seqs.map(seq => { const k = (useFull(seq) ? cxChecks(CXS[seq]) : liteChecks(main(seq))).slice(0, 3), a = lastAsks(seq), ref = cxRef(seq), q = qser(seq);
-    return [seq, { k, ok: k.filter(x => x[1] === 'good').length, a, g: a && a.min && ref ? (a.min / ref - 1) * 100 : null, inf: INFO[seq] || [], rise: q && i0 >= 0 && q[i0] && q[iN] ? (q[iN] / q[i0] - 1) * 100 : null }]; }));
+    return [seq, { k, ok: k.filter(x => x[1] === 'good').length, a, g: a && a.min && ref && !(main(seq) || {}).ask ? (a.min / ref - 1) * 100 : null, inf: INFO[seq] || [], rise: q && i0 >= 0 && q[i0] && q[iN] ? (q[iN] / q[i0] - 1) * 100 : null }]; }));
   const by = (f) => (a, b) => (f(a) ?? 1e9) - (f(b) ?? 1e9);
   const order = wSort === 'ok' ? (a, b) => info[b].ok - info[a].ok || (cxRef(b) || 0) - (cxRef(a) || 0) : wSort === 'ask' ? by(s => info[s].g) : wSort === 'st' ? by(s => info[s].inf[6])
     : wSort === 'new' ? by(s => -(info[s].inf[15] || 0) || null) : wSort === 'rise' ? by(s => info[s].rise == null ? null : -info[s].rise) : null;
@@ -2079,7 +2088,7 @@ function drawWatch() {
     const t = wSort === 'st' ? (inf[5] && inf[6] != null ? `${inf[5]} ${Math.round(inf[6])}m` : '역 정보 없음')
       : wSort === 'new' ? [by ? `${YEAR - by}년차` : '', hh ? Number(hh).toLocaleString() + '세대' : ''].filter(Boolean).join(' · ') || '연식 정보 없음'
       : wSort === 'rise' ? (rise == null ? '분기 거래 없음' : `10·15 뒤 <b class="${rise >= 0 ? 'up' : 'dn'}">${sgn(rise)}</b>`)
-      : a && a.min ? `최저 호가 ${eok(a.min)} <span class="${g > 3 ? 'up' : g < -3 ? 'dn' : 'muted'}">${g >= 0 ? '+' : ''}${g.toFixed(0)}%</span>` : '호가 없음';
+      : a && a.min ? `최저 호가 ${eok(a.min)}${g == null ? '' : ` <span class="${g > 3 ? 'up' : g < -3 ? 'dn' : 'muted'}">${g >= 0 ? '+' : ''}${g.toFixed(0)}%</span>`}` : '호가 없음';
     return `<span class="kline">${dots}<span>${t}</span></span>`; };
   $('#wList').innerHTML = list.map(seq => {
     const c = useFull(seq) ? CXS[seq] : null, r = main(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq), ag = r ? r.ag : +AREA, n90 = (DEALS[seq] || []).filter(x => x[2] === ag).length, hh = info[seq].inf[16];
@@ -2203,7 +2212,7 @@ function drawDaily() {
   // 최근 5건(매매·분양권·입주권, 직거래 뺌) 중앙값, 3건 미만이면 없음. 입주권은 추가분담금이 빠져 낮게 나올 수 있어 섞이면 표시
   const tmp = lite ? tmpRef(seq) : null;   // 위 고르기 상자·관심 목록과 같은 함수
   $('#dHead').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:17px">${cxName(seq)} ${lite ? '<span class="pill none">기준 시세 없음</span>' : agTag(seq)}</b><button type="button" class="icon-btn" id="dOpen">단지 정보 →</button></div><div class="row" id="dSub" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:var(--fs-note);min-width:0">${D.asof.slice(5).replace('-', '.')} 아침 갱신${lite && sx ? ` · ${rn(sx.rc)} ${sx.umd || ''}${sx.pre ? ' · ' + preNote(sx) : sx.by ? ' · ' + sx.by + '년' : ''}${sx.hh ? ' · ' + Number(sx.hh).toLocaleString() + '세대' : ''}` : ''}</span></div>
-    <div class="kpis"><div class="kpi"><span class="k">${tmp ? mainAg + '㎡ 임시 기준 <span class="pill warn" style="font-size:10.5px;padding:0 6px">🔧 임시</span>' : lite ? '최근 거래가' : r && r.est ? mainAg + '㎡ 추정 시세 <span class="pill warn" style="font-size:10.5px;padding:0 6px">추정</span>' : mainAg + '㎡ 기준 시세'}</span><span class="v">${tmp ? eok(tmp.v) : lite ? eok(lp && lp.p) : eok(ref)}</span>${!lite && !c && r && r.est ? `<span class="d">${r.est > 1 ? r.est + '㎡ 시세로 환산' : '다른 평형으로 환산'}</span>` : ''}${!lite && refInfo(seq) ? (() => { const q = refInfo(seq); return `<span class="d">${q.days}일${q.n ? ` ${q.n}건` : ''}${q.n ? ` · <span class="nw">${eok(q.lo).replace('억', '')}~${eok(q.hi)}</span>` : ' 중앙값'} ${confPill(q)}</span>`; })() : ''}${tmp ? `<span class="d">최근 ${tmp.n}건 중앙값${tmp.ip ? ' · 입주권 포함' : tmp.bun ? ' · 분양권 포함' : ''}</span>` : lite && lp ? `<span class="d">${lp.k} · ${lp.d.slice(0, 2)}.${lp.d.slice(2, 4)}.${lp.d.slice(4)} · ${lp.ag}㎡</span>` : ''}</div><div class="kpi"><span class="k">최근 ${lite ? '1년' : '90일'} 거래</span><span class="v">${deals.length}건</span><span class="d">${mainAg}㎡ ${same.length}건${(RG[seq] || []).length ? ' · <span class="nw">분양권·입주권 포함</span>' : ''}${TODAY_NEW.has(seq) ? ' · 오늘 새로 등록' : ''}</span></div></div>
+    <div class="kpis"><div class="kpi"><span class="k">${tmp ? mainAg + '㎡ 임시 기준 <span class="pill warn" style="font-size:10.5px;padding:0 6px">🔧 임시</span>' : lite ? '최근 거래가' : r && r.est ? mainAg + '㎡ 추정 시세 <span class="pill warn" style="font-size:10.5px;padding:0 6px">추정</span>' : r && r.ask ? mainAg + '㎡ 호가 중간' : mainAg + '㎡ 기준 시세'}</span><span class="v">${tmp ? eok(tmp.v) : lite ? eok(lp && lp.p) : eok(ref)}</span>${!lite && !c && r && r.ask ? `<span class="d">실거래 없음 · 호가 ${r.ask}개 (${r.askD.slice(5).replace('-', '.')})</span>` : ''}${!lite && !c && r && r.est ? `<span class="d">${r.est > 1 ? r.est + '㎡ 시세로 환산' : '다른 평형으로 환산'}</span>` : ''}${!lite && refInfo(seq) ? (() => { const q = refInfo(seq); return `<span class="d">${q.days}일${q.n ? ` ${q.n}건` : ''}${q.n ? ` · <span class="nw">${eok(q.lo).replace('억', '')}~${eok(q.hi)}</span>` : ' 중앙값'} ${confPill(q)}</span>`; })() : ''}${tmp ? `<span class="d">최근 ${tmp.n}건 중앙값${tmp.ip ? ' · 입주권 포함' : tmp.bun ? ' · 분양권 포함' : ''}</span>` : lite && lp ? `<span class="d">${lp.k} · ${lp.d.slice(0, 2)}.${lp.d.slice(2, 4)}.${lp.d.slice(4)} · ${lp.ag}㎡</span>` : ''}</div><div class="kpi"><span class="k">최근 ${lite ? '1년' : '90일'} 거래</span><span class="v">${deals.length}건</span><span class="d">${mainAg}㎡ ${same.length}건${(RG[seq] || []).length ? ' · <span class="nw">분양권·입주권 포함</span>' : ''}${TODAY_NEW.has(seq) ? ' · 오늘 새로 등록' : ''}</span></div></div>
     ${lite ? '<p class="src" style="margin:0">거래 적거나 등기 전이라 기준 시세 없음</p>' : ''}`;   // 입주권·분양권만 신고. 입주권 가격은 추가분담금이 빠져 실제 집값보다 낮게 보일 수 있음
   $('#dOpen').addEventListener('click', () => openCx(seq));
   xlinks(seq);
@@ -2225,7 +2234,7 @@ function drawDaily() {
   const vals = csame.map(x => x[4]).concat(ref ? [ref] : tmp ? [tmp.v] : [], rws.filter(Boolean));
   // 기준 시세는 제목 줄에(2026-11-15 사용자: 점선 끝 이름표가 점을 가려 다시 위 줄로). 점 색 범례: 기준보다 5% 넘게 싸면 청록(목록 '급매'와 같은 색), 3% 넘게 비싸면 빨강
   const dot = (c) => `<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(${c});margin:0 3px 1px 0"></i>`;
-  $('#dChartTitle').innerHTML = `${mainAg}㎡ <b>${csame.length}건</b>${ref ? ' · ' + `<span style="color:var(--c1);border-bottom:1.5px dashed var(--c1);white-space:nowrap">기준 ${eok(ref)}</span>` : ''} ${ref ? `<span style="font-size:var(--fs-note);color:var(--ink-3);white-space:nowrap">· ${dot('--accent')}급매 ${dot('--up2')}기준+3%↑</span>` : ''}${tmp ? ` · <span style="color:var(--ink-2);border-bottom:1.5px dotted var(--ink-3);white-space:nowrap">임시 기준 ${eok(tmp.v)}</span>` : ''}`;
+  $('#dChartTitle').innerHTML = `${mainAg}㎡ <b>${csame.length}건</b>${ref ? ' · ' + `<span style="color:var(--c1);border-bottom:1.5px dashed var(--c1);white-space:nowrap">${r && r.ask ? '호가 중간' : '기준'} ${eok(ref)}</span>` : ''} ${ref && !(r && r.ask) ? `<span style="font-size:var(--fs-note);color:var(--ink-3);white-space:nowrap">· ${dot('--accent')}급매 ${dot('--up2')}기준+3%↑</span>` : ''}${tmp ? ` · <span style="color:var(--ink-2);border-bottom:1.5px dotted var(--ink-3);white-space:nowrap">임시 기준 ${eok(tmp.v)}</span>` : ''}`;
   if (vals.length) {
     const AX = niceAx(Math.min(...vals) * 0.995, Math.max(...vals) * 1.005), lo = AX.lo, hi = AX.hi, y = (v) => T + (H - T - B) * (1 - (v - lo) / ((hi - lo) || 1));
     AX.ticks.forEach(t => { el('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: 'var(--line)' }, svg); txt(svg, L - 4, y(t) + 3, eokT(t), 'end'); });
