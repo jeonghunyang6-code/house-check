@@ -24,6 +24,21 @@ def _aligned(raw):
             out[a] = arr
     return out
 d["v2_e6"] = {"q": qs, "s": _aligned(d.pop("v2_q84", None)), "s59": _aligned(d.pop("v2_q59", None))}
+# 관심 목록 작은 그래프 대체(extract v2_q59x): 59㎡ 시계열이 없는 단지 → [면적군, 최근 8분기]. 59·60 이 2분기+면 그것, 아니면 61~74㎡ 중
+# 값 있는 분기가 가장 많은 면적군(같으면 59 에 가까운 것). 한 면적군만 써서 추이가 섞이지 않게. 2분기 미만이면 뺀다
+def _x59(rows, have, q8):
+    by = {}
+    for r in rows or []:
+        if r["s"] not in have and r["q"] in q8:
+            by.setdefault(r["s"], {}).setdefault(r["ag"], {})[r["q"]] = r["p"]
+    out = {}
+    for s, ags in by.items():
+        ag = max(ags, key=lambda a: (a == 59 and len(ags[a]) >= 2, len(ags[a]), -abs(a - 59)))
+        arr = [round(ags[ag][q]) if q in ags[ag] else None for q in q8]
+        if sum(x is not None for x in arr) >= 2:
+            out[s] = [ag, arr]
+    return out
+d["v2_e6"]["x59"] = _x59(d.pop("v2_q59x", None), d["v2_e6"]["s59"], qs[-8:])
 # 2026-10-25 크기 줄이기: 후보 행의 이름·동은 v2_info 에 있으면 비우고(화면이 채움), 참·거짓은 1·0, 갈아타기 목표 이름도 v2_info 에 있으면 비움
 _info = d.get("v2_info", {})
 d["cand"] = [[None if (k in (0, 2) and r[23] in _info) else (1 if v is True else 0 if v is False else v) for k, v in enumerate(r)] for r in d.get("cand", [])]

@@ -221,6 +221,11 @@ for r in select(db, """SELECT coalesce(apt_seq, pc_seq) s, to_char(contract_date
 out['v2_qr'] = {k: sorted(v) for k, v in _qr.items()}   # 단지 → 분양권·입주권으로 채운 분기
 out['v2_q84'] = e6
 out['v2_q59'] = _e59
+# 관심 목록 작은 그래프 대체(2026-12-11 사용자: '추이만 보면 되니 59가 없으면 24~29평 값으로'). 최근 8분기(2024Q4~, DB 안)
+# 59·60㎡ 와 전용 61~74㎡(공급 약 25~29평) 면적군별 분기 중앙가. build_v2 가 59㎡ 시계열이 없는 단지만 골라 넣는다. E6 격차·상승률 계산엔 안 씀
+out['v2_q59x'] = select(db, """SELECT apt_seq s, CASE WHEN area_group IN (59, 60) THEN 59 ELSE area_group END ag,
+  substr(contract_month,1,4)||'Q'||((substr(contract_month,5,2)::int-1)/3+1) q, percentile_cont(0.5) WITHIN GROUP (ORDER BY price_10k) p FROM deals
+  WHERE NOT is_cancelled AND deal_type = '중개' AND floor IS DISTINCT FROM 1 AND area_group BETWEEN 59 AND 74 AND contract_month >= '202410' GROUP BY 1, 2, 3""")
 out['e6_names'] = select(db, "SELECT apt_seq, apt_name, region_code, umd_name FROM complexes")
 # E6 서버 계산 갈아타기 목표 후보 (e6_targets, jobs/gap.py)
 out['e6_targets'] = select(db, "SELECT apt_seq, rank, target_seq, ratio_now, gap_pct, dist_m FROM e6_targets ORDER BY apt_seq, rank")
