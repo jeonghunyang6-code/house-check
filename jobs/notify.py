@@ -3,6 +3,7 @@
     python -m jobs.notify daily     # 매일 수집(daily-snapshot) 끝난 뒤: 관심 단지 새 실거래(급매·신고가 표시). 없으면 안 보냄
     python -m jobs.notify weekly    # 금요일 19시: 서울·경기·수도권 주간 매매 변동, 관심 단지 이번 주 거래, 정책 후보
     python -m jobs.notify test      # 연결 확인 한 줄
+    python -m jobs.notify apt       # 아직 안 알린 청약 공고만(손으로 한 번)
     (daily 에는 새 청약 공고도: jobs/presale.py --recent 가 05:23 에 받은 공고 중 처음 보는 것, 2026-12-11 사용자)
     python -m jobs.notify flowask   # 토요일 오전: 흐름 칸 대장 단지 호가 저장할 때(마지막 저장 12일+ 곳이 있을 때만) — ask_remind.yml
 
@@ -216,6 +217,17 @@ def mark_ops(db: Db, at: str | None) -> None:
         db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(OPS_SEEN)}, to_jsonb({lit(at)}::text)) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
 
 
+def apt_only(db: Db, apt_out: list) -> str | None:
+    """청약 공고만 한 번(notify.yml mode apt — 2026-12-12 사용자: 알림 켤 때 '알림 끝' 처리한 지금 열린 공고도 한 번 받기.
+    운영 DB 에서 그 공고들 tg_sent 를 비운 뒤 돌린다). 보낸 뒤 daily 와 같이 tg_sent."""
+    ap, hs = apt_new(db)
+    apt_out.extend(hs)
+    if not ap:
+        return None
+    url = site(db)
+    return "\n".join(apt_lines(ap, watch(db), my_area(db), datetime.now(KST).date()) + ([f"\n{url}"] if url else []))
+
+
 def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None) -> str | None:
     seqs = watch(db)
     rows, mb, rd = deals(db, seqs, 1), db_mb(db), redev_changes(db, seqs)
@@ -400,7 +412,7 @@ def jeonse_lines(db: Db, seqs: list[str], names: dict[str, str], today, save: bo
         if o is not None and r["ratio"] is not None and abs(r["ratio"] - o) >= RATIO_MOVE:
             sig.append(f"{'📈' if r['ratio'] > o else '📉'} 4주 전 {o:.0f}% → {r['ratio']:.0f}%")
         if r["rr"]:
-            sig.append(f"🚨 역전세: 지금 {eok(r['jeonse_10k'])} < 2년 전 {eok(r['j24'])} · 대비금 {eok(r['rs'])}")
+            sig.append(f"🚨 역전세: 지금 {eok(r['jeonse_10k'])} &lt; 2년 전 {eok(r['j24'])} · 대비금 {eok(r['rs'])}")
         if sig:
             out.append(f"▪️ <b>{html.escape(names.get(s, s))}</b> {r['ag']}㎡ · " + " · ".join(sig))
     return out
@@ -597,7 +609,7 @@ def weekly(db: Db, save: bool = True) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["daily", "weekly", "test", "ops", "flowask"])
+    ap.add_argument("mode", choices=["daily", "weekly", "test", "ops", "flowask", "apt"])
     ap.add_argument("--db", choices=["api", "psql"])
     ap.add_argument("--dry", action="store_true", help="보내지 않고 글만 출력")
     a = ap.parse_args(argv)
@@ -610,9 +622,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         ops_at: list = []
         apt_hs: list = []
-        text = {"daily": lambda d: daily(d, ops_at, apt_hs), "weekly": lambda d: weekly(d, save=not a.dry), "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask}[a.mode](db)
+        text = {"daily": lambda d: daily(d, ops_at, apt_hs), "weekly": lambda d: weekly(d, save=not a.dry), "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask,
+                "apt": lambda d: apt_only(d, apt_hs)}[a.mode](db)
         if not text:
             print("  보낼 것 없음")
+            if a.mode == "apt" and not a.dry:
+                mark_apt(db, apt_hs)
             if a.mode == "daily" and not a.dry:
                 mark_redev(db)   # 관심 단지 근처 변화가 없으면 먼 구역 변화도 '알림 끝'
                 mark_ops(db, ops_at[0] if ops_at else None)
@@ -623,6 +638,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         got = T.send(db, text, force=a.mode == 'test')
         print(f"  {a.mode}: {got} ({len(text)}자)")
+        if got == "sent" and a.mode == "apt":
+            mark_apt(db, apt_hs)
         if got == "sent" and a.mode == "daily":
             mark_ops(db, ops_at[0] if ops_at else None)
             mark_apt(db, apt_hs)   # 보낸 뒤에만(조용한 시간에 막히면 다음 날 다시)

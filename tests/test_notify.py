@@ -189,3 +189,26 @@ def test_daily_apt_only_and_mark_after_send(monkeypatch):
     assert N.main(["daily"]) == 0 and marked == [["1", "9"]]
     monkeypatch.setattr(N, "apt_new", lambda db: ([], ["9"]))   # 알릴 게 없으면 넘긴 것(임대·끝난 공고)만 '알림 끝'
     assert N.main(["daily"]) == 0 and marked[-1] == ["9"]
+
+    # mode apt: 청약만 보내고, 보낸 뒤에만 '알림 끝'
+    monkeypatch.setattr(N, "apt_new", lambda db: ([_apt()], ["1"]))
+    sent = []
+    monkeypatch.setattr(N.T, "send", lambda db, text, force=False: sent.append(text) or "sent")
+    assert N.main(["apt"]) == 0 and sent[-1].startswith("🏢 <b>새 청약 공고 1건</b>") and "관심 단지" not in sent[-1] and marked[-1] == ["1"]
+
+
+def test_safe_html_and_line_chunks():
+    """2026-12-11 금요일 주간 요약이 HTTP 400: 역전세 줄의 '지금 4억 < 2년 전' 이 태그로 읽힘."""
+    assert T.safe("🚨 지금 4억 < 2년 전 · <b>굵게</b> R&D &amp; <a href=\"https://x\">링크</a>") == \
+        "🚨 지금 4억 &lt; 2년 전 · <b>굵게</b> R&amp;D &amp; <a href=\"https://x\">링크</a>"
+    lines = ["<b>" + "가" * 30 + "</b>"] * 300
+    cs = T.chunks("\n".join(lines))
+    assert len(cs) > 1 and all(len(c) <= 3900 and c.count("<b>") == c.count("</b>") for c in cs)
+    assert "\n".join(cs) == "\n".join(lines)
+    assert T.chunks("a" * 8000) == ["a" * 3900, "a" * 3900, "a" * 200]
+
+
+def test_weekly_jeonse_line_has_no_raw_lt():
+    import re
+    src = open(N.__file__, encoding="utf-8").read()
+    assert not re.search(r'sig\.append\(f"[^"]* < ', src)
