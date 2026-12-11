@@ -2329,9 +2329,8 @@ $('#askSave').addEventListener('click', () => {
   const raw = $('#askPaste').value.trim(); if (!raw) return;
   let d; try { d = JSON.parse(raw); } catch (e) { d = parseLines(raw); }
   if (!askItems(d).length) { $('#askMsg').textContent = '매물을 찾지 못했습니다. 네이버 부동산 단지 화면에서 버튼을 다시 눌러 주세요.'; return; }
-  const seq = (d.no && NMAP[String(d.no)]) || nameSeq(d.nm) || dSeq, msg = saveAsk(d, seq); if (!msg) return;   // 처음 보는 단지 번호는 이름으로, 안 되면 지금 고른 단지로
-  $('#askMsg').textContent = msg; $('#askPaste').value = '';
-  if (seq !== dSeq) { dSeq = seq; drawDaily(); } else drawAsks();
+  const seq = (d.no && NMAP[String(d.no)]) || nameSeq(d.nm) || dSeq;   // 처음 보는 단지 번호는 이름으로, 안 되면 지금 고른 단지로
+  $('#askPaste').value = ''; askSaveTo(d, seq);   // 2026-12-11: 가격이 그 단지 시세와 크게 다르면 저장 전에 물음
 });
 /* 네이버 단지 이름 → 우리 단지(이름·K-apt 이름 띄어쓰기 무시, 관심 단지 먼저, 하나로 정해질 때만) */
 function nameSeq(nm) {   // 네이버가 차수를 묶은 이름('현대1,2차')은 앞 차수('현대1차')로도 찾는다(2026-11-30 압구정)
@@ -2340,7 +2339,10 @@ function nameSeq(nm) {   // 네이버가 차수를 묶은 이름('현대1,2차')
 }
 function nameSeq1(q) {
   if (q.length < 3) { const ex = [...new Set([...flowRep(), ...watch])].filter(x => cxName(x).replace(/[\s()·.\-]/g, '').toLowerCase() === q); return ex.length === 1 ? ex[0] : null; }   // '은마'처럼 짧은 이름은 대장·관심 단지와 똑같을 때만
-  const hit = searchList().filter(([seq]) => { const n = (cxName(seq) + ' ' + ((SR[seq] || {}).n || '')).replace(/[\s()·.\-]/g, '').toLowerCase(); return n.includes(q) || q.includes(cxName(seq).replace(/[\s()·.\-]/g, '').toLowerCase()); }).map(x => x[0]);
+  // 2026-12-11: 네이버 '강동밀레니얼중흥S클래스' 안에 남양주 '중흥S클래스' 이름이 통째로 들어 있어 둘 다 걸림 → 우리 이름이 네이버 이름을 다 담는 단지 먼저
+  const nz = (seq) => (cxName(seq) + ' ' + ((SR[seq] || {}).n || '')).replace(/[\s()·.\-]/g, '').toLowerCase();
+  const strong = searchList().filter(([seq]) => nz(seq).includes(q)).map(x => x[0]);
+  const hit = strong.length ? strong : searchList().filter(([seq]) => q.includes(cxName(seq).replace(/[\s()·.\-]/g, '').toLowerCase())).map(x => x[0]);
   const w = hit.filter(s => watch.has(s) || flowRep().includes(s)); return w.length === 1 ? w[0] : hit.length === 1 ? hit[0] : null;   // 관심 단지·흐름 칸 대장 단지 먼저
 }
 /* 네이버 새 부동산(fin.land) 단지 매물 화면 주소(2026-11-30 사용자: 옛 new.land 는 없어질 예정). 새 화면은 단지를 주소 layer= 에
@@ -2631,19 +2633,35 @@ function drawSvg(seq, sel = '#dMap', lgSel = '#dMapLg', then = () => { if (dSeq 
 }
 $('#dSel').addEventListener('change', () => { dSeq = $('#dSel').value; drawDaily(); });
 $('#dMapType').addEventListener('click', () => { const M = window.naver && naver.maps; if (!M || !NMAPS.map) return; NMAPS.sat = !NMAPS.sat; NMAPS.map.setMapTypeId(NMAPS.sat ? M.MapTypeId.HYBRID : M.MapTypeId.NORMAL); $('#dMapType').textContent = NMAPS.sat ? '일반' : '위성'; });
+/* 2026-12-11 사용자: 강동밀레니얼중흥S클래스 호가가 이름만 같은 남양주 '중흥S클래스'에 저장됨(호가 21억 vs 시세 3.4억).
+   저장 전에 고른 단지의 면적별 시세와 같은 면적 호가 중앙값을 견줘 🔧 0.6배 밑·1.7배 위면 다른 단지로 보고 묻는다
+   (12-11 저장 호가 28곳 실측: 맞는 단지는 0.87~1.23배, 잘못 들어간 곳 6.25배). 시세 없는 단지는 검사 못 함 */
+function askOdd(items, seq) {
+  let best = null;
+  (CANDBY[seq] || []).filter(r => r.ref).forEach(r => { const ps = items.filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - r.ag) <= 1).map(x => x.p);
+    if (ps.length && (!best || ps.length > best.n)) best = { k: askMid(ps) / r.ref, n: ps.length, ag: r.ag, ref: r.ref, mid: askMid(ps) }; });
+  return best && (best.k > 1.7 || best.k < 0.6) ? best : null;
+}
+const where = (s) => { const i = INFO[s] || srInfo(s); return [i[2], rn(i[1])].filter(Boolean).join(' · '); };   // 고르기 창: 같은 이름 단지가 여럿(중흥S클래스 19곳)이라 동네를 붙임
+/* 정해진 단지가 맞는지 보고 저장, 아니면 고르기 창. 붙여넣기·북마크 공통 */
+function askSaveTo(d, seq) {
+  const odd = seq && askOdd(askItems(d), seq);
+  if (seq && !odd) { const msg = saveAsk(d, seq); dSeq = seq; drawDaily(); $('#askMsg').textContent = msg || ''; toast(msg ? '✅ ' + msg : '매물을 읽지 못했습니다'); return; }
+  askPick(d, odd ? `<b class="up">⚠️ ${cxName(seq)} (${where(seq)}) 시세와 안 맞아요</b> · ${odd.ag}㎡ 호가 ${eok(odd.mid)} / 시세 ${eok(odd.ref)}` : '', seq);
+}
 /* 북마크 '호가 저장'이 사이트를 #ask=… 로 열면 바로 저장. 단지를 못 정하면 상세 탭에서 고르게 */
 function importAskHash() {
   if (!location.hash.startsWith('#ask=')) return;
   let d; try { d = JSON.parse(decodeURIComponent(location.hash.slice(5))); } catch (e) { return; }
   history.replaceState(null, '', location.pathname + location.search);
   go('daily');
-  const seq = (d.no && NMAP[String(d.no)]) || nameSeq(d.nm);
-  if (seq) { const msg = saveAsk(d, seq); dSeq = seq; drawDaily(); $('#askMsg').textContent = msg || ''; toast(msg ? '✅ ' + msg : '매물을 읽지 못했습니다'); return; }
-  // 처음 보는 단지: 이름이 비슷한 단지 + 관심 단지 중에서 고르기
-  const q = (d.nm || '').replace(/\s+/g, '').replace(/(\d+)(?:,\d+)+차/, '$1차'), cands = [...new Set([...searchList().filter(([, t]) => q && (t.includes(q.slice(0, 4)))).map(x => x[0]).slice(0, 8), ...flowRep(), ...watch])];
+  askSaveTo(d, (d.no && NMAP[String(d.no)]) || nameSeq(d.nm));
+}
+function askPick(d, warn, bad) {   // 처음 보는 단지·가격이 안 맞는 단지: 이름이 비슷한 단지 + 관심 단지 중에서 고르기
+  const q = (d.nm || '').replace(/\s+/g, '').replace(/(\d+)(?:,\d+)+차/, '$1차'), cands = [...new Set([...searchList().filter(([, t]) => q && (t.includes(q.slice(0, 4)))).map(x => x[0]).slice(0, 8), ...flowRep(), ...watch])].filter(s => s !== bad);
   const box = $('#askPick'); box.hidden = false;
-  box.innerHTML = `<b>이 호가는 어느 단지인가요?</b><span class="muted">네이버: ${d.nm || '이름 없음'}${d.no ? ' (' + d.no + ')' : ''} · 매물 ${askItems(d).length}개</span>
-    <select id="askPickSel" class="icon-btn" style="width:100%;text-align:left"><option value="">단지를 고르세요</option>${cands.map(s => `<option value="${s}">${cxName(s)}</option>`).join('')}</select>
+  box.innerHTML = `${warn ? `<span>${warn}</span>` : ''}<b>이 호가는 어느 단지인가요?</b><span class="muted">네이버: ${d.nm || '이름 없음'}${d.no ? ' (' + d.no + ')' : ''} · 매물 ${askItems(d).length}개</span>
+    <select id="askPickSel" class="icon-btn" style="width:100%;text-align:left"><option value="">단지를 고르세요</option>${cands.map(s => `<option value="${s}">${cxName(s)} · ${where(s)}</option>`).join('')}</select>
     <button type="button" class="more" id="askPickGo" disabled>이 단지로 저장</button>`;   // 2026-11-30: 첫 칸이 관심 단지라 그대로 누르면 다른 단지에 저장될 뻔함 → 고르기 전엔 막음
   $('#askPickSel').addEventListener('change', (e) => { $('#askPickGo').disabled = !e.target.value; });
   $('#askPickGo').addEventListener('click', () => { const s = $('#askPickSel').value; if (!s) return; const msg = saveAsk(d, s); box.hidden = true; dSeq = s; drawDaily(); $('#askMsg').textContent = msg || ''; toast(msg ? '✅ ' + msg : '저장 실패'); });
