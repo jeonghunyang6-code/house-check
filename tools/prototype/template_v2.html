@@ -1643,12 +1643,14 @@ function drawApt() {
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sgg = (a) => { const t = (a || '').split(/\s+/); return t[1] && /시$/.test(t[1]) && t[2] && /구$/.test(t[2]) ? t[1] + ' ' + t[2] : t[1] || ''; };
   const mine = [...new Set([...watch].map(s => rn(infoOf(s)[1] || (main(s) || {}).rc)).filter(Boolean))];
-  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15] }))
+  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15], cs: x[16], ce: x[17] }))
     .map(r => ({ ...r, star: !!r.g && mine.some(m => m === r.g || m.startsWith(r.g + ' ') || r.g.startsWith(m + ' ')) }))
     .filter(r => aptF === 'lfe' ? r.lf > 0 : aptF === 'mine' ? r.star : true);
   const row = (r) => { const pa = AREA === '84' ? '84' : '59', ob = pa === '84' ? '59' : '84', p = pa === '84' ? r.p84 : r.p59, alt = !p && (pa === '84' ? r.p59 : r.p84);
-    const next = [r.ss && r.se >= today ? r.ss : null, r.rs && r.re >= today ? r.rs : null].filter(Boolean)[0];
-    const sched = [r.ss ? `특공 ${md(r.ss)}${r.se && r.se !== r.ss ? '~' + md(r.se).slice(-2) : ''}` : '', r.rs ? `1순위 ${md(r.rs)}` : '', r.w ? `발표 ${md(r.w)}` : ''].filter(Boolean).join(' · ');
+    const next = [r.ss && r.se >= today ? r.ss : null, !r.ss && r.cs && r.ce >= today ? r.cs : null, r.rs && r.re >= today ? r.rs : null].filter(Boolean)[0];
+    // 공공분양(국민)은 특공 접수 날짜 칸이 비어 있는 공고가 많음(2026-12-11 실제 응답) → 그땐 청약 접수 전체 기간(RCEPT)을 보여 줌
+    const rng = (a, b) => `${md(a)}${b && b !== a ? '~' + (b.slice(0, 7) === a.slice(0, 7) ? md(b).slice(-2) : md(b)) : ''}`;
+    const sched = [r.ss ? `특공 ${rng(r.ss, r.se)}` : r.cs ? `접수 ${rng(r.cs, r.ce)}` : '', r.rs ? `1순위 ${md(r.rs)}` : '', r.w ? `발표 ${md(r.w)}` : ''].filter(Boolean).join(' · ');
     const nm = r.u && /^https:\/\/(www\.)?applyhome\.co\.kr\//.test(r.u) ? `<a href="${esc(r.u)}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(r.nm)} ↗</a>` : esc(r.nm);
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:4px">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px;min-width:0">${nm}</b><b class="num" style="white-space:nowrap">${p ? eok(p) : `<span class="muted" style="font-weight:500;font-size:12px">${alt ? ob + '형 ' + eok(alt) : pa + '형 없음'}</span>`}</b></div>
