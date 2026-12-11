@@ -1146,6 +1146,8 @@ const srNote = (x, seq) => { const l = seq && lastPx(seq); if (l) return `최근
 const light = (seq) => !CXS[seq] && !main(seq) && !!SR[seq];
 function cxName(seq) { return (CXS[seq] && CXS[seq].name) || (INFO[seq] && INFO[seq][0]) || (main(seq) || {}).name || (SR[seq] && srName(SR[seq])) || (typeof E6NM !== 'undefined' && E6NM[seq]) || seq; }
 function cxRef(seq) { return useFull(seq) ? CXS[seq].C : (main(seq) || {}).ref; }
+/* 2026-12-11 사용자(강동밀레니얼): 고른 평형 행이 없으면 cxRef 는 다른 평형(47㎡) 시세라 59㎡ 호가와 견주면 +48% 처럼 틀림 → 호가 비교는 같은 평형 시세만 */
+const askRef = (seq) => areaRow(seq) || useFull(seq) ? cxRef(seq) : null;
 const E6 = D.v2_e6 || { q: [], s: {}, s59: {} };
 const qser = (seq) => (AREA === '84' ? E6.s : E6.s59 || {})[seq] || null;   // 고른 평형의 분기 중앙가 20분기
 function q1y(seq) {   // 최근 분기 vs 4분기 전 (둘 다 값이 있을 때)
@@ -1467,7 +1469,7 @@ function drawRival(seq) {
       return `<tr>${td(`<b>${escA(nm(n))}</b><br><span class="muted" style="font-size:10.5px">${half(h)} ${nr}건 · 이 단지 ${nm2}건</span>`, 0)}${td(pct(u), 1)}${td(`<b>${pct(w)}</b>`, 1)}${td(`${d > 0 ? '+' : ''}${d.toFixed(1)}%p`, 1, d > 1 ? 'up' : d < -1 ? 'dn' : '')}</tr>`; }).join('') + '</table>';
 }
 function priceHtml(seq) {
-  const ref = cxRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA;
+  const ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA;
   if (!ref) return '';
   const A = store.get('v2-naver', {})[seq] || {}, dates = Object.keys(A).sort(), last = dates[dates.length - 1];
   const sale = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p).sort((a, b) => a - b) : [];
@@ -2370,7 +2372,7 @@ function askLadder(seq) {   // ① 호가 매물 맨 위: 저장 매물 하나�
 }
 function drawAsks() {
   $('#askLadder').innerHTML = askLadder(dSeq);
-  { const A0 = store.get('v2-naver', {})[dSeq] || {}, ds0 = Object.keys(A0).sort(), r0 = areaRow(dSeq), ag0 = r0 ? r0.ag : +AREA, ref0 = cxRef(dSeq);   // 2026-12-02 사용자(리치고 '층별 적정 호가' 참고)
+  { const A0 = store.get('v2-naver', {})[dSeq] || {}, ds0 = Object.keys(A0).sort(), r0 = areaRow(dSeq), ag0 = r0 ? r0.ag : +AREA, ref0 = askRef(dSeq);   // 2026-12-02 사용자(리치고 '층별 적정 호가' 참고)
     const band = (x) => { const f = String(x.fl || ''), t = +x.tot || 0; if (/^[저중고]$/.test(f)) return f; if (/^\d+$/.test(f) && t) { const q = +f / t; return q <= 1 / 3 ? '저' : q <= 2 / 3 ? '중' : '고'; } return null; };
     const L0 = ds0[ds0.length - 1], E0 = [...ds0].reverse().find(d => (new Date(L0) - new Date(d)) / 864e5 >= 21);
     const now = L0 ? askUniq(A0[L0], ag0) : [], old = E0 ? askUniq(A0[E0], ag0) : [], B = ['저', '중', '고'].map(b => [b, now.filter(x => band(x) === b).map(x => x.p), old.filter(x => band(x) === b).map(x => x.p)]).filter(x => x[1].length);
@@ -2381,7 +2383,7 @@ function drawAsks() {
       + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 쪽 호가 3개 가운데 값 · 매물 적으면 흔들림 🔧</p></details>' : ''; }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
   { const no = Object.keys(NMAP).find(k => NMAP[k] === dSeq), nm = (cxName(dSeq) || '').replace(/\(.*\)$/, '');   // 2026-11-30 사용자: 흐름 칸 '열기'처럼 상세 탭에서도 네이버 매물 바로(번호를 알면 새 부동산 단지 화면, 모르면 검색)
     $('#askOpen').href = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 아파트')}`; }
-  const A = store.get('v2-naver', {})[dSeq] || {}, dates = Object.keys(A).sort(), ref = cxRef(dSeq), r = areaRow(dSeq), ag = r ? r.ag : +AREA;
+  const A = store.get('v2-naver', {})[dSeq] || {}, dates = Object.keys(A).sort(), ref = askRef(dSeq), r = areaRow(dSeq), ag = r ? r.ag : +AREA;
   const inArea = (x) => x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1;
   const snap = (d) => (A[d] || []).filter(inArea), last = dates[dates.length - 1], now = last ? snap(last) : [], prevD = dates[dates.length - 2];
   const sale = now.filter(x => x.t === '매매').sort((a, b) => a.p - b.p), jeon = now.filter(x => x.t === '전세').sort((a, b) => a.p - b.p);
@@ -2464,7 +2466,7 @@ function drawAsks() {
   const pn = prevD ? snap(prevD).filter(x => x.t === '매매').length : null, gm = gap(med(sale));
   $('#askSum').innerHTML = !now.length ? '' : `
     <div class="kpi"><span class="k">매매 매물</span><span class="v">${sale.length}개</span><span class="d">${pn == null ? '지난 기록 없음' : `${prevD.slice(5).replace('-', '.')} 대비 ${sale.length - pn >= 0 ? '+' : ''}${sale.length - pn}개`}${jeon.length ? `<br>전세 ${jeon.length}개` : ''}</span></div>
-    <div class="kpi"><span class="k">중간 호가 <span class="pill ${cl(gm)}">${gm == null ? '–' : sgn(gm, 1)}</span></span><span class="v">${sale.length ? eok(med(sale)) : '–'}</span><span class="d">최저 ${sale.length ? eok(sale[0].p) : '–'} · 기준 ${eok(ref)}</span></div>
+    <div class="kpi"><span class="k">중간 호가 <span class="pill ${cl(gm)}">${gm == null ? '–' : sgn(gm, 1)}</span></span><span class="v">${sale.length ? eok(med(sale)) : '–'}</span><span class="d">최저 ${sale.length ? eok(sale[0].p) : '–'} · ${ref ? '기준 ' + eok(ref) : ag + '㎡ 시세 없음'}</span></div>
 `;   // 2026-11-22: 전세 매물 칸은 매매 칸 아래 줄로(세 칸이면 휴대폰에서 한 칸만 남음)
   /* 지난 저장 대비 매물 변화(2026-11-11 사용자 요청 시안): 같은 동·전체 층·층 구간(저·중·고)·전용(정수 ㎡) = 같은 매물로 본다.
      향은 중개사마다 달리 적고(남향↔남동향), 층은 숫자·저중고가 섞여서 뺌/묶음(그라시움 11/06→11/09 실제 기록으로 확인: 향·층 그대로면 새 15·빠짐 12, 묶으면 새 5·빠짐 2).
