@@ -34,3 +34,28 @@ def test_apt_card_uses_only_applyhome_links():
     body = t[t.index("function drawApt()"):t.index("watchChanged.push(drawApt)")]
     assert re.search(r"applyhome\\\.co\\\.kr", body)
     assert "rel=\"noopener noreferrer\"" in body
+
+
+def test_extract_apt_query_on_postgres():
+    """extract.py v2_apt 를 실제 psql 경로(rows_json 로 감쌈)로 돌림. 2026-12-11: 칸 별칭 't' 가 바깥 별칭과 겹쳐 행 대신 글자가 와서 빈 목록이 배포됨."""
+    import os
+    url = os.environ.get("HC_TEST_PG_URL")
+    if not url:
+        return
+    from collector.db import PsqlDb, select
+    root = Path(__file__).resolve().parents[1]
+    db = PsqlDb(url)
+    db.query("DROP TABLE IF EXISTS presale CASCADE;" + (root / "db/migrations/0034_presale.sql").read_text(encoding="utf-8").split("ALTER TABLE complex_metrics")[0])
+    db.query((root / "db/migrations/0095_presale_schedule.sql").read_text(encoding="utf-8"))
+    db.query("ALTER TABLE presale ADD COLUMN IF NOT EXISTS price84_10k INTEGER;"
+             "INSERT INTO presale (house_no, name, address, households, move_in_ym, notice_date, updated, sched_at, dtl_type, rent_type, rcept_start, rcept_end, url) VALUES "
+             "('1', '가', '경기도 하남시 천현동', 10, '202901', current_date, current_date, current_date, '국민', '분양주택', current_date, current_date + 3, 'https://www.applyhome.co.kr/x'),"
+             "('2', '나', '경기도 하남시', 10, '202901', current_date, current_date, current_date, '민영', '분양전환 가능임대', current_date, current_date + 3, NULL),"
+             "('3', '다', '서울특별시 강동구', 10, '202901', current_date - 60, current_date, current_date, '민영', '분양주택', current_date - 50, current_date - 45, NULL);")
+    src = (root / "tools/prototype/extract.py").read_text(encoding="utf-8")
+    code = src[src.index("    out['v2_apt'] = ["):src.index("except Exception as e:   # 0095")]
+    code = "\n".join(line[4:] if line.startswith("    ") else line for line in code.splitlines())
+    out: dict = {}
+    exec(code, {"select": select, "db": db, "out": out})
+    assert [r[:4] for r in out["v2_apt"]] == [["1", "가", "경기도 하남시 천현동", "국민"]]   # 임대·접수 끝난 공고는 빠짐
+    db.query("DROP TABLE presale CASCADE;")
