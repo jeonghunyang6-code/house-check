@@ -119,7 +119,7 @@ def official_check(db: Db, today) -> None:
     if not rows:
         return
     items, errs = O.fetch()   # 정책브리핑 RSS(2026-11 중단, FEEDS 비어 있음)
-    if any(r["kind"] == "대출" for r in rows):   # 2026-12-11: 금융위 보도자료 목록으로 대출 정책 공식 확인
+    if O.FSC_ON and any(r["kind"] == "대출" for r in rows):   # 2026-12-11: 금융위 보도자료 목록으로 대출 정책 공식 확인(검증 전 꺼 둠)
         more, e2 = O.fetch_lists()
         items, errs = items + more, errs + e2
     print(f"  공식 보도자료 {len(items)}건" + (f", 못 받은 피드 {len(errs)}: " + "; ".join(errs) if errs else ""))
