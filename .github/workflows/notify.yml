@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily | weekly | test | ops(실패 목록 보기만)"
+        description: "daily | weekly | test | ops(실패 목록 보기만) | apt(아직 안 알린 청약 공고만)"
         default: "test"
 
 permissions:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -65,6 +66,26 @@ def chat_id(db: Db, opener=urllib.request.urlopen) -> str | None:
     return cid
 
 
+_TAG = re.compile(r"<(?!/?(?:b|i|u|s|a|code|pre)\b)")
+_AMP = re.compile(r"&(?!(?:amp|lt|gt|quot|#\d+);)")
+
+
+def safe(text: str) -> str:
+    """parse_mode HTML 이 받는 꼴로: 태그가 아닌 '<'·'&' 는 글자로. 하나만 섞여도 메시지 전체가 400 으로 안 감(2026-12-11 주간 요약 '지금 4억 < 2년 전')."""
+    return _TAG.sub("&lt;", _AMP.sub("&amp;", text))
+
+
+def chunks(text: str, n: int = 3900) -> list[str]:
+    """한 메시지 4096자 제한. 줄 경계에서 자름(태그 중간에서 잘리면 400)."""
+    out = []
+    while len(text) > n:
+        cut = text.rfind("\n", 0, n)
+        cut = cut if cut > 0 else n
+        out.append(text[:cut])
+        text = text[cut:].lstrip("\n")
+    return out + ([text] if text else [])
+
+
 def send(db: Db, text: str, opener=urllib.request.urlopen, now: datetime | None = None, force: bool = False) -> str:
     """보냈으면 'sent', 아니면 이유('off'·'quiet'·'no_chat'). force = 사람이 직접 누른 시험은 조용한 시간에도."""
     if not enabled():
@@ -74,6 +95,6 @@ def send(db: Db, text: str, opener=urllib.request.urlopen, now: datetime | None 
     cid = chat_id(db, opener)
     if not cid:
         return "no_chat"
-    for i in range(0, len(text), 3900):   # 한 메시지 4096자 제한
-        _call("sendMessage", {"chat_id": cid, "text": text[i:i + 3900], "parse_mode": "HTML", "disable_web_page_preview": "true"}, opener)
+    for c in chunks(safe(text)):
+        _call("sendMessage", {"chat_id": cid, "text": c, "parse_mode": "HTML", "disable_web_page_preview": "true"}, opener)
     return "sent"
