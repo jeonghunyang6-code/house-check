@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
 from collector.newtowns import NEWTOWNS, mismatches, presale_rows, presale_sql
-from collector.policy import upcoming
+from collector.policy import UPCOMING, upcoming
 from collector.projects import PROJECTS
 from collector.provenance import STALE_DAYS, grade, stale
 
@@ -409,6 +409,10 @@ def check_lines(db: Db, today) -> list[str]:
     old = stale(live, today)
     if old:
         out.append(f"🔎 다시 확인({STALE_DAYS}일 지남): " + ", ".join(f"{html.escape(n)} {c:%m/%d}" for n, c in old[:6]) + (f" 외 {len(old) - 6}곳" if len(old) > 6 else ""))
+    # 2026-12-11: 만료일이 지났는데 UPCOMING 에 남은 일정 = 연장·해제 발표를 policy.py 에 아직 안 넣음(구역이 계속 '지금 유효'로 보임)
+    due = [u for u in UPCOMING if u[0] < today]
+    if due:
+        out.append("📅 정책 일정 지남 → 연장·해제 확인 뒤 collector/policy.py 고치기: " + ", ".join(f"{d:%m/%d} {html.escape(t[:30])}" for d, _, t, _ in due[:4]))
     return out
 
 

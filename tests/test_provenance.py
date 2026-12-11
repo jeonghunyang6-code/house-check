@@ -53,6 +53,35 @@ def test_new_facts_are_cross_checked():
             assert (d, k) in EVENT_MORE and grade((src, *EVENT_MORE[(d, k)][0])) in "BC", (d, k)
 
 
+def test_facts_in_force_are_cross_checked():
+    """2026-12-11: 지금 효력 있는 구역·대출 한도·다가오는 일정은 계산기·LTV·실거주 표시에 바로 쓰여 날짜와 관계없이 B·C 이상."""
+    from collector.policy import LOAN_RULES, SRC_MORE, sources_of
+    today = date.today()
+    for z in ZONES:
+        if z.end is None or z.end >= today:
+            assert grade(sources_of(z.source)) in "BC", z.note
+    assert grade(sources_of(LOAN_RULES["source"])) in "BC"
+    for d, k, title, src in UPCOMING:
+        if d >= today:
+            assert grade(sources_of(src)) in "BC", title
+    for src, (more, checked) in SRC_MORE.items():
+        assert all(URL.match(u) for u in more) and checked <= today, src
+        assert not set(map(outlet, more)) & {outlet(src)}, src        # 같은 언론사를 더하면 교차가 아니다
+
+
+def test_portal_is_not_an_outlet():
+    assert grade(["https://v.daum.net/v/1", "https://www.newsis.com/a"]) == "D"     # 포털 옮김 기사 + 원래 언론사 = 1곳
+    assert grade(["https://v.daum.net/v/1", "https://n.news.naver.com/a"]) == "D"
+
+
+def test_upcoming_matches_zones():
+    """다가오는 토허 만료일은 구역 끝날 또는 구역 설명·사건 제목에 같은 날이 있어야(따로 고쳐 어긋나는 것 막기)."""
+    texts = [z.note for z in ZONES] + [t for _, _, t, _ in EVENTS]
+    for d, k, title, _ in UPCOMING:
+        if k == "토허":
+            assert any(z.end == d for z in ZONES) or any(str(d) in t or f"{d.year}년 말" in t for t in texts), title
+
+
 def test_newtown_fields():
     stages = {"발표", "지구지정", "착공", "입주"}
     for t in NEWTOWNS:
@@ -85,3 +114,5 @@ def test_weekly_check_lines():
     bad = [{**ok[0], "a": "209901"}]
     assert any("2099-01" in x for x in check_lines(_Db(bad), CUTOFF))
     assert any(x.startswith("🔎 다시 확인") for x in check_lines(_Db(ok), date(2027, 6, 1)))   # 90일 넘음
+    assert any(x.startswith("📅 정책 일정 지남") for x in check_lines(_Db(ok), date(2028, 1, 2)))   # UPCOMING 만료일 지남
+    assert not any(x.startswith("📅") for x in check_lines(_Db(ok), CUTOFF))

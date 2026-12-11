@@ -143,6 +143,29 @@ EVENT_MORE: dict[tuple[date, str], tuple[tuple[str, ...], date]] = {
                                   "https://www.intn.co.kr/news/articleView.html?idxno=3000709"), date(2026, 12, 4)),
 }
 
+# 2026-12-11 사용자 '교차검증 강화': 지금 효력 있는 구역(ZONES)·대출 한도(LOAN_RULES)·다가오는 일정(UPCOMING)은 계산기·LTV·실거주 표시에
+# 바로 쓰이므로 날짜와 관계없이 B·C 이상이어야 한다(tests/test_provenance.py). 원래 출처 주소 → (더한 출처들, 확인한 날). 2026-12-11 웹 검색으로 확인
+SRC_MORE: dict[str, tuple[tuple[str, ...], date]] = {
+    S_2021_FOUR: (("https://news.seoul.go.kr/citybuild/archives/512421", "https://seoul.co.kr/news/economy/2021/04/21/20210421500159",
+                   "https://www.newsis.com/view/NISX20210421_0001415230"), date(2026, 12, 11)),   # 서울시 21일 심의·27일 발효
+    S_2025_03: (("https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95090779", "https://www.newsis.com/view/NISX20250319_0003104423",
+                 "https://www.etoday.co.kr/news/view/2453872"), date(2026, 12, 11)),   # 원래 주소는 포털(다음) 옮김 기사
+    S_2023_01: (("https://news.mtn.co.kr/news-detail/2023010315125170669", "https://www.segye.com/newsView/20230103515602"), date(2026, 12, 11)),
+    S_2025_10_REG: (("https://www.seoul.co.kr/news/economy/estate/2025/10/16/20251016001004", "https://www.dt.co.kr/article/12022931",
+                     "https://mobile.newsis.com/view/NISX20251015_0003363935"), date(2026, 12, 11)),   # 규제지역 16일·토허 20일 효력
+    S_2026_06_REG: (("https://www.seoul.co.kr/news/economy/2026/07/01/20260701001005", "https://www.newsis.com/view/NISX20260630_0003689513"),
+                    date(2026, 12, 11)),
+    S_LOAN_1015: (("https://www.mt.co.kr/finance/2025/10/15/2025101507090160110", "https://news.mtn.co.kr/news-detail/2025101507523614845",
+                   "https://www.newsis.com/view/NISX20251015_0003363029"), date(2026, 12, 11)),   # 15억 이하 6억·25억 이하 4억·초과 2억, LTV 40%
+    S_2025_09_GN: (("https://www.newsis.com/view/NISX20250917_0003333383", "https://www.etoday.co.kr/news/view/2507527"), date(2026, 12, 11)),
+    S_2026_09_TOH: (("https://biz.sbs.co.kr/amp/article/20000335207", "https://www.hankyung.com/article/202609171789i"), date(2026, 12, 11)),
+}
+
+
+def sources_of(src: str) -> tuple[str, ...]:
+    """원래 출처 + SRC_MORE 에 더한 출처."""
+    return (src, *SRC_MORE.get(src, ((), None))[0])
+
 
 # 다가오는 정책 일정(만료·마감). 텔레그램 주간 요약·화면 정책 목록에 D-day 로. 발표가 나면 ZONES·EVENTS 를 고치고 여기서 뺀다(2026-10-25 추가)
 UPCOMING: tuple[tuple[date, str, str, str], ...] = (

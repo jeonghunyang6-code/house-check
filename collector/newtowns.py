@@ -48,6 +48,7 @@ S_3RD_IN = "https://www.etoday.co.kr/news/view/2565309"              # 계양 �
 S_3RD_DL = "https://www.m-i.kr/news/articleView.html?idxno=2015501"  # 왕숙2 입주 2029-02, 교산 2029-06 로 늦춰짐
 S_GMSH = "https://kbthink.com/main/real-estate/government-policy/molit-press/2024/molit-press-241230.html"   # 국토부 보도자료 옮김: 6.7만
 S_GMSH_B = "https://kyeonggi.com/article/20250109580143"
+S_GMSH_C = "https://kpinews.kr/newsView/1065597846313073"   # 2026-12-11 더함(지구계획 승인 고시): kbthink(은행 글)를 언론사로 안 세게 됨
 
 NEWTOWNS: tuple[NewTown, ...] = (
     NewTown("인천계양", ("28245",), "1.7만", "착공", "첫 입주 2026-12(A2·A3블록 1,285가구)", "3기 신도시", S_3RD_IN, 2019,
@@ -59,7 +60,7 @@ NEWTOWNS: tuple[NewTown, ...] = (
     NewTown("고양창릉", ("41281",), "3.8만", "착공", "2029 준공 목표", "3기 신도시", S_3RD_IN, 2019, "창릉", "2027-12", (S_3RD_GB,)),
     NewTown("부천대장", ("41196",), "2만", "착공", "2029 준공 목표", "3기 신도시", S_3RD_IN, 2019, "대장", "2027-11", (S_3RD_GB,)),
     NewTown("광명시흥", ("41210", "41390"), "6.7만", "지구지정", "2024-12-30 지구계획 승인, 입주 일정 확인 못 함", "3기 신도시", S_GMSH, 2024,
-            "광명시흥", None, (S_GMSH_B,)),
+            "광명시흥", None, (S_GMSH_B, S_GMSH_C)),
     NewTown("서울 강서 염창", ("11500",), "0.1만", "발표", "2029 착공 목표", "8·13", S_0813, 2026, more=(S_0813B,)),
     NewTown("남양주 도심(와부)", ("41360",), "2.17만", "발표", "2027 하반기 지구지정, 2030 상반기 착공 목표", "8·13", S_0813, 2026, more=(S_0813B,)),
     NewTown("경기광주 역세권2", ("41610",), "0.45만", "발표", "2030 착공 목표", "8·13", S_0813, 2026, more=(S_0813B,)),
