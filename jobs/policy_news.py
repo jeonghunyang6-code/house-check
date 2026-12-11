@@ -50,6 +50,21 @@ def region_names(codes: list[str]) -> str:
     return ", ".join(REGIONS.get(c, c) for c in codes)
 
 
+def watch_regions(db: Db) -> set[str]:
+    """관심 단지 시군구(단지 번호 앞 5자리). 2026-12-11 사용자: 관심 지역 정책은 알림에서 눈에 띄게. 못 읽으면 빈 집합(알림은 그대로)."""
+    try:
+        from jobs.notify import watch
+        return {s.split("-")[0] for s in watch(db) if "-" in s}
+    except (DbError, KeyError, TypeError, ValueError):
+        return set()
+
+
+def star(codes, wr: set[str]) -> str:
+    """텔레그램 줄 끝 표시. 관심 지역 이름은 텔레그램(사용자 본인)에만 — 로그·GitHub 이슈에는 안 쓴다."""
+    hit = sorted(set(codes or ()) & wr)
+    return f" ⭐관심 지역({html.escape(region_names(hit))})" if hit else ""
+
+
 def save(db: Db, cands: list[P.Cand]) -> list[P.Cand]:
     """후보를 쌓고, 처음 보는(새 알림이 필요한) 것만 돌려준다."""
     if not cands:
@@ -72,7 +87,7 @@ def save(db: Db, cands: list[P.Cand]) -> list[P.Cand]:
 
 def promote(db: Db, today) -> list[dict]:
     """status='new' 후보 중 언론사 AUTO_PRESS 곳·AUTO_DAYS 일 이상이고 제목이 그 종류 기사인 언론사 AUTO_TITLES 곳 이상이면 'auto'(제목도 그 기사에서). 같은 종류 ±SAME 일에 이미 auto·added·removed 가 있으면 건너뜀."""
-    rows = select(db, f"""SELECT kind, first_date::text d, n_press n, articles FROM policy_news p
+    rows = select(db, f"""SELECT kind, first_date::text d, n_press n, articles, regions FROM policy_news p
       WHERE status = 'new' AND known IS NULL AND n_press >= {AUTO_PRESS} AND last_date >= first_date + {AUTO_DAYS - 1}
         AND first_date > {lit(today)}::date - 30
         AND NOT EXISTS (SELECT 1 FROM policy_news o WHERE o.kind = p.kind AND o.status IN ('auto', 'added', 'removed')
@@ -100,12 +115,13 @@ def title_of(t: str | None) -> str:
 
 def official_check(db: Db, today) -> None:
     """'auto' 이고 공식 확인 안 된 최근 2주 줄을 정책브리핑 보도자료와 대조(collector/official.py). 피드를 못 받으면 건너뜀."""
-    if not O.FEEDS:   # 정책브리핑 RSS 중단(2026-11-02 확인) → 공식 확인 꺼짐
-        return
     rows = select(db, f"SELECT kind, first_date::text d FROM policy_news WHERE status = 'auto' AND official IS NULL AND first_date > {lit(today)}::date - 14")
     if not rows:
         return
-    items, errs = O.fetch()
+    items, errs = O.fetch()   # 정책브리핑 RSS(2026-11 중단, FEEDS 비어 있음)
+    if O.FSC_ON and any(r["kind"] == "대출" for r in rows):   # 2026-12-11: 금융위 보도자료 목록으로 대출 정책 공식 확인(검증 전 꺼 둠)
+        more, e2 = O.fetch_lists()
+        items, errs = items + more, errs + e2
     print(f"  공식 보도자료 {len(items)}건" + (f", 못 받은 피드 {len(errs)}: " + "; ".join(errs) if errs else ""))
     for r in rows:
         m = O.match(r["kind"], datetime.fromisoformat(r["d"]).date(), items)
@@ -114,10 +130,11 @@ def official_check(db: Db, today) -> None:
             print(f"   공식 확인 {r['kind']} {r['d']}: {m['t'][:60]}")
 
 
-def auto_msg(rows: list[dict]) -> str:
-    """텔레그램 알림. 'MM/DD 종류' 꼴을 tgreply.js 의 '빼줘' 처리가 읽는다."""
+def auto_msg(rows: list[dict], wr: set[str] = frozenset()) -> str:
+    """텔레그램 알림. 'MM/DD 종류' 꼴을 tgreply.js 의 '빼줘' 처리가 읽는다. 관심 지역이면 ⭐(관심 지역 줄을 먼저)."""
+    rows = sorted(rows, key=lambda r: not star((r.get("regions") or "").split(","), wr))
     return ("<b>📌 정책 자동 추가</b>(언론사 5곳+·이틀 이상 보도)\n" + "\n".join(
-        f"• {r['d'][5:].replace('-', '/')} {r['kind']} · 언론사 {r['n']}곳: {html.escape(r['title'])}" for r in rows)
+        f"• {r['d'][5:].replace('-', '/')} {r['kind']} · 언론사 {r['n']}곳: {html.escape(r['title'])}{star((r.get('regions') or '').split(','), wr)}" for r in rows)
         + "\n틀리면 이 메시지에 답장으로 '빼줘'")
 
 
@@ -146,9 +163,12 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
     print(f"  기사 {len(arts):,}건(가장 오래된 {min((a['pub'] for a in arts), default=today)}), 후보 {len(cands)}건, 새 알림 {len(new)}건")
     for c in cands:
         print(f"   {c.kind} {c.first} 언론사 {len(c.press)} {'이미 있음: ' + c.known[:40] if c.known else ''}")
+    wr = watch_regions(db) if T.enabled() else set()
     if new and T.enabled():
         try:
-            print("  텔레그램:", T.send(db, "<b>새 정책 후보</b>\n" + "\n".join(f"• {c.first} {c.kind} · 언론사 {len(c.press)}곳: {c.titles[0][1][:60]}" for c in new)))
+            new_s = sorted(new, key=lambda c: not star(c.region_codes(), wr))
+            print("  텔레그램:", T.send(db, "<b>새 정책 후보</b>\n" + "\n".join(
+                f"• {c.first} {c.kind} · 언론사 {len(c.press)}곳: {html.escape(c.titles[0][1][:60])}{star(c.region_codes(), wr)}" for c in new_s)))
         except T.TelegramError as e:
             print(f"  텔레그램 실패: {e}", file=sys.stderr)
     if issue_file:
@@ -159,7 +179,7 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
         print("  자동 추가:", ", ".join(f"{r['kind']} {r['d']}" for r in auto))
         if T.enabled():
             try:
-                print("  텔레그램:", T.send(db, auto_msg(auto)))
+                print("  텔레그램:", T.send(db, auto_msg(auto, wr)))
             except T.TelegramError as e:
                 print(f"  텔레그램 실패: {e}", file=sys.stderr)
     official_check(db, today)

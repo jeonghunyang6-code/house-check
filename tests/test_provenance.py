@@ -48,9 +48,9 @@ def test_new_facts_are_cross_checked():
     keys = {(d, k) for d, k, _, _ in EVENTS}
     for (d, k), (more, checked) in EVENT_MORE.items():
         assert (d, k) in keys and all(URL.match(u) for u in more), (d, k)
-    for d, k, _, src in EVENTS:
-        if d >= CUTOFF:
-            assert (d, k) in EVENT_MORE and grade((src, *EVENT_MORE[(d, k)][0])) in "BC", (d, k)
+    from collector.policy import sources_of
+    for d, k, _, src in EVENTS:   # 2026-12-11: 정책 사건은 날짜와 관계없이 모두 B·C(옛 사건 보강 끝)
+        assert grade((*sources_of(src), *EVENT_MORE.get((d, k), ((), None))[0])) in "BC", (d, k)
 
 
 def test_facts_in_force_are_cross_checked():

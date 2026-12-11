@@ -4,6 +4,7 @@
 **2026-11-02 Actions 에서 확인: 정책브리핑 RSS 는 서비스 중단(rssList.do '제공 중단 안내', 피드 주소 404).** 부처 목록 페이지는
 국토부 = 307 리디렉트 반복(자동 접속 차단으로 보고 우회하지 않음), 기재부 = 빈 응답, 금융위 = 열림(대출만 해당). 그래서 FEEDS 를 비워
 공식 확인을 꺼 둔다('자동' 표시가 남는다). 새 공식 경로를 찾으면 FEEDS 에 넣고 policy_news.yml 수동 실행의 점검 로그로 확인한다.
+2026-12-11: 금융위 보도자료 목록(FSC_LIST)을 읽어 '대출' 자동 추가만 공식 확인한다(parse_fsc). 국토부·기재부 쪽(토허·규제지역·세금·공급·청약)은 여전히 꺼짐.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from email.utils import parsedate_to_datetime
 from collector.policy_news import KINDS
 
 FEEDS: tuple[str, ...] = ()   # 정책브리핑 RSS 중단(위). 예전 주소: https://www.korea.kr/rss/dept_molit.xml 등 → 404
-HOUSING = re.compile(r"주택|부동산|아파트|토지거래|택지|주담대|주택담보|가계대출|양도세|양도소득세|종부세|보유세|취득세|규제지역|조정대상|투기과열")
+HOUSING = re.compile(r"주택|부동산|아파트|토지거래|택지|주담대|주택담보|가계대출|양도세|양도소득세|종부세|보유세|취득세|규제지역|조정대상|투기과열|청약|특별공급")
 NEAR = 1   # 발표일 ±1일
 
 
@@ -52,6 +53,8 @@ def match(kind: str, first: date, items: list[dict]) -> dict | None:
     pat = KINDS.get(kind)
     if not pat:
         return None
+    if kind in EXTRA:
+        pat = f"{pat}|{EXTRA[kind]}"
     lo, hi = first - timedelta(days=NEAR), first + timedelta(days=NEAR)
     for x in items:
         if lo <= date.fromisoformat(x["d"]) <= hi and re.search(pat, x["t"]) and HOUSING.search(x["t"]):
@@ -60,6 +63,46 @@ def match(kind: str, first: date, items: list[dict]) -> dict | None:
 
 
 LISTS = ("https://www.molit.go.kr/USR/NEWS/m_71/lst.jsp", "https://www.fsc.go.kr/no010101", "https://www.moef.go.kr/nw/nes/nesdta.do")
+
+# 2026-12-11 사용자 '공식 확인 켜기': 금융위 보도자료 목록(Actions 에서 열림, 12-11 확인: 111,510자·날짜 12-09~11). 대출 정책만 해당.
+# 국토부 목록은 307 반복(자동 접속 차단으로 보고 우회 안 함), 기재부는 빈 응답이라 넣지 않는다
+FSC_LIST = "https://www.fsc.go.kr/no010101"
+# 2026-12-11 Actions 시험: 첫 실행은 열렸으나 parse_fsc 가 10건 중 3건만·제목이 깨져 읽힘, 다음 실행은 부처 3곳 모두 시간 초과.
+# 실제 목록 모양을 확인하기 전까지 공식 확인에 쓰지 않는다(틀린 '공식 확인'이 붙는 것보다 '자동' 표시가 남는 게 낫다). 수동 실행 점검(probe)은 그대로
+FSC_ON = False
+_A = re.compile(r'<a[^>]+href="((?:https://www\.fsc\.go\.kr)?/no010101/(\d+)[^"]*)"[^>]*>(.*?)</a>', re.S)
+_DATE = re.compile(r"(20\d\d)[.-](\d\d)[.-](\d\d)")
+EXTRA = {"대출": r"가계부채|위험가중치|주택담보|가계대출"}   # 금융위 보도자료 제목엔 '주담대' 대신 이런 말이 많다
+
+
+def parse_fsc(body: str) -> list[dict]:
+    """금융위 보도자료 목록 HTML → [{t, u, d, src}]. 글 번호마다 첫 링크의 글자(태그 뺌)와 그 뒤 첫 날짜. 모양을 못 읽으면 빈 목록."""
+    out, seen = [], set()
+    for m in _A.finditer(body):
+        no = m.group(2)
+        t = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", m.group(3))).strip()
+        if no in seen or len(t) < 6:
+            continue
+        dm = _DATE.search(body, m.end(), m.end() + 1500)
+        if not dm:
+            continue
+        seen.add(no)
+        u = m.group(1) if m.group(1).startswith("http") else "https://www.fsc.go.kr" + m.group(1)
+        out.append({"t": t, "u": u, "d": "-".join(dm.groups()), "src": "fsc"})
+    return out
+
+
+def fetch_lists(opener=urllib.request.urlopen) -> tuple[list[dict], list[str]]:
+    """부처 보도자료 목록(지금은 금융위 1·2쪽)."""
+    items, errs = [], []
+    for pg in (1, 2):
+        u = FSC_LIST + (f"?curPage={pg}" if pg > 1 else "")
+        try:
+            with opener(urllib.request.Request(u, headers={"User-Agent": "house-check/1.0 (+personal)"}), timeout=20) as r:
+                items += parse_fsc(r.read().decode("utf-8", "replace"))
+        except Exception as e:
+            errs.append(f"fsc {pg}: {type(e).__name__} {str(e)[:80]}")
+    return items, errs
 
 
 def probe(opener=urllib.request.urlopen) -> None:
@@ -73,12 +116,19 @@ def probe(opener=urllib.request.urlopen) -> None:
                 print("    …", m[1].strip()[:70], "|", m[0][:100])
             for m in sorted(set(re.findall(r"20\d\d[.-]\d\d[.-]\d\d", body)))[-5:]:
                 print("    날짜", m)
+            i = body.find("/no010101/")
+            if "fsc" in u and i >= 0:   # 목록 모양 점검(2026-12-11 parse_fsc 맞추기)
+                print("    HTML", re.sub(r"\s+", " ", body[max(0, i - 600): i + 2400]))
         except Exception as e:
             print(f"  {u}: {type(e).__name__} {str(e)[:80]}")
 
 
 if __name__ == "__main__":   # 피드 점검(policy_news.yml 수동 실행 때): 피드마다 받은 건수와 최근 제목
     probe()
+    fl, fe = fetch_lists()
+    print(f"금융위 보도자료 목록 {len(fl)}건" + (f", 못 받음: {'; '.join(fe)}" if fe else ""))
+    for x in fl[:10]:
+        print("  ", x["d"], x["t"][:60], x["u"][-40:])
     got, bad = fetch()
     print(f"보도자료 {len(got)}건, 못 받은 피드 {len(bad)}")
     for e in bad:

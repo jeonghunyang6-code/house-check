@@ -51,3 +51,17 @@ def test_upcoming():
     got = upcoming(date(2026, 10, 25))
     assert [u[0] for u in got] == [date(2026, 12, 31), date(2026, 12, 31)]   # 120일 안만
     assert upcoming(date(2027, 1, 1)) == []
+
+
+def test_calculator_rule_matches_loan_rules():
+    """시안 계산기 RULE(template_v2.html)과 LOAN_RULES 가 어긋나면 실패(2026-12-11: 정책을 한쪽만 고치는 것 막기)."""
+    import re
+    from pathlib import Path
+    from collector.policy import LOAN_RULES
+    t = (Path(__file__).parent.parent / "tools/prototype/template_v2.html").read_text(encoding="utf-8")
+    m = re.search(r"const RULE = \{[^\n]*cap: \(p\) => p <= (\d+) \? (\d+) : p <= (\d+) \? (\d+) : (\d+), ltv: \(reg\) => reg \? ([\d.]+) : ([\d.]+), ltvFirst: ([\d.]+)", t)
+    assert m, "template RULE 모양이 바뀜"
+    (p1, c1), (p2, c2), (_, c3) = LOAN_RULES["price_caps"]
+    assert tuple(int(x) for x in m.groups()[:5]) == (p1, c1, p2, c2, c3)
+    ltv = LOAN_RULES["ltv"]
+    assert tuple(float(x) for x in m.groups()[5:]) == (ltv["규제지역"], ltv["그 밖 수도권"], ltv["생애최초"])

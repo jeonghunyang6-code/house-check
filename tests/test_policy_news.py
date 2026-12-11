@@ -100,3 +100,11 @@ def test_outlet_counts_registered_domain():
     assert candidates(arts, PUB) == []                                       # a.kr 1곳 + b.co.kr 1곳, 포털은 안 셈
     assert headline_ok("대출", "고가주택 주담대 위험가중치 4배") and not headline_ok("토허", "제2우주센터 남고흥으로")
     assert not headline_ok("토허", "울산시, 강동관광단지 토지거래허가구역 재지정") and headline_ok("토허", "서울·울산 토허구역 지정")
+
+
+def test_subscription_rules():
+    # 2026-12-11: 청약 규칙 변경은 잡고, 단지 분양 일정(1순위 청약 접수)은 안 잡는다
+    d = date(2026, 12, 15)
+    got = decisions("국토교통부는 생애최초 특별공급 요건을 완화한 주택공급에 관한 규칙 개정안을 15일부터 시행한다고 밝혔다.", d)
+    assert "청약" in got
+    assert decisions("래미안 OO는 15일 1순위 청약 접수를 시행한다고 밝혔다.", d) == {}
