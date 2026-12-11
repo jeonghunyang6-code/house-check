@@ -113,6 +113,9 @@ def probe(opener=urllib.request.urlopen) -> None:
                 print("    …", m[1].strip()[:70], "|", m[0][:100])
             for m in sorted(set(re.findall(r"20\d\d[.-]\d\d[.-]\d\d", body)))[-5:]:
                 print("    날짜", m)
+            i = body.find("/no010101/")
+            if "fsc" in u and i >= 0:   # 목록 모양 점검(2026-12-11 parse_fsc 맞추기)
+                print("    HTML", re.sub(r"\s+", " ", body[max(0, i - 600): i + 2400]))
         except Exception as e:
             print(f"  {u}: {type(e).__name__} {str(e)[:80]}")
 
