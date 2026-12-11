@@ -2062,9 +2062,10 @@ function drawWatch() {
   $('#wCount').textContent = `${all.length}곳`;
   const spark = (c) => { const v = (c.ref || []).slice(-24).map(r => r.v).filter(Boolean); if (v.length < 2) return ''; const lo = Math.min(...v), hi = Math.max(...v), W = 64, H = 20;
     return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${v.map((a, i) => (i ? 'L' : 'M') + (i * W / (v.length - 1)).toFixed(1) + ',' + (H - 2 - (H - 4) * (a - lo) / ((hi - lo) || 1)).toFixed(1)).join('')}" fill="none" stroke="var(--c1)" stroke-width="1.5"/></svg>`; };
-  const qspark = (seq) => { const a = (qser(seq) || []).slice(-8), v = a.filter(x => x != null); if (v.length < 2) return ''; const lo = Math.min(...v), hi = Math.max(...v), W = 64, H = 20;
+  // 2026-12-11 사용자: 59㎡ 거래가 없으면 24~29평(전용 61~74㎡) 한 면적군 분기 중앙가로 추이만(E6.x59, 점선 = 다른 면적. 59㎡ 인데 분기가 4개 미만이라 빠졌던 단지도 x59 로 실선)
+  const qspark = (seq) => { const X = !qser(seq) && AREA !== '84' && (E6.x59 || {})[seq], a = X ? X[1] : (qser(seq) || []).slice(-8), v = a.filter(x => x != null); if (v.length < 2) return ''; const lo = Math.min(...v), hi = Math.max(...v), W = 64, H = 20;
     const pts = a.map((x, i) => x == null ? null : [i * W / (a.length - 1), H - 2 - (H - 4) * (x - lo) / ((hi - lo) || 1)]).filter(Boolean);
-    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('')}" fill="none" stroke="var(--c1)" stroke-width="1.5"/></svg>`; };
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${X && X[0] !== 59 ? `<title>${X[0]}㎡ 분기 추이</title>` : ''}<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('')}" fill="none" stroke="var(--c1)" stroke-width="1.5"${X && X[0] !== 59 ? ' stroke-dasharray="3 2"' : ''}/></svg>`; };
   const Q = E6.q || [], iN = Q.length - 1, i0 = Q.indexOf('2025Q4');
   const info = Object.fromEntries(seqs.map(seq => { const k = (useFull(seq) ? cxChecks(CXS[seq]) : liteChecks(main(seq))).slice(0, 3), a = lastAsks(seq), ref = cxRef(seq), q = qser(seq);
     return [seq, { k, ok: k.filter(x => x[1] === 'good').length, a, g: a && a.min && ref ? (a.min / ref - 1) * 100 : null, inf: INFO[seq] || [], rise: q && i0 >= 0 && q[i0] && q[iN] ? (q[iN] / q[i0] - 1) * 100 : null }]; }));
