@@ -19,8 +19,8 @@ from collections import Counter
 
 from collector.db import Db, DbError, connect, lit, select
 from collector.infra import dist_m
-from collector.presale import (AREAS, PLAN_FILE, address_candidates, locate, match_complex, name_overlap, parse_item, parse_models,
-                              parse_plan, total_households)
+from collector.presale import (AREAS, PLAN_FILE, SCHED, _date, address_candidates, locate, match_complex, models_extra, name_overlap, parse_item,
+                              parse_models, parse_plan, parse_schedule, total_households)
 from collector.datagokr_file import CaptchaRequired, DownloadError, download
 from collector.regions import REGIONS
 from collector.sgis import Sgis, SgisError
@@ -33,11 +33,11 @@ PUBLIC_RE = "신혼희망|공공임대|공공분양|분양전환|행복주택|�
 NEAR_M = 3000   # 🔧
 
 
-def fetch(area: str | None, key: str, url: str = URL) -> list[dict]:
+def fetch(area: str | None, key: str, url: str = URL, cond: dict | None = None) -> list[dict]:
     out, page = [], 1
     while True:
         q = urllib.parse.urlencode({"page": page, "perPage": 500, "serviceKey": key,
-                                    **({"cond[SUBSCRPT_AREA_CODE_NM::EQ]": area} if area else {})})
+                                    **({"cond[SUBSCRPT_AREA_CODE_NM::EQ]": area} if area else {}), **(cond or {})})
         for i in range(4):
             try:
                 with urllib.request.urlopen(url + "?" + q, timeout=60) as r:
@@ -107,7 +107,57 @@ def run(db: Db, geo_limit: int) -> int:
             print(f"  좌표 {i}/{len(todo)} {geo_n}", flush=True)
     left = select(db, "SELECT count(*) AS n FROM presale WHERE geo_method IS NULL")[0]["n"]
     print(f"  공고 {len(rows)}건 저장, 이번에 좌표 {geo_n}, 남은 {left}건")
-    return link_totals(db) or react(db) or load_plan(db, None) or prices(db, key) or price_ratio(db)
+    return link_totals(db) or react(db) or load_plan(db, None) or prices(db, key) or price_ratio(db) or recent(db, key)
+
+
+RECENT_DAYS = 75   # 🔧 공고일이 이 안인 공고만 일정·주택형을 매일 다시 받는다(접수는 보통 공고 뒤 1~3주, 계약까지 두 달 안팎)
+
+
+def recent(db: Db, key: str, today: str | None = None) -> int:
+    """청약 일정(0095, 2026-12-11 사용자 15번): 수도권 최근 공고의 접수·발표 날짜·링크 + 주택형별 59형 분양가·생애최초·특별공급 세대.
+    매일(presale.yml recent). 새 공고는 기본 칸까지 넣고(좌표는 주간 실행이), 있던 공고는 일정 칸만 고친다."""
+    today = today or time.strftime("%Y-%m-%d")
+    cut = time.strftime("%Y-%m-%d", time.localtime(time.mktime(time.strptime(today, "%Y-%m-%d")) - RECENT_DAYS * 86400))
+    rows, shown = {}, False
+    for area in AREAS:
+        for it in fetch(area, key):
+            if not shown:   # 칸 이름만(값은 안 찍음): 명세와 실제 응답이 같은지 첫 실행에서 확인
+                print("  상세 칸:", ",".join(sorted(it)), flush=True)
+                shown = True
+            p = parse_item(it)
+            if p and (_date(p["notice_date"]) or "") >= cut:
+                p["notice_date"] = _date(p["notice_date"])
+                rows[p["house_no"]] = {**p, **parse_schedule(it)}
+    print(f"  최근 {RECENT_DAYS}일 공고 {len(rows)}건 · 특공 날짜 있음 {sum(1 for r in rows.values() if r['sp_start'])} · "
+          f"1순위 날짜 {sum(1 for r in rows.values() if r['r1_start'])} · 링크 {sum(1 for r in rows.values() if r['url'])}", flush=True)
+    if not rows:
+        return 0
+    mshown, ext, mdl = False, {}, []
+    for h in rows:
+        items = fetch(None, key, URL_MDL, {"cond[HOUSE_MANAGE_NO::EQ]": h})
+        if items and not mshown:
+            print("  주택형 칸:", ",".join(sorted(items[0])), flush=True)
+            mshown = True
+        mdl += items
+        time.sleep(0.2)
+    ext, base = models_extra(mdl), parse_models(mdl)
+    cols = list(SCHED) + ["url", "dtl_type", "rent_type"]
+    vals = []
+    for h, r in rows.items():
+        e, b = ext.get(h, {}), base.get(h, {})
+        vals.append("(" + ", ".join([lit(h), lit(r["name"]), lit(r["address"]), lit(r["area"]), str(r["households"]), lit(r["move_in_ym"]),
+                                     lit(r["notice_date"]), lit(r["house_type"]), lit(r["imprmn"]), lit(today)]
+                                    + [lit(r[c]) for c in cols] + [lit(e.get("price59_10k")), lit(e.get("lfe_first")), lit(e.get("sp_total")),
+                                                                   lit(b.get("price84_10k")), lit(b.get("price_ppm_10k")), lit(today)]) + ")")
+    names = ["house_no", "name", "address", "area", "households", "move_in_ym", "notice_date", "house_type", "imprmn", "updated"] + cols + \
+        ["price59_10k", "lfe_first", "sp_total", "price84_10k", "price_ppm_10k", "sched_at"]
+    upd = ", ".join(f"{c} = EXCLUDED.{c}" for c in cols + ["price59_10k", "lfe_first", "sp_total", "sched_at"]) + \
+        ", price84_10k = coalesce(EXCLUDED.price84_10k, presale.price84_10k), price_ppm_10k = coalesce(EXCLUDED.price_ppm_10k, presale.price_ppm_10k)"
+    db.query("BEGIN;\nINSERT INTO presale (" + ", ".join(names) + ") VALUES " + ", ".join(vals)
+             + f" ON CONFLICT (house_no) DO UPDATE SET {upd};\nCOMMIT;")
+    print(f"  일정 저장 {len(rows)}건 · 59형 분양가 {sum(1 for v in ext.values() if v['price59_10k'])} · "
+          f"생애최초 특공 있음 {sum(1 for v in ext.values() if v['lfe_first'])}", flush=True)
+    return 0
 
 
 def prices(db: Db, key: str) -> int:
@@ -280,12 +330,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--geo-limit", type=int, default=1500, help="이번에 좌표를 찾을 공고 수 (SGIS 약 1초/건)")
     ap.add_argument("--link-only", action="store_true", help="API 없이 총 세대 보정 + 과거 입주 반응 + 입주 예정 물량 (DB 만 필요)")
     ap.add_argument("--prices-only", action="store_true", help="분양가(주택형별)만 받고 주변 시세와 비교")
+    ap.add_argument("--recent", action="store_true", help="최근 공고의 청약 일정·59형 분양가·생애최초 세대만(매일)")
     ap.add_argument("--plan-file", help="입주 예정 물량 파일을 미리 받아 둔 경로 (없으면 공공데이터포털에서 받음)")
     a = ap.parse_args(argv)
     t0 = time.monotonic()
     try:
         db = connect(a.db)
-        if a.prices_only:
+        if a.recent:
+            rc = recent(db, os.environ["DATA_GO_KR_SERVICE_KEY"])
+        elif a.prices_only:
             rc = prices(db, os.environ["DATA_GO_KR_SERVICE_KEY"]) or price_ratio(db)
         elif a.link_only:
             rc = link_totals(db) or react(db) or load_plan(db, a.plan_file) or price_ratio(db)
