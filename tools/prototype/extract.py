@@ -176,8 +176,8 @@ out['policy_auto'] = select(db, "SELECT first_date::text d, kind, title, (offici
 # 청약 일정(0095, 2026-12-11 사용자 15번 '넣을 수 있는 청약'): 수도권 공고 중 접수가 아직 안 끝난 것(일정 칸이 없으면 공고 30일 안). 임대는 뺌.
 # [번호, 이름, 주소, 민영/국민, 공급 세대, 공고일, 특공 시작, 특공 끝, 1순위 시작, 1순위 끝, 발표, 청약홈 링크, 59형 최고가, 84형 최고가, 생애최초 세대, 특공 세대, 접수 시작, 접수 끝]
 try:
-    out['v2_apt'] = [[r['h'], r['nm'], r['ad'], r['t'], r['hh'], r['nd'], r['ss'], r['se'], r['rs'], r['re'], r['w'], r['u'], r['p59'], r['p84'], r['lf'], r['sp'], r['cs'], r['ce']]
-                     for r in select(db, """SELECT house_no h, name nm, address ad, dtl_type t, households hh, notice_date::text nd, sp_start::text ss, sp_end::text se,
+    out['v2_apt'] = [[r['h'], r['nm'], r['ad'], r['ty'], r['hh'], r['nd'], r['ss'], r['se'], r['rs'], r['re'], r['w'], r['u'], r['p59'], r['p84'], r['lf'], r['sp'], r['cs'], r['ce']]
+                     for r in select(db, """SELECT house_no h, name nm, address ad, dtl_type ty, households hh, notice_date::text nd, sp_start::text ss, sp_end::text se,
   coalesce(r1_start, rcept_start)::text rs, coalesce(r1_end, rcept_end)::text re, win_date::text w, url u, price59_10k p59, price84_10k p84, lfe_first lf, sp_total sp,
   rcept_start::text cs, rcept_end::text ce
 FROM presale WHERE sched_at IS NOT NULL AND (rent_type IS NULL OR rent_type NOT LIKE '%임대%')
