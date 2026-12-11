@@ -1328,7 +1328,7 @@ const MINF = { '30분 이내': 30, '45분 이내': 45, '60분 이내': 60, '90�
 const carMin = (seq, to) => { const api = (DRIVE[seq] || {})[to[2]]; if (api != null) return Math.round(api); const i = INFO[seq]; return i && i[3] ? Math.round(distM(i[3], i[4], to[0], to[1]) * 1.35 / 60000 * 60) : null; };
 const workMin = (seq) => { const w = WORK[cst.work]; return w == null ? null : Array.isArray(w) ? carMin(seq, w) : (INFO[seq] || [])[w] ?? null; };
 /* 회사 셔틀(2026-11-26): 가장 가까운 통상 출근 승차 정류장까지 직선거리. 자료는 /api/shuttle(비밀 문구), 단지마다 한 번만 계산 */
-const SHT = { d: null, p: null, cb: [] }, SHF = { '셔틀 무관': null, '셔틀 300m': 300, '셔틀 500m': 500, '셔틀 700m': 700 }, SHD = {};   // 최대 700m(2026-11-26 사용자: 걸어서 10분까지)
+const SHT = { d: null, p: null, cb: [], err: null }, SHF = { '셔틀 무관': null, '셔틀 300m': 300, '셔틀 500m': 500, '셔틀 700m': 700 }, SHD = {};   // 최대 700m(2026-11-26 사용자: 걸어서 10분까지)
 const shutDist = (seq) => { if (seq in SHD) return SHD[seq]; const d = SHT.d, inf = INFO[seq] || []; if (!d) return undefined; if (inf[3] == null) return (SHD[seq] = null);
   let m = Infinity; for (const x of d.o) { const v = distM(inf[3], inf[4], x[1], x[2]); if (v < m) m = v; } return (SHD[seq] = m === Infinity ? null : m); };
 const STF = { '역 거리 무관': () => true, '역 700m 이내': (m) => m != null && m <= 700, '역 1km 이내': (m) => m != null && m <= 1000 };
@@ -1339,11 +1339,13 @@ function drawCand() {
   { const n = (hhAll() ? 0 : 1) + [['age', '연식 전체'], ['work', '직장 무관'], ['st', '역 거리 무관'], ['phase', '지역 국면 전체'], ['shut', '셔틀 무관'], ['sort', '급지순']].filter(([k, d]) => cst[k] !== d).length;
     $('#moreN').innerHTML = n ? `<span class="pill acc" style="font-size:11px;padding:0 7px">${n}개 적용</span>` : ''; $('#moreSub').hidden = !!n; }   // 2026-11-26: 좁은 화면에서 제목이 두 줄로 넘어가 아래 칩이 밀림 → 적용 중이면 설명 대신 개수만   // 접힌 안에 고른 조건이 있으면 보이게
   const b = budget.price, wmin = MINF[cst.min], car = Array.isArray(WORK[cst.work]);
+  const shutOn = SHF[cst.shut] != null && !SHT.err;   // 셔틀 정류장을 못 받았으면 셔틀 조건은 빼고 보여 줌(아래 안내)
+  if (shutOn && !SHT.d) { $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; $('#cList').innerHTML = ''; $('#cMore').hidden = true; shuttleData(() => drawCand()); return; }
   // 2026-11-26 사용자: 직장·출퇴근 시간 조건 삭제(셔틀 조건으로 충분) — cst.work 는 '직장 무관' 고정
   candList = CAND.filter(r => r.ref <= b && r.ref >= b * 0.8 && REGF[cst.region](r.rc) && AREAF[cst.area](r.ag) && (cst.phase === '지역 국면 전체' || r.phase === cst.phase)
     && hhOk(r.hh) && (cst.age === '연식 전체' || (r.by && AGEF[cst.age](YEAR - r.by)))
     && (WORK[cst.work] == null || (workMin(r.seq) != null && workMin(r.seq) <= wmin)) && STF[cst.st]((INFO[r.seq] || [])[6])
-    && (SHF[cst.shut] == null || (shutDist(r.seq) != null && shutDist(r.seq) <= SHF[cst.shut]))
+    && (!shutOn || (shutDist(r.seq) != null && shutDist(r.seq) <= SHF[cst.shut]))
     && (!cst.rec || ((r.ab & 3) !== 3 && !(r.ab & 4)))).sort(SORTF[cst.sort]);   // 작가: 회복 지연·2023년 초 대비 반등 없음 = 사면 안 되는 단지
   $('#cCount').textContent = `${candList.length.toLocaleString()}곳`;
   $('#cList').innerHTML = candList.slice(0, cst.shown).map((r, i) => {
@@ -1353,6 +1355,7 @@ function drawCand() {
       <span class="tags">${r.grade ? `<span class="pill none">${r.grade}급지</span>` : ''}${phPill(r.phase)}${r.newbig ? '<span class="pill acc">신축 대단지</span>' : ''}${abPill(r.ab)}${r.stage ? `<span class="pill ${r.sno >= 3 ? 'acc' : 'warn'}">정비 ${r.stage}</span>` : ''}</span>${sigMini(r.seq)}</button>
       <span class="side"><span class="pr">${eok(r.ref)}${r.est ? '<span class="muted">*</span>' : ''}</span><button type="button" class="heart" data-s="${r.seq}" aria-pressed="${watch.has(r.seq)}" aria-label="관심 단지">${watch.has(r.seq) ? '♥' : '♡'}</button></span></div>`;
   }).join('') || '<p class="muted" style="padding:12px 0">조건에 맞는 단지가 없습니다. 조건을 넓혀 보세요.</p>';
+  if (SHF[cst.shut] != null && SHT.err) $('#cList').insertAdjacentHTML('afterbegin', `<p class="src" style="margin:0 0 6px">⚠️ 셔틀 정류장을 못 불러와 셔틀 조건 없이 보여요(${SHT.err}) · 셔틀 칩을 다시 누르면 재시도</p>`);
   $('#cMore').hidden = candList.length <= cst.shown;
 }
 $('#cList').addEventListener('click', (e) => {
@@ -1378,7 +1381,7 @@ chips('#fSt', Object.keys(STF), cst.st, reset('st'), '역', { '역 거리 무관
 // 셔틀 조건·정렬은 비밀 문구 화면에서만 살린다(아니면 정류장 자료가 없어 목록이 비므로 무관·급지순으로)
 const shutOK = !!(window.HC_WEB && HC_WEB.ok); cst.shut = shutOK ? cst.shut0 : '셔틀 무관'; if (!shutOK && cst.sort === '셔틀 가까운 순') cst.sort = '급지순';
 if (SHF[cst.shut] != null || cst.sort === '셔틀 가까운 순') shuttleData(() => drawCand());
-chips('#fShut', Object.keys(SHF), cst.shut, (v) => { cst.shut = v; cst.shown = 10; candSave(); if (SHF[v] != null && !SHT.d) { $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; shuttleData(() => drawCand()); return; } drawCand(); }, '셔틀', { '셔틀 무관': '무관', '셔틀 300m': '300m', '셔틀 500m': '500m', '셔틀 700m': '700m' });
+chips('#fShut', Object.keys(SHF), cst.shut, (v) => { cst.shut = v; cst.shown = 10; candSave(); if (SHF[v] != null && !SHT.d) { SHT.err = null; $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; shuttleData(() => drawCand()); return; } drawCand(); }, '셔틀', { '셔틀 무관': '무관', '셔틀 300m': '300m', '셔틀 500m': '500m', '셔틀 700m': '700m' });
 { const showShut = () => { $('#fShut').hidden = !(window.HC_WEB && HC_WEB.ok); }; showShut(); setTimeout(showShut, 2500); }   // 비밀 문구로 연 화면에서만
 chips('#fSort', Object.keys(SORTF).filter(k => k !== '셔틀 가까운 순' || (window.HC_WEB && HC_WEB.key)), cst.sort, (v) => { cst.sort = v; cst.shown = 10; candSave(); if (v === '셔틀 가까운 순' && !SHT.d) { shuttleData(() => drawCand()); return; } drawCand(); }, '정렬', { '급지순': '급지', '싼 순': '싼', '새 아파트순': '신축', '역 가까운 순': '역 가까운', '셔틀 가까운 순': '셔틀 가까운' });
 $('#cMore').addEventListener('click', () => { cst.shown += 10; drawCand(); });
@@ -1742,9 +1745,14 @@ function redevNote(z) {
 /* 회사 셔틀(2026-11-26 사용자): 통상 출근 승차 정류장·퇴근 하차 정류장. 회사 내부 자료 → 공개 파일에 없고 비밀 문구 화면에서 /api/shuttle 로만.
    o = [이름, 위도, 경도, 노선, 탑승, 도착], h = [이름, 위도, 경도, 노선, [출발 시]]. 퇴근 하차 시각은 원본이 순서용(2분 간격)이라 안 씀. 거리는 직선 */
 function shuttleData(then) {
-  if (SHT.d) return SHT.d; if (!(window.HC_WEB && HC_WEB.ok)) return null;
+  if (SHT.d) return SHT.d; if (!(window.HC_WEB && HC_WEB.ok) || SHT.err) return null;   // 실패했으면 다시 부르지 않음(화면마다 다시 그리며 계속 요청하지 않게) — 셔틀 칩을 다시 누르면 재시도
   if (then) SHT.cb.push(then);
-  if (!SHT.p) SHT.p = fetch('/api/shuttle', { headers: { 'x-hc-key': HC_WEB.key } }).then(r => r.ok ? r.json() : null).then(j => { SHT.d = j && j.o ? j : { o: [], h: [] }; SHT.cb.splice(0).forEach(f => f()); }).catch(() => { SHT.d = { o: [], h: [] }; });
+  // 2026-12-12 사용자: 찾기 '예산 안 후보'가 갑자기 0곳 — 셔틀 정류장을 못 받으면 빈 목록으로 두고 다시 그리지도 않아 셔틀 조건에서 전부 빠졌음.
+  // 이제 실패는 SHT.err(상태 코드)로 남기고 다시 그려 '셔틀 조건 없이' 보여 줌
+  if (!SHT.p) SHT.p = fetch('/api/shuttle', { headers: { 'x-hc-key': HC_WEB.key } }).then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(j => { if (!j || !Array.isArray(j.o) || !j.o.length) return Promise.reject('빈 자료'); SHT.d = j; })
+    .catch(e => { SHT.err = String(typeof e === 'number' || typeof e === 'string' ? e : '연결'); SHT.d = null; })
+    .then(() => { SHT.p = null; SHT.cb.splice(0).forEach(f => f()); });
   return null;
 }
 function shuttleNear(seq, then, n = 2, km = 1e9) {
