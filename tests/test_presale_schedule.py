@@ -59,3 +59,30 @@ def test_extract_apt_query_on_postgres():
     exec(code, {"select": select, "db": db, "out": out})
     assert [r[:4] for r in out["v2_apt"]] == [["1", "가", "경기도 하남시 천현동", "국민"]]   # 임대·접수 끝난 공고는 빠짐
     db.query("DROP TABLE presale CASCADE;")
+
+
+def test_notify_apt_new_on_postgres():
+    """0096 tg_sent: 칸을 만들 때 이미 있던 공고는 알림 끝, 그 뒤 들어온 것 중 임대·끝난 공고는 알리지 않고 넘김."""
+    import os
+    url = os.environ.get("HC_TEST_PG_URL")
+    if not url:
+        return
+    from collector.db import PsqlDb, select
+    from jobs.notify import apt_new, mark_apt
+    root = Path(__file__).resolve().parents[1]
+    db = PsqlDb(url)
+    db.query("DROP TABLE IF EXISTS presale CASCADE;" + (root / "db/migrations/0034_presale.sql").read_text(encoding="utf-8").split("ALTER TABLE complex_metrics")[0])
+    db.query((root / "db/migrations/0095_presale_schedule.sql").read_text(encoding="utf-8") + "ALTER TABLE presale ADD COLUMN IF NOT EXISTS price84_10k INTEGER;")
+    ins = ("INSERT INTO presale (house_no, name, address, households, move_in_ym, notice_date, updated, sched_at, dtl_type, rent_type, rcept_start, rcept_end) VALUES ")
+    db.query(ins + "('0', '옛', '경기도 하남시', 10, '202901', current_date, current_date, current_date, '민영', '분양주택', current_date, current_date + 3);")
+    db.query((root / "db/migrations/0096_presale_tg_sent.sql").read_text(encoding="utf-8"))
+    db.query(ins + "('1', '가', '경기도 하남시 천현동', 10, '202901', current_date, current_date, current_date, '국민', '분양주택', current_date, current_date + 3),"
+             "('2', '나', '경기도 하남시', 10, '202901', current_date, current_date, current_date, '민영', '분양전환 가능임대', current_date, current_date + 3),"
+             "('3', '다', '서울특별시 강동구', 10, '202901', current_date - 60, current_date, current_date, '민영', '분양주택', current_date - 50, current_date - 45),"
+             "('4', '라', '서울특별시 강동구', 10, '202901', current_date, current_date, NULL, '민영', '분양주택', NULL, NULL);")
+    rows, hs = apt_new(db)
+    assert [r["h"] for r in rows] == ["1"] and rows[0]["ok"] is True and sorted(hs) == ["1", "2", "3"]   # 4 = 일정 아직(다음 날 --recent 뒤)
+    mark_apt(db, hs)
+    assert apt_new(db) == ([], [])
+    assert select(db, "SELECT count(*) n FROM presale WHERE tg_sent IS NULL")[0]["n"] == 1
+    db.query("DROP TABLE presale CASCADE;")

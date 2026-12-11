@@ -3,6 +3,7 @@
     python -m jobs.notify daily     # 매일 수집(daily-snapshot) 끝난 뒤: 관심 단지 새 실거래(급매·신고가 표시). 없으면 안 보냄
     python -m jobs.notify weekly    # 금요일 19시: 서울·경기·수도권 주간 매매 변동, 관심 단지 이번 주 거래, 정책 후보
     python -m jobs.notify test      # 연결 확인 한 줄
+    (daily 에는 새 청약 공고도: jobs/presale.py --recent 가 05:23 에 받은 공고 중 처음 보는 것, 2026-12-11 사용자)
     python -m jobs.notify flowask   # 토요일 오전: 흐름 칸 대장 단지 호가 저장할 때(마지막 저장 12일+ 곳이 있을 때만) — ask_remind.yml
 
 관심 단지 = 웹 화면에서 ♡ 한 단지(user_state 'v2-watch2'). 급매 = 그 단지·평형 기준 시세보다 5% 이상 싸게(1층·직거래 제외),
@@ -15,6 +16,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sys
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -25,6 +27,7 @@ from collector.newtowns import NEWTOWNS, mismatches, presale_rows, presale_sql
 from collector.policy import UPCOMING, upcoming
 from collector.projects import PROJECTS
 from collector.provenance import STALE_DAYS, grade, stale
+from collector.regions import REGIONS
 
 KST = ZoneInfo("Asia/Seoul")
 SITE = os.environ.get("HC_SITE_URL", "")   # 없으면 site.yml 이 배포 때 저장한 user_state 'site_url'
@@ -117,6 +120,76 @@ def mark_redev(db: Db) -> None:
     db.query("UPDATE redev_stage_hist SET notified = true WHERE NOT notified;")
 
 
+# 새 청약 공고(2026-12-11 사용자). 사이트 계획 탭 '넣을 수 있는 청약'(tools/prototype/extract.py v2_apt)과 같은 조건: 임대 빼고 접수가 안 끝난 것
+APT_LIVE = ("(rent_type IS NULL OR rent_type NOT LIKE '%임대%') "
+            "AND coalesce(rcept_end, r1_end, sp_end, notice_date + 30) >= (now() AT TIME ZONE 'Asia/Seoul')::date")
+APT_MAX = 8   # 한 번에 줄로 보이는 공고. 나머지는 '외 N건'
+
+
+def apt_new(db: Db) -> tuple[list[dict], list[str]]:
+    """알리지 않은 청약 공고(presale.tg_sent 0096). (알릴 공고, '알림 끝' 표시할 번호 전부 — 임대·접수 끝난 것은 알리지 않고 넘김).
+    칸이 아직 없으면(마이그레이션 전) 빈 것 — 다른 알림은 그대로 간다."""
+    try:
+        rows = select(db, f"""SELECT house_no h, name nm, address ad, dtl_type ty, sp_start::text ss, sp_end::text se,
+       coalesce(r1_start, rcept_start)::text rs, coalesce(r1_end, rcept_end)::text re, win_date::text w, url u,
+       price59_10k p59, price84_10k p84, lfe_first lf, rcept_start::text cs, rcept_end::text ce, ({APT_LIVE}) ok
+FROM presale WHERE tg_sent IS NULL AND sched_at IS NOT NULL
+ORDER BY coalesce(sp_start, r1_start, rcept_start, notice_date), house_no LIMIT 200""")
+    except DbError as e:
+        print(f"  청약 공고 확인 못 함: {str(e)[:120]}", file=sys.stderr)
+        return [], []
+    return [r for r in rows if r["ok"]], [r["h"] for r in rows]
+
+
+def mark_apt(db: Db, hs: list[str]) -> None:
+    if hs:
+        db.query(f"UPDATE presale SET tg_sent = (now() AT TIME ZONE 'Asia/Seoul')::date WHERE house_no IN ({', '.join(lit(h) for h in hs)});")
+
+
+def _sgg(addr: str | None) -> str:
+    """주소 → 시군구(화면 drawApt 의 sgg 와 같은 규칙): '경기도 용인시 처인구 …' → '용인시 처인구', '서울특별시 강동구 …' → '강동구'."""
+    t = (addr or "").split()
+    if len(t) > 2 and t[1].endswith("시") and t[2].endswith("구"):
+        return f"{t[1]} {t[2]}"
+    return t[1] if len(t) > 1 else ""
+
+
+def apt_lines(rows: list[dict], seqs: list[str], ag: int, today: date) -> list[str]:
+    """⭐ = 관심 단지(♡)가 있는 시군구. 관심 지역 이름은 텔레그램(사용자 본인)에만 — 로그에는 안 찍는다.
+    자격(무주택·소득·가점)은 판단하지 않음 — 생애최초 특공 세대수는 공고 숫자 그대로."""
+    if not rows:
+        return []
+    mine = {REGIONS.get(s.split("-")[0], "").split(" ", 1)[-1] for s in seqs if "-" in s} - {""}
+    md = lambda d: d[5:].replace("-", ".")
+    rng = lambda a, b: md(a) + (("~" + (b[8:] if b[:7] == a[:7] else md(b))) if b and b != a else "")
+    t = today.isoformat()
+    out = []
+    for r in rows:
+        g = r["g"] = _sgg(r["ad"])
+        r["star"] = bool(g) and any(m == g or m.startswith(g + " ") or g.startswith(m + " ") for m in mine)
+    rows = sorted(rows, key=lambda r: (not r["star"], not (r["lf"] or 0) > 0))   # 관심 지역 → 생애최초 특공 있는 곳 → 일정 순
+    for r in rows[:APT_MAX]:
+        u = r["u"] or ""
+        nm = html.escape(r["nm"])
+        nm = f'<a href="{html.escape(u)}">{nm}</a>' if re.match(r"^https://(www\.)?applyhome\.co\.kr/", u) else nm
+        pa, ob = (84, 59) if ag == 84 else (59, 84)
+        p, alt = (r["p84"], r["p59"]) if pa == 84 else (r["p59"], r["p84"])
+        px = f"{pa}형 <b>{eok(p)}</b>" if p else f"{ob}형 {eok(alt)}" if alt else f"{pa}형 없음"
+        lf = r["lf"]
+        sp = f" · 생애최초 특공 <b>{lf}세대</b>" if lf and lf > 0 else " · 생애최초 특공 없음" if lf == 0 else ""
+        sched = " · ".join(x for x in [f"특공 {rng(r['ss'], r['se'])}" if r["ss"] else f"접수 {rng(r['cs'], r['ce'])}" if r["cs"] else "",
+                                         f"1순위 {md(r['rs'])}" if r["rs"] else "", f"발표 {md(r['w'])}" if r["w"] else ""] if x)
+        nxt = next((d for d, end in ((r["ss"], r["se"]), (None if r["ss"] else r["cs"], r["ce"]), (r["rs"], r["re"])) if d and (end or d) >= t), None)
+        dd = "" if not nxt else " · 오늘" if nxt == t else f" · D-{(date.fromisoformat(nxt) - today).days}" if nxt > t else ""
+        out.append(f"{'⭐' if r['star'] else '▪️'} {nm} · {html.escape(r['g'])}" + (f" · {html.escape(r['ty'])}" if r["ty"] else ""))
+        out.append(f"   {px}{sp}")
+        out.append(f"   {sched or '일정은 공고문 확인'}{dd}")
+    k = sum(r["star"] for r in rows)
+    head = f"🏢 <b>새 청약 공고 {len(rows)}건</b>" + (f" · ⭐관심 지역 {k}건" if k else "")
+    tail = [f"… 외 {len(rows) - APT_MAX}건(사이트 계획 탭)"] if len(rows) > APT_MAX else []
+    return [head, *out, *tail, "자격·가점은 공고문에서 확인"]
+
+
 OPS_SEEN = "ops_seen"   # user_state: 마지막으로 실패를 알린 때(UTC ISO)
 
 
@@ -143,15 +216,18 @@ def mark_ops(db: Db, at: str | None) -> None:
         db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(OPS_SEEN)}, to_jsonb({lit(at)}::text)) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
 
 
-def daily(db: Db, ops_out: list | None = None) -> str | None:
+def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None) -> str | None:
     seqs = watch(db)
     rows, mb, rd = deals(db, seqs, 1), db_mb(db), redev_changes(db, seqs)
+    ap, ap_hs = apt_new(db)
+    if apt_out is not None:
+        apt_out.extend(ap_hs)
     warn = [f"⚠️ DB {mb}MB / 500MB — 정리가 필요합니다(Claude 에게 'DB 정리')"] if mb >= DB_WARN_MB else []
     op, at = ops_lines(db)
     if ops_out is not None:
         ops_out.append(at)
     warn += op
-    if not rows and not warn and not rd:
+    if not rows and not warn and not rd and not ap:
         return None
     url = site(db)
     # 2026-11-12 사용자: 사이트에서 고른 평형(59㎡) 거래만 한 줄씩, 다른 평형은 맨 아래 한 줄 요약(신고가·급매 표시는 남김)
@@ -170,7 +246,9 @@ def daily(db: Db, ops_out: list | None = None) -> str | None:
         head += [f"🏗️ <b>주변 정비구역 단계 변화 {len(rd)}곳</b>"] + [
             f"{'⏫' if (r['stage_no'] or 0) > (r['prev_no'] or 0) else '🔁'} {html.escape(r['zone_nm'])}({html.escape(r['biz_type'] or '')}) "
             f"{html.escape(r['prev'])} → <b>{html.escape(r['stage'])}</b> · {html.escape(r['near_name'] or '')} 근처" for r in rd]
-    return "\n".join(warn + head + ([f"\n{url}"] if url and (rows or rd) else []))
+    if ap:
+        head += ([""] if head else []) + apt_lines(ap, seqs, ag, datetime.now(KST).date())
+    return "\n".join(warn + head + ([f"\n{url}"] if url and (rows or rd or ap) else []))
 
 
 def my_area(db: Db) -> int:
@@ -531,12 +609,14 @@ def main(argv: list[str] | None = None) -> int:
             print("Actions 밖" if runs is None else "\n".join(f"{r['label']} {r['at']:%m-%d %H:%M} {r['step']}" for r in runs) or "실패 없음")
             return 0
         ops_at: list = []
-        text = {"daily": lambda d: daily(d, ops_at), "weekly": lambda d: weekly(d, save=not a.dry), "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask}[a.mode](db)
+        apt_hs: list = []
+        text = {"daily": lambda d: daily(d, ops_at, apt_hs), "weekly": lambda d: weekly(d, save=not a.dry), "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask}[a.mode](db)
         if not text:
             print("  보낼 것 없음")
             if a.mode == "daily" and not a.dry:
                 mark_redev(db)   # 관심 단지 근처 변화가 없으면 먼 구역 변화도 '알림 끝'
                 mark_ops(db, ops_at[0] if ops_at else None)
+                mark_apt(db, apt_hs)   # 알릴 공고가 없을 때만 여기 옴 — 임대·접수 끝난 것 '알림 끝'
             return 0
         if a.dry:
             print(text)
@@ -545,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {a.mode}: {got} ({len(text)}자)")
         if got == "sent" and a.mode == "daily":
             mark_ops(db, ops_at[0] if ops_at else None)
+            mark_apt(db, apt_hs)   # 보낸 뒤에만(조용한 시간에 막히면 다음 날 다시)
             mark_redev(db)   # 보낸 뒤에만. 관심 단지에서 먼 구역의 변화도 같이 '알림 끝'(밀리지 않게)
     except (DbError, T.TelegramError) as e:
         print(f"[notify] 실패: {e}", file=sys.stderr)
