@@ -2087,10 +2087,10 @@ function drawWatch() {
       ${kline(seq)}
       <span class="tags">${agTag(seq)}${sigPills(seq, ag)}${c && (c.redev || []).length ? `<span class="pill acc">정비 ${c.redev[0].stage}</span>` : r && r.stage ? `<span class="pill acc">정비 ${r.stage}</span>` : ''}${hh && hh < 250 ? '<span class="pill warn">250세대 미만</span>' : ''}</span></button>
       <span class="side"><span class="pr">${eok(cxRef(seq))}</span>${c ? spark(c) : qspark(seq)}<button type="button" class="heart" data-s="${seq}" aria-pressed="true" aria-label="관심 해제">♥</button></span></div>`;
-  }).join('') + lights.map(seq => { const x = SR[seq], n90 = (DEALS[seq] || []).length + (RG[seq] || []).length;   // 기준 시세 없는 단지: 최근 거래만. 거래 = 매매 90일 + 분양권·입주권 1년
-    return `<div class="irow"><button type="button" class="open" data-s="${seq}"><span class="nm">${srName(x)}</span><span class="sub"><span class="nw">${x.umd || rn(x.rc)}</span>${x.pre ? ' · ' + preNote(x) : x.by ? ' · ' + x.by + '년' : ''} · <span class="nw">거래 ${n90}건</span></span>
+  }).join('') + lights.map(seq => { const x = SR[seq], n90 = (DEALS[seq] || []).length, nrg = (RG[seq] || []).length;   // 기준 시세 없는 단지: 최근 거래만. 거래 = 매매 90일 + 분양권·입주권 1년. 2026-12-11 사용자: 분기 그래프도(고른 평형 분기 중앙가 2칸 이상), '거래 N건'(매매 90일 + 분양권·입주권 1년 합)은 '90일 N건 · 입주권 N건'으로 나눔
+    return `<div class="irow"><button type="button" class="open" data-s="${seq}"><span class="nm">${srName(x)}</span><span class="sub"><span class="nw">${x.umd || rn(x.rc)}</span>${x.pre ? ' · ' + preNote(x) : x.by ? ' · ' + x.by + '년' : ''} · <span class="nw">90일 ${n90}건</span>${nrg ? ` · <span class="nw">${[...new Set(RG[seq].map(r => r[6]))].join('·')} ${nrg}건</span>` : ''}</span>
       <span class="tags"><span class="pill none">기준 시세 없음</span>${TODAY_NEW.has(seq) ? '<span class="pill acc">새 거래</span>' : ''}</span>${lastPx(seq) ? '' : '<span class="sub">아직 매매·분양권·입주권 거래가 없습니다.</span>'}</button>
-      <span class="side"><span class="pr">${pxOf(seq, () => drawWatch()) ? eok(pxOf(seq)) : '–'}</span><button type="button" class="heart" data-s="${seq}" aria-pressed="true" aria-label="관심 해제">♥</button></span></div>`; }).join('')
+      <span class="side"><span class="pr">${pxOf(seq, () => drawWatch()) ? eok(pxOf(seq)) : '–'}</span>${qspark(seq)}<button type="button" class="heart" data-s="${seq}" aria-pressed="true" aria-label="관심 해제">♥</button></span></div>`; }).join('')
     || '<p class="muted">찾기 탭 후보 목록에서 ♡를 누르면 여기에 모입니다.</p>';
   // 임장 기록 단지 목록
   const vs = $('#v_cx'), cur = vs.value; vs.innerHTML = seqs.map(s => `<option value="${s}">${cxName(s)}</option>`).join(''); if (seqs.includes(cur)) vs.value = cur;
