@@ -93,6 +93,9 @@ jobs:
           fi
           echo "저장 API(문구 없음, 401 이어야): $(curl -s -o /dev/null -w '%{http_code}' "$URL/api/state")"
           echo "저장 API(문구, 200 이어야): $(curl -s -o /dev/null -w '%{http_code}' -H "x-hc-key: $HC_KEY" "$URL/api/state")"
+          # 2026-12-12: 찾기 '예산 안 후보'가 셔틀 조건에서 0곳 → 셔틀 API 도 확인. 정류장 내용은 찍지 않고 상태·개수만(회사 내부 자료)
+          SH=$(curl -s -w '\n%{http_code}' -H "x-hc-key: $HC_KEY" "$URL/api/shuttle")
+          echo "셔틀 API(문구, 200 이어야): $(echo "$SH" | tail -1) $(echo "$SH" | head -n -1 | jq -c '{o: ((.o // []) | length), h: ((.h // []) | length), error}' 2>/dev/null || echo 'JSON 아님')"
           # 텔레그램에서 단지 이름 보내면 답하기(web/api/tg.js): 웹훅 주소·비밀 헤더(sha256(HC_KEY) 앞 48자) 등록. 토큰·문구는 출력하지 않음
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             SEC=$(printf '%s' "$HC_KEY" | sha256sum | cut -c1-48)
