@@ -139,6 +139,22 @@ EVENTS: tuple[tuple[date, str, str, str], ...] = (
 # 교차 확인(collector/provenance.py): 2026-11-10 부터 넣는 사건은 여기에 (날짜, 종류) → (다른 출처들, 확인한 날). 출처 합쳐 등급 C 이상이어야
 # (tests/test_provenance.py). 그 전 사건은 출처 1곳(EVENTS 의 주소)으로 두고, 고칠 때 여기에 더한다
 EVENT_MORE: dict[tuple[date, str], tuple[tuple[str, ...], date]] = {
+    # 2026-12-11 사용자 '교차검증 강화': 2026-11-10 전 사건(출처 1곳)도 모두 정부 발표 또는 언론사 2곳 이상으로 보강(웹 검색 확인)
+    (date(2019, 12, 17), "대출"): (("https://www.korea.kr/briefing/policyBriefingView.do?newsId=156366684", "https://news.mtn.co.kr/news-detail/2019121612504374488", "https://www.mt.co.kr/estate/2019/12/16/2019121614441949118",), date(2026, 12, 11)),
+    (date(2022, 12, 1), "대출"): (("https://www.mt.co.kr/finance/2022/10/27/2022102715431951405", "https://www.segye.com/newsView/20221027516088",), date(2026, 12, 11)),
+    (date(2025, 9, 8), "대출"): (("https://www.korea.kr/multi/visualNewsView.do?newsId=148954140", "https://biz.sbs.co.kr/amp/article/20000257796", "https://www.fnnews.com/news/202509071535227073",), date(2026, 12, 11)),
+    (date(2025, 10, 29), "대출"): (("https://www.korea.kr/multi/visualNewsView.do?newsId=148951581", "https://biz.sbs.co.kr/amp/article/20000265138",), date(2026, 12, 11)),
+    (date(2020, 6, 19), "규제지역"): (("https://www.korea.kr/special/policyCurationView.do?newsId=148865571", "https://www.newsis.com/view/NISX20200617_0001062685", "https://news.mtn.co.kr/news-detail/2020061710060542129",), date(2026, 12, 11)),
+    (date(2020, 6, 23), "토허"): (("https://www.korea.kr/news/policyNewsView.do?newsId=148873757", "https://news.mtn.co.kr/news-detail/2020062310191050123", "https://www.newsis.com/view/NISX20200623_0001069403",), date(2026, 12, 11)),
+    (date(2022, 11, 14), "규제지역"): (("https://www.korea.kr/news/policyNewsView.do?newsId=148908107", "https://www.newsis.com/view/NISX20221110_0002080623",), date(2026, 12, 11)),
+    (date(2025, 2, 13), "토허"): (("https://mediahub.seoul.go.kr/archives/2013415", "https://biz.sbs.co.kr/amp/article/20000217581", "https://www.hankyung.com/article/2025021214001",), date(2026, 12, 11)),
+    (date(2026, 5, 12), "토허"): (("https://www.newsis.com/view/NISX20260512_0003625913", "https://etoday.co.kr/news/view/2587221",), date(2026, 12, 11)),
+    (date(2026, 8, 3), "세금"): (("https://mofe.go.kr/2026/taxlaw.do", "https://www.newsis.com/view/NISX20260803_0003733686", "https://www.khan.co.kr/article/202608031800021",), date(2026, 12, 11)),
+    (date(2026, 10, 1), "세금"): (("https://www.taxtimes.co.kr/news/article.html?no=277069", "https://www.inews24.com/view/2010025", "https://www.ytn.co.kr/_ln/0102_202609291605446834",), date(2026, 12, 11)),
+    (date(2025, 9, 7), "공급"): (("https://m.seoul.co.kr/news/2025/09/07/20250907500059", "https://biz.sbs.co.kr/amp/article/20000257796", "https://www.hankyung.com/article/2025090781851",), date(2026, 12, 11)),
+    (date(2026, 1, 29), "공급"): (("https://www.hankyung.com/article/202601290457i", "https://news.tf.co.kr/read/economy/2287428.htm",), date(2026, 12, 11)),
+    (date(2026, 8, 13), "공급"): (("https://www.mt.co.kr/estate/2026/08/14/2026081322080769942", "https://news.mtn.co.kr/news-detail/2026081311502212257", "https://m.seoul.co.kr/news/2026/08/13/20260813500100",), date(2026, 12, 11)),
+    (date(2026, 10, 29), "공급"): (("https://www.korea.kr/news/policyNewsView.do?newsId=148974548", "https://www.seoul.co.kr/news/newsView.php?id=20261029500039",), date(2026, 12, 11)),
     (date(2026, 12, 2), "세금"): (("https://www.mediapen.com/news/view/1141945", "https://www.shinailbo.co.kr/news/articleView.html?idxno=5090712",
                                   "https://www.intn.co.kr/news/articleView.html?idxno=3000709"), date(2026, 12, 4)),
 }

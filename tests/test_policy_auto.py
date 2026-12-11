@@ -73,3 +73,30 @@ def test_promote_and_save_pg():
                 (c.first, "서울 토허구역 지정", "https://p3.kr/a"), (c.first, "토지거래허가 연장", "https://p4.kr/a")]
     J.save(db, [c])
     assert J.promote(db, date(2026, 10, 12)) == []
+
+
+def test_watch_region_star():
+    wr = {"11740"}
+    assert J.star(["11740", "11710"], wr) == " ⭐관심 지역(서울 강동구)"
+    assert J.star(["11710"], wr) == "" and J.star(None, wr) == ""
+    msg = J.auto_msg([{"d": "2026-12-01", "kind": "대출", "n": 6, "title": "a", "regions": None},
+                      {"d": "2026-12-02", "kind": "토허", "n": 7, "title": "b", "regions": "11740"}], wr)
+    assert msg.index("12/02 토허") < msg.index("12/01 대출") and "⭐관심 지역" in msg   # 관심 지역 줄이 먼저
+
+
+FSC_HTML = """<ul class="board-list"><li><div class="subject"><a href="/no010101/86123?srchCtgry=&curPage=1">
+<span class="cate">보도자료</span> 고위험 주택담보대출 위험가중치 상향 등 「은행 자본규제 개선방안」</a></div>
+<div class="info"><span class="date">2026-12-10</span></div></li>
+<li><a href="/no010101/86120?curPage=1">금융위원회 정례회의 결과</a><span>2026-12-09</span></li>
+<li><a href="/no010101/86120?curPage=1">금융위원회 정례회의 결과</a><span>2026-12-09</span></li>
+<li><a href="#gnb-menu">주메뉴 바로가기</a></li></ul>"""
+
+
+def test_fsc_list_parse_and_match():
+    items = O.parse_fsc(FSC_HTML)
+    assert [(x["d"], x["u"]) for x in items] == [("2026-12-10", "https://www.fsc.go.kr/no010101/86123?srchCtgry=&curPage=1"),
+                                                ("2026-12-09", "https://www.fsc.go.kr/no010101/86120?curPage=1")]   # 같은 글 번호는 한 번
+    assert "위험가중치" in items[0]["t"] and "<" not in items[0]["t"]
+    assert O.match("대출", date(2026, 12, 10), items)["u"].endswith("86123?srchCtgry=&curPage=1")   # 위험가중치·주택담보(EXTRA)
+    assert O.match("대출", date(2026, 12, 14), items) is None
+    assert O.parse_fsc("<html>바뀐 모양</html>") == []

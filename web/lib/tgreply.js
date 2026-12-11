@@ -49,7 +49,7 @@ async function summary(q, row, watch, asks) {
 
 // 정책 자동 추가 취소(2026-11-02, jobs/policy_news.py auto_msg): '빼줘'를 그 알림에 답장으로 보내거나 '빼줘 공급 10/29'.
 // 알림 글의 '• MM/DD 종류' 줄을 읽어 policy_news status='auto' → 'removed'. 다음 사이트 갱신부터 목록에서 빠진다
-const KINDS = ['토허', '규제지역', '대출', '세금', '공급'];
+const KINDS = ['토허', '규제지역', '대출', '세금', '공급', '청약'];   // collector/policy_news.py KINDS 와 같게(2026-12-11 청약 추가)
 function policyRefs(s) {
   const out = [], re = new RegExp(`(\\d{1,2})/(\\d{1,2})\\s*(${KINDS.join('|')})|(${KINDS.join('|')})\\s*(\\d{1,2})/(\\d{1,2})`, 'g');
   let m; while ((m = re.exec(String(s || '')))) out.push(m[3] ? { kind: m[3], mm: +m[1], dd: +m[2] } : { kind: m[4], mm: +m[5], dd: +m[6] });
