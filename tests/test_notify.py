@@ -85,6 +85,7 @@ def test_daily_head_counts_quick_sales(monkeypatch):
     monkeypatch.setattr(N, "ops_lines", lambda db: ([], None))
     monkeypatch.setattr(N, "site", lambda db: "")
     monkeypatch.setattr(N, "my_area", lambda db: 84)
+    monkeypatch.setattr(N, "apt_new", lambda db: ([], []))
     assert N.daily(None).split("\n")[0] == "🔔 <b>관심 단지 84㎡ 새 거래 2건</b> · 🔻<b>급매 1건</b>"
     monkeypatch.setattr(N, "deals", lambda db, seqs, days: rows[1:])
     assert N.daily(None).split("\n")[0] == "🔔 <b>관심 단지 84㎡ 새 거래 1건</b>"
@@ -143,3 +144,48 @@ def test_flow_ask_due_only(monkeypatch):
     assert "2/14곳" in t and "대치 은마 · 처음" in t and "압구정 현대1차 · 11/29 저장" in t and "https://x" in t
     nv[apg] = {"2026-12-02": []}; nv[dc] = {"2026-12-12": []}   # 11일 전·1일 전 → 안 보냄(기준 12일)
     assert N.flow_ask(None, date(2026, 12, 13)) is None
+
+
+def _apt(**k):
+    r = {"h": "1", "nm": "가", "ad": "경기도 용인시 처인구 이동읍", "ty": "민영", "ss": "2026-12-14", "se": "2026-12-15", "rs": "2026-12-16", "re": "2026-12-16",
+         "w": "2026-12-23", "u": "https://www.applyhome.co.kr/ai/x?houseManageNo=1", "p59": 43900, "p84": None, "lf": 98, "cs": "2026-12-14", "ce": "2026-12-16", "ok": True}
+    r.update(k)
+    return r
+
+
+def test_apt_lines_order_price_schedule():
+    """2026-12-11 사용자: 새 청약 공고 텔레그램. ⭐(관심 단지 시군구) → 생애최초 있는 곳 순. 링크는 청약홈만."""
+    from datetime import date
+    rows = [_apt(h="1", nm="용인<A>", lf=0),
+            _apt(h="2", nm="하남", ad="경기도 하남시 천현동", ss=None, se=None, cs="2026-12-15", ce="2026-12-18", rs="2026-12-15", re="2026-12-18",
+                 u="javascript:alert(1)", p59=None, p84=88000, lf=None),
+            _apt(h="3", nm="의왕", ad="경기도 의왕시 삼동", lf=5)]
+    out = N.apt_lines(rows, ["41450-123"], 59, date(2026, 12, 11))
+    assert out[0] == "🏢 <b>새 청약 공고 3건</b> · ⭐관심 지역 1건"
+    assert out[1] == "⭐ 하남 · 하남시 · 민영"                                  # 관심 지역 먼저, 청약홈 아닌 주소는 링크 없음
+    assert out[2] == "   84형 8.8억" and out[3] == "   접수 12.15~18 · 1순위 12.15 · 발표 12.23 · D-4"   # 59형 없으면 다른 평형
+    assert out[4].startswith('▪️ <a href="https://www.applyhome.co.kr/') and ">의왕</a>" in out[4]   # 생애최초 있는 곳이 다음
+    assert out[5] == "   59형 <b>4.39억</b> · 생애최초 특공 <b>5세대</b>"
+    assert out[6] == "   특공 12.14~15 · 1순위 12.16 · 발표 12.23 · D-3"
+    assert "용인&lt;A&gt;" in out[7] and "용인시 처인구" in out[7] and out[8].endswith("생애최초 특공 없음")
+    assert out[-1] == "자격·가점은 공고문에서 확인"
+    assert N.apt_lines([], ["41450-1"], 59, date(2026, 12, 11)) == []
+    many = N.apt_lines([_apt(h=str(i)) for i in range(10)], [], 84, date(2026, 12, 11))
+    assert many[0] == "🏢 <b>새 청약 공고 10건</b>" and "… 외 2건(사이트 계획 탭)" in many
+
+
+def test_daily_apt_only_and_mark_after_send(monkeypatch):
+    """새 공고만 있어도 보냄. '알림 끝'은 보낸 뒤에만(조용한 시간이면 다음 날 다시)."""
+    for k, v in {"watch": lambda db: [], "deals": lambda db, s, d: [], "db_mb": lambda db: 100, "redev_changes": lambda db, s: [],
+                 "ops_lines": lambda db: ([], None), "site": lambda db: "", "my_area": lambda db: 59,
+                 "apt_new": lambda db: ([_apt()], ["1", "9"]), "connect": lambda b: _Db(), "mark_redev": lambda db: None}.items():
+        monkeypatch.setattr(N, k, v)
+    marked = []
+    monkeypatch.setattr(N, "mark_apt", lambda db, hs: marked.append(list(hs)))
+    assert N.daily(None).startswith("🏢 <b>새 청약 공고 1건</b>")
+    monkeypatch.setattr(N.T, "send", lambda db, text, force=False: "quiet")
+    assert N.main(["daily"]) == 0 and marked == []
+    monkeypatch.setattr(N.T, "send", lambda db, text, force=False: "sent")
+    assert N.main(["daily"]) == 0 and marked == [["1", "9"]]
+    monkeypatch.setattr(N, "apt_new", lambda db: ([], ["9"]))   # 알릴 게 없으면 넘긴 것(임대·끝난 공고)만 '알림 끝'
+    assert N.main(["daily"]) == 0 and marked[-1] == ["9"]
