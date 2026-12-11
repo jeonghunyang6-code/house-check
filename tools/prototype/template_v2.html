@@ -615,18 +615,18 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </form>
         <p class="src" id="respSrc">송희구: 적어 두고 나중에 비교</p>
       </div>
-      <div class="card" id="pApt" hidden>
-        <h2>넣을 수 있는 청약 <small>수도권 · 접수 전·중</small></h2>
-        <div class="row" id="aptF" style="gap:6px;margin:2px 0 4px"><button type="button" class="chipb" data-v="all" aria-pressed="true">전체</button><button type="button" class="chipb" data-v="lfe" aria-pressed="false">생애최초 특공 있음</button><button type="button" class="chipb" data-v="mine" aria-pressed="false">⭐ 관심 지역</button></div>
-        <div id="aptList"></div>
-        <p class="src">청약홈 모집공고 · 분양가 = 그 평형 최고가 · 자격·가점은 공고문에서 확인</p>
-      </div>
       <div class="card" id="pSteps">
         <h2>살 때 순서 <small>서울·토지거래허가구역 실거주</small></h2>
         <form class="form" id="pDates" autocomplete="off" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><label for="pd_c">계약일<input id="pd_c" type="date"></label><label for="pd_j">잔금일<input id="pd_j" type="date"></label></form>
         <div class="list" id="pStepList" style="gap:0"></div>
         <p class="src">제도는 자주 바뀌어요 · 계약 전 다시 확인</p>
       </div>
+      <details class="card" id="pApt" hidden><!-- 2026-12-12 사용자: 접어서 '집 산 뒤에' 바로 위로 -->
+        <summary><span style="font-size:16px">넣을 수 있는 청약</span><span class="muted" id="aptSum" style="font-weight:400;font-size:12.5px">수도권 · 접수 전·중</span></summary>
+        <div class="row" id="aptF" style="gap:6px;margin:10px 0 4px"><button type="button" class="chipb" data-v="all" aria-pressed="true">전체</button><button type="button" class="chipb" data-v="lfe" aria-pressed="false">생애최초 특공 있음</button><button type="button" class="chipb" data-v="mine" aria-pressed="false">⭐ 관심 지역</button></div>
+        <div id="aptList"></div>
+        <p class="src">청약홈 모집공고 · 분양가 = 그 평형 최고가 · 자격·가점은 공고문에서 확인</p>
+      </details>
       <details class="card" id="pLater">
         <summary><span style="font-size:16px">집 산 뒤에</span><span class="muted" style="font-weight:400;font-size:12.5px">갈아타기·재개발 3개</span></summary>
       <div class="msub">
@@ -1648,6 +1648,7 @@ watchChanged.push(drawTax);
 let aptF = store.get('v2-aptf', 'all');
 function drawApt() {
   const L = D.v2_apt || []; $('#pApt').hidden = !L.length; if (!L.length) return;
+  $('#aptSum').textContent = `수도권 · 접수 전·중 ${L.length}건`;   // 접힌 줄에 개수
   const md = (d) => d ? d.slice(5).replace('-', '.') : '', today = D.asof, dd = (d) => { const n = Math.round((new Date(d) - new Date(today)) / 864e5); return n > 0 ? `D-${n}` : n === 0 ? '오늘' : ''; };
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sgg = (a) => { const t = (a || '').split(/\s+/); return t[1] && /시$/.test(t[1]) && t[2] && /구$/.test(t[2]) ? t[1] + ' ' + t[2] : t[1] || ''; };
