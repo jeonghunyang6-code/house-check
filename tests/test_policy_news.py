@@ -59,7 +59,7 @@ def test_off_topic_and_non_capital():
     assert decisions("포천시 전역을 외국인 토지거래허가구역으로 26일부터 지정한다고 밝혔다.", date(2025, 8, 26)) == {}
     d = date(2023, 5, 24)
     t = "세종시는 금남면 일원을 31일부터 토지거래허가구역으로 재지정한다고 24일 밝혔다."
-    assert decisions(t, d) == {"토허": set()}
+    assert decisions(t, d) == {}                                            # 2026-12-11: 비수도권 지명 문장은 지역 규제에서 뺌
     assert candidates([{"id": f"https://{p}/a", "pub": d, "text": t} for p in ("a.kr", "b.kr", "c.kr")], d) == []
 
 
@@ -80,3 +80,23 @@ def test_legislature_passed():
 def test_queries_cover_holding_tax():
     from collector.policy_news import QUERIES
     assert any("종부세" in q for q in QUERIES) and any("국회" in q for q in QUERIES)
+
+
+def test_non_capital_place_is_not_seoul():
+    # 2026-12-11: '울산시, 강동관광단지 토허 재지정' 이 서울 강동구 토허로 자동 추가됨
+    d = date(2026, 12, 10)
+    t = "울산시는 북구 강동관광단지 일원을 토지거래허가구역으로 재지정한다고 10일 밝혔다."
+    assert decisions(t, d) == {}
+    arts = [{"id": f"https://www.{p}/a", "pub": d, "title": "울산 강동관광단지 토허구역 재지정", "text": t.replace("울산시는 ", "시는 ")}
+            for p in ("a.kr", "b.kr", "c.kr")]
+    assert candidates(arts, d) == []                                         # 제목이 비수도권이면 본문 문장만 걸려도 뺌
+    assert "토허" in decisions("서울시는 강동구 아파트를 토지거래허가구역으로 10일 재지정했다.", d)
+
+
+def test_outlet_counts_registered_domain():
+    from collector.policy_news import headline_ok, press_of
+    assert press_of("https://m.fnnews.com/a") == press_of("https://biz.fnnews.com/b") == "fnnews.com"
+    arts = [{"id": u, "pub": PUB, "text": FRESH} for u in ("https://www.a.kr/1", "https://m.a.kr/2", "https://v.daum.net/v/3", "https://b.co.kr/4")]
+    assert candidates(arts, PUB) == []                                       # a.kr 1곳 + b.co.kr 1곳, 포털은 안 셈
+    assert headline_ok("대출", "고가주택 주담대 위험가중치 4배") and not headline_ok("토허", "제2우주센터 남고흥으로")
+    assert not headline_ok("토허", "울산시, 강동관광단지 토지거래허가구역 재지정") and headline_ok("토허", "서울·울산 토허구역 지정")

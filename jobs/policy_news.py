@@ -32,6 +32,7 @@ KST = ZoneInfo("Asia/Seoul")
 SAME = 3   # 같은 종류로 이 날짜 차이 안이면 같은 후보로 본다
 AUTO_PRESS = 5   # 🔧 자동 추가: 서로 다른 언론사 수(후보 기준 3곳보다 높게)
 AUTO_DAYS = 2    # 🔧 자동 추가: 결정 기사가 나온 날 수(첫날 ~ 마지막 날)
+AUTO_TITLES = 3  # 🔧 자동 추가: 제목 자체가 그 종류 정책 기사인 언론사 수(2026-12-11 울산 강동관광단지 토허가 '제2우주센터' 제목으로 올라감)
 
 
 def fetch(pages: int = 2, queries=P.QUERIES) -> list[dict]:
@@ -70,8 +71,8 @@ def save(db: Db, cands: list[P.Cand]) -> list[P.Cand]:
 
 
 def promote(db: Db, today) -> list[dict]:
-    """status='new' 후보 중 언론사 AUTO_PRESS 곳·AUTO_DAYS 일 이상이면 'auto'. 같은 종류 ±SAME 일에 이미 auto·added·removed 가 있으면 건너뜀."""
-    rows = select(db, f"""SELECT kind, first_date::text d, n_press n, articles->0->>'t' head FROM policy_news p
+    """status='new' 후보 중 언론사 AUTO_PRESS 곳·AUTO_DAYS 일 이상이고 제목이 그 종류 기사인 언론사 AUTO_TITLES 곳 이상이면 'auto'(제목도 그 기사에서). 같은 종류 ±SAME 일에 이미 auto·added·removed 가 있으면 건너뜀."""
+    rows = select(db, f"""SELECT kind, first_date::text d, n_press n, articles FROM policy_news p
       WHERE status = 'new' AND known IS NULL AND n_press >= {AUTO_PRESS} AND last_date >= first_date + {AUTO_DAYS - 1}
         AND first_date > {lit(today)}::date - 30
         AND NOT EXISTS (SELECT 1 FROM policy_news o WHERE o.kind = p.kind AND o.status IN ('auto', 'added', 'removed')
@@ -81,7 +82,11 @@ def promote(db: Db, today) -> list[dict]:
     for r in rows:
         if any(o["kind"] == r["kind"] and abs((datetime.fromisoformat(o["d"]) - datetime.fromisoformat(r["d"])).days) <= SAME for o in out):
             continue   # 같은 사건이 첫날만 달리 두 줄로 쌓인 경우 앞의 것만
-        r["title"] = title_of(r["head"])
+        arts = json.loads(r["articles"]) if isinstance(r["articles"], str) else (r["articles"] or [])
+        heads = [x["t"] for x in arts if P.headline_ok(r["kind"], x.get("t"))]
+        if len({P.press_of(x["u"]) for x in arts if P.headline_ok(r["kind"], x.get("t"))}) < AUTO_TITLES:
+            continue   # 본문 한 줄에 스친 기사들만 — 사람 확인(이슈)으로 남긴다
+        r["title"] = title_of(heads[0])
         db.query(f"UPDATE policy_news SET status = 'auto', title = {lit(r['title'])}, auto_at = now() WHERE kind = {lit(r['kind'])} AND first_date = {lit(r['d'])};")
         out.append(r)
     return out

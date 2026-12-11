@@ -15,9 +15,9 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from urllib.parse import urlparse
 
 from collector.policy import EVENTS, SEOUL
+from collector.provenance import NOT_PRESS, outlet
 from collector.regions import REGIONS
 
 KINDS = {
@@ -44,6 +44,12 @@ DENY = re.compile(r"허위|사실\s?무근|사실\s?(이\s?)?아니|사실\s?아
 # 2026-11-09: 신도시 예정지 주변 '땅' 허가구역(11-03 경기 89% 해제)이 토허 후보로 잡힘 → 토허 종류에서만 뺀다(공급 신규택지 발표는 그대로).
 # '택지' 하나로는 안 거른다: 목동 택지개발지구처럼 진짜 아파트 토허 이름에도 들어감
 TOH_OFF = re.compile(r"공공주택\s?지구|택지\s?(?:예정지|주변|인근)")
+# 2026-12-11: '울산시, 강동관광단지 토지거래허가구역 재지정' 이 서울 강동구 토허로 자동 추가됨 → 비수도권 지명이 있고 수도권 말이 없는
+# 문장·제목은 지역 규제(토허·규제지역)에서 뺀다. '광주' 는 경기 광주와 겹쳐 '광주광역시' 만
+LOCAL = re.compile(r"부산|대구|대전|울산|세종|광주광역|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|창원|김해|포항|구미|청주|천안|전주|"
+                   r"여수|순천|고흥|목포|강릉|원주|춘천|아산|경주|거제|양산|진주")
+CAPITAL = re.compile(r"서울|경기|인천|수도권")
+REGIONAL = ("토허", "규제지역")
 SPLIT = re.compile(r"(?<=[.!?])\s+|\.\.\.|…")
 MIN_PRESS = 3        # 🔧 서로 다른 언론사 수
 NEAR_KNOWN = 10      # 이미 아는 사건(EVENTS)과 같은 종류로 ±10일 안이면 '이미 있음'
@@ -91,8 +97,11 @@ def decisions(text: str, pub: date) -> dict[str, set[str]]:
             continue
         if any(int(m) not in months for m in re.findall(r"(\d{1,2})월\s?\d{1,2}일", s)):   # '7월 1일부터 지정했다'(10월 기사) = 지난 일
             continue
+        local = LOCAL.search(s) and not CAPITAL.search(s)
         for k, pat in KINDS.items():
             if k == "토허" and TOH_OFF.search(s):
+                continue
+            if k in REGIONAL and local:
                 continue
             if re.search(pat, s):
                 out.setdefault(k, set()).update(regions(s))
@@ -114,8 +123,15 @@ class Cand:
 
 
 def press_of(url: str) -> str:
-    h = urlparse(url or "").netloc.lower()
-    return h[4:] if h.startswith("www.") else h
+    """언론사 = 등록 도메인(collector/provenance.outlet). 2026-12-11: 전엔 m.·www. 만 떼서 m.fnnews.com·biz.fnnews.com 이 2곳으로 셌다."""
+    return outlet(url)
+
+
+def headline_ok(kind: str, title: str) -> bool:
+    """제목 자체가 그 종류 정책 기사인지(본문 한 줄에 스친 기사는 아님). 지역 규제는 비수도권 제목 제외."""
+    if not re.search(KINDS[kind], title or ""):
+        return False
+    return not (kind in REGIONAL and LOCAL.search(title) and not CAPITAL.search(title))
 
 
 def candidates(articles: list[dict], today: date, days: int = 3) -> list[Cand]:
@@ -128,9 +144,14 @@ def candidates(articles: list[dict], today: date, days: int = 3) -> list[Cand]:
         seen.add(a["id"])
         if DENY.search(a.get("title") or "") or DENY.search(a["text"]):
             continue
+        p = press_of(a["id"])
+        if p in NOT_PRESS:   # 포털 주소면 원래 언론사를 알 수 없어 세지 않는다
+            continue
+        title = a.get("title") or ""
         for k, regs in decisions(a["text"], a["pub"]).items():
+            if k in REGIONAL and LOCAL.search(title) and not CAPITAL.search(title):   # 제목이 비수도권 기사(본문 문장만 걸린 경우)
+                continue
             c = by.setdefault(k, Cand(k, a["pub"]))
-            p = press_of(a["id"])
             if p in c.press:
                 continue
             c.press.add(p)

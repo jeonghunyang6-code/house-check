@@ -54,7 +54,8 @@ def test_promote_and_save_pg():
     def cand(first, n, last, kind="공급"):
         c = Cand(kind, first)
         c.press = {f"p{i}" for i in range(n)}
-        c.titles = [(first, "[단독] 신규택지 발표", "u1"), (last, "후속", "u2")]
+        c.titles = [(first, "[단독] 신규택지 발표", "https://p1.kr/a"), (first, "신규택지 6곳", "https://p2.kr/a"),
+                    (first, "신규 택지 발표", "https://p3.kr/a"), (last, "후속", "https://p4.kr/b")]
         return c
     J.save(db, [cand(date(2026, 10, 29), 12, date(2026, 10, 30)), cand(date(2026, 10, 20), 6, date(2026, 10, 20), "대출")])
     J.save(db, [cand(date(2026, 10, 29), 4, date(2026, 10, 31))])          # 나중 실행: 3일 창이라 4곳만 보임
@@ -66,3 +67,9 @@ def test_promote_and_save_pg():
     st = {(r["kind"], r["d"]): r["status"] for r in select(db, "SELECT kind, first_date::text d, status FROM policy_news")}
     assert st == {("공급", "2026-10-29"): "auto", ("공급", "2026-10-30"): "new", ("대출", "2026-10-20"): "new"}
     assert J.promote(db, date(2026, 11, 2)) == []                          # 두 번째 실행은 그대로
+    # 2026-12-11: 제목이 그 종류 기사인 언론사가 3곳 미만이면 자동 추가 안 함(본문 한 줄에 스친 기사)
+    c = cand(date(2026, 10, 10), 9, date(2026, 10, 11), "토허")
+    c.titles = [(c.first, "제2우주센터 남고흥으로", "https://p1.kr/a"), (c.first, "울산 강동관광단지 토허 재지정", "https://p2.kr/a"),
+                (c.first, "서울 토허구역 지정", "https://p3.kr/a"), (c.first, "토지거래허가 연장", "https://p4.kr/a")]
+    J.save(db, [c])
+    assert J.promote(db, date(2026, 10, 12)) == []
