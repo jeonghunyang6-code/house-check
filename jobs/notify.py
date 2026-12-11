@@ -182,13 +182,14 @@ def apt_lines(rows: list[dict], seqs: list[str], ag: int, today: date) -> list[s
                                          f"1순위 {md(r['rs'])}" if r["rs"] else "", f"발표 {md(r['w'])}" if r["w"] else ""] if x)
         nxt = next((d for d, end in ((r["ss"], r["se"]), (None if r["ss"] else r["cs"], r["ce"]), (r["rs"], r["re"])) if d and (end or d) >= t), None)
         dd = "" if not nxt else " · 오늘" if nxt == t else f" · D-{(date.fromisoformat(nxt) - today).days}" if nxt > t else ""
+        out.append("")   # 2026-12-12 사용자: 폰에서 빽빽함 → 공고마다 빈 줄
         out.append(f"{'⭐' if r['star'] else '▪️'} {nm} · {html.escape(r['g'])}" + (f" · {html.escape(r['ty'])}" if r["ty"] else ""))
         out.append(f"   {px}{sp}")
         out.append(f"   {sched or '일정은 공고문 확인'}{dd}")
     k = sum(r["star"] for r in rows)
     head = f"🏢 <b>새 청약 공고 {len(rows)}건</b>" + (f" · ⭐관심 지역 {k}건" if k else "")
     tail = [f"… 외 {len(rows) - APT_MAX}건(사이트 계획 탭)"] if len(rows) > APT_MAX else []
-    return [head, *out, *tail, "자격·가점은 공고문에서 확인"]
+    return [head, *out, "", *tail, "자격·가점은 공고문에서 확인"]
 
 
 OPS_SEEN = "ops_seen"   # user_state: 마지막으로 실패를 알린 때(UTC ISO)

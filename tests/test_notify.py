@@ -162,12 +162,14 @@ def test_apt_lines_order_price_schedule():
             _apt(h="3", nm="의왕", ad="경기도 의왕시 삼동", lf=5)]
     out = N.apt_lines(rows, ["41450-123"], 59, date(2026, 12, 11))
     assert out[0] == "🏢 <b>새 청약 공고 3건</b> · ⭐관심 지역 1건"
-    assert out[1] == "⭐ 하남 · 하남시 · 민영"                                  # 관심 지역 먼저, 청약홈 아닌 주소는 링크 없음
-    assert out[2] == "   84형 8.8억" and out[3] == "   접수 12.15~18 · 1순위 12.15 · 발표 12.23 · D-4"   # 59형 없으면 다른 평형
-    assert out[4].startswith('▪️ <a href="https://www.applyhome.co.kr/') and ">의왕</a>" in out[4]   # 생애최초 있는 곳이 다음
-    assert out[5] == "   59형 <b>4.39억</b> · 생애최초 특공 <b>5세대</b>"
-    assert out[6] == "   특공 12.14~15 · 1순위 12.16 · 발표 12.23 · D-3"
-    assert "용인&lt;A&gt;" in out[7] and "용인시 처인구" in out[7] and out[8].endswith("생애최초 특공 없음")
+    assert out[1] == "" and out[5] == "" and out[9] == ""                     # 2026-12-12: 공고마다 빈 줄(폰에서 빽빽함)
+    assert out[2] == "⭐ 하남 · 하남시 · 민영"                                  # 관심 지역 먼저, 청약홈 아닌 주소는 링크 없음
+    assert out[3] == "   84형 8.8억" and out[4] == "   접수 12.15~18 · 1순위 12.15 · 발표 12.23 · D-4"   # 59형 없으면 다른 평형
+    assert out[6].startswith('▪️ <a href="https://www.applyhome.co.kr/') and ">의왕</a>" in out[6]   # 생애최초 있는 곳이 다음
+    assert out[7] == "   59형 <b>4.39억</b> · 생애최초 특공 <b>5세대</b>"
+    assert out[8] == "   특공 12.14~15 · 1순위 12.16 · 발표 12.23 · D-3"
+    assert "용인&lt;A&gt;" in out[10] and "용인시 처인구" in out[10] and out[11].endswith("생애최초 특공 없음")
+    assert out[-2] == ""
     assert out[-1] == "자격·가점은 공고문에서 확인"
     assert N.apt_lines([], ["41450-1"], 59, date(2026, 12, 11)) == []
     many = N.apt_lines([_apt(h=str(i)) for i in range(10)], [], 84, date(2026, 12, 11))
