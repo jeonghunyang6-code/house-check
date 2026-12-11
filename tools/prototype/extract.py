@@ -173,6 +173,18 @@ out['v2_upcoming'] = [[d.isoformat(), k, t] for d, k, t, _ in _upcoming(__import
 out['policy_events'] = select(db, "SELECT event_date::text d, kind, title, source FROM policy_events ORDER BY event_date")
 # 뉴스로 자동 추가한 정책(0082, status='auto'): 정책 목록에 같이. official 이 있으면 공식 보도자료 확인됨
 out['policy_auto'] = select(db, "SELECT first_date::text d, kind, title, (official IS NOT NULL) ok FROM policy_news WHERE status = 'auto' ORDER BY first_date")
+# 청약 일정(0095, 2026-12-11 사용자 15번 '넣을 수 있는 청약'): 수도권 공고 중 접수가 아직 안 끝난 것(일정 칸이 없으면 공고 30일 안). 임대는 뺌.
+# [번호, 이름, 주소, 민영/국민, 공급 세대, 공고일, 특공 시작, 특공 끝, 1순위 시작, 1순위 끝, 발표, 청약홈 링크, 59형 최고가, 84형 최고가, 생애최초 세대, 특공 세대]
+try:
+    out['v2_apt'] = [[r['h'], r['nm'], r['ad'], r['t'], r['hh'], r['nd'], r['ss'], r['se'], r['rs'], r['re'], r['w'], r['u'], r['p59'], r['p84'], r['lf'], r['sp']]
+                     for r in select(db, """SELECT house_no h, name nm, address ad, dtl_type t, households hh, notice_date::text nd, sp_start::text ss, sp_end::text se,
+  coalesce(r1_start, rcept_start)::text rs, coalesce(r1_end, rcept_end)::text re, win_date::text w, url u, price59_10k p59, price84_10k p84, lfe_first lf, sp_total sp
+FROM presale WHERE sched_at IS NOT NULL AND (rent_type IS NULL OR rent_type NOT LIKE '%임대%')
+  AND coalesce(rcept_end, r1_end, sp_end, notice_date + 30) >= (now() AT TIME ZONE 'Asia/Seoul')::date
+ORDER BY coalesce(sp_start, r1_start, rcept_start, notice_date) LIMIT 60""")]
+except Exception as e:   # 0095 적용 전이면 빈 목록(화면 카드 숨김)
+    print(f"  v2_apt 건너뜀: {type(e).__name__}", file=sys.stderr)
+    out['v2_apt'] = []
 # 정책 발표 감지(0067): 확인 대기 후보(정책 이력에 없는 것)
 out['v2_pnews'] = select(db, "SELECT kind, first_date::text d, n_press n, regions, articles->0 a FROM policy_news "
                              "WHERE status = 'new' AND known IS NULL AND first_date > current_date - 30 ORDER BY first_date DESC")

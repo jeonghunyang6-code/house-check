@@ -193,6 +193,7 @@ details.card { border-top: 1px solid var(--line); padding-top: 16px; }   /* 계�
 .dfold[open] > summary::after { content: "접기"; }
 .cmp { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; table-layout: fixed; } .cmp th, .cmp td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--ink-3); font-weight: 500; width: 27%; } .cmp thead th { font-size: 12.5px; color: var(--ink); font-weight: 700; }
+.chipb { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); } .chipb[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .dverdict { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--none-bg); font-size: 13.5px; line-height: 1.45; } .dverdict .bfit { font-size: 13px; }
 details summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 details summary::-webkit-details-marker { display: none; }
@@ -616,6 +617,12 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <label for="r_move">어떤 조건이면 갈아탈까<input id="r_move" placeholder="예: 상급지와 격차가 5억 아래로 줄면"></label>
         </form>
         <p class="src" id="respSrc">송희구: 적어 두고 나중에 비교</p>
+      </div>
+      <div class="card" id="pApt" hidden>
+        <h2>넣을 수 있는 청약 <small>수도권 · 접수 전·중</small></h2>
+        <div class="row" id="aptF" style="gap:6px;margin:2px 0 4px"><button type="button" class="chipb" data-v="all" aria-pressed="true">전체</button><button type="button" class="chipb" data-v="lfe" aria-pressed="false">생애최초 특공 있음</button><button type="button" class="chipb" data-v="mine" aria-pressed="false">⭐ 관심 지역</button></div>
+        <div id="aptList"></div>
+        <p class="src">청약홈 모집공고 · 분양가 = 그 평형 최고가 · 자격·가점은 공고문에서 확인</p>
       </div>
       <div class="card" id="pSteps">
         <h2>살 때 순서 <small>서울·토지거래허가구역 실거주</small></h2>
@@ -1627,6 +1634,33 @@ function drawTax() {
   $('#pTaxSrc').innerHTML = `공시가 ${(D.v2_gongsi || {})._y || ''}.1.1 · 종부세 14억 공제(법 미확인)` + (rows.some(r => r.g > J2 && r.g <= J) ? '<br>* 비실거주면 종부세' : '');   // 2026-12-06 사용자: 짧게. 과표상한 5%·2026-12-02 국회 통과는 계산에 그대로
 }
 watchChanged.push(drawTax);
+/* ⑮ 넣을 수 있는 청약(2026-12-11 사용자): 청약홈 모집공고(presale 0095, jobs/presale.py --recent 매일) 중 접수가 안 끝난 수도권 공고.
+   판정 없음 — 생애최초 특공 '세대수'는 공고에 적힌 숫자 그대로, 자격(무주택·소득 등)은 공고문. 분양가 = 고른 평형(59 = 전용 55~65㎡) 최고가, 예산 대비는 찾기 탭 볼 수 있는 집값과 단순 비교(계약금·중도금 일정은 안 봄) */
+let aptF = store.get('v2-aptf', 'all');
+function drawApt() {
+  const L = D.v2_apt || []; $('#pApt').hidden = !L.length; if (!L.length) return;
+  const md = (d) => d ? d.slice(5).replace('-', '.') : '', today = D.asof, dd = (d) => { const n = Math.round((new Date(d) - new Date(today)) / 864e5); return n > 0 ? `D-${n}` : n === 0 ? '오늘' : ''; };
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sgg = (a) => { const t = (a || '').split(/\s+/); return t[1] && /시$/.test(t[1]) && t[2] && /구$/.test(t[2]) ? t[1] + ' ' + t[2] : t[1] || ''; };
+  const mine = [...new Set([...watch].map(s => rn(infoOf(s)[1] || (main(s) || {}).rc)).filter(Boolean))];
+  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15] }))
+    .map(r => ({ ...r, star: !!r.g && mine.some(m => m === r.g || m.startsWith(r.g + ' ') || r.g.startsWith(m + ' ')) }))
+    .filter(r => aptF === 'lfe' ? r.lf > 0 : aptF === 'mine' ? r.star : true);
+  const row = (r) => { const pa = AREA === '84' ? '84' : '59', ob = pa === '84' ? '59' : '84', p = pa === '84' ? r.p84 : r.p59, alt = !p && (pa === '84' ? r.p59 : r.p84);
+    const next = [r.ss && r.se >= today ? r.ss : null, r.rs && r.re >= today ? r.rs : null].filter(Boolean)[0];
+    const sched = [r.ss ? `특공 ${md(r.ss)}${r.se && r.se !== r.ss ? '~' + md(r.se).slice(-2) : ''}` : '', r.rs ? `1순위 ${md(r.rs)}` : '', r.w ? `발표 ${md(r.w)}` : ''].filter(Boolean).join(' · ');
+    const nm = r.u && /^https:\/\/(www\.)?applyhome\.co\.kr\//.test(r.u) ? `<a href="${esc(r.u)}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(r.nm)} ↗</a>` : esc(r.nm);
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:4px">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px;min-width:0">${nm}</b><b class="num" style="white-space:nowrap">${p ? eok(p) : `<span class="muted" style="font-weight:500;font-size:12px">${alt ? ob + '형 ' + eok(alt) : pa + '형 없음'}</span>`}</b></div>
+      <div class="muted" style="font-size:12.5px;display:flex;justify-content:space-between;gap:8px"><span>${esc(r.g)}${r.t ? ' · ' + esc(r.t) : ''}${r.hh ? ' · ' + Number(r.hh).toLocaleString() + '세대' : ''}</span>${p ? bfit(p) : ''}</div>
+      <div class="row" style="gap:4px">${r.lf > 0 ? `<span class="pill acc">생애최초 특공 ${r.lf}세대</span>` : r.lf === 0 ? '<span class="pill none">생애최초 특공 없음</span>' : ''}${r.star ? '<span class="pill warn">⭐ 관심 지역</span>' : ''}</div>
+      <div style="font-size:12.5px"><b style="color:var(--accent)">${sched || '접수 일정은 공고문 확인'}</b>${next ? ` <span class="muted">${dd(next)}</span>` : ''}</div></div>`; };
+  $('#aptList').innerHTML = rows.length ? rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? `<details class="more-f"><summary>나머지 ${rows.length - 5}곳</summary>${rows.slice(5).map(row).join('')}</details>` : '')
+    : '<p class="muted">조건에 맞는 공고가 없어요.</p>';
+  $$('#aptF button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === aptF));
+}
+$('#aptF').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; aptF = b.dataset.v; store.set('v2-aptf', aptF); drawApt(); });
+watchChanged.push(drawApt);
 /* ③ 살 때 순서(2026-11-21). 손 관리 사실, 출처 2곳 이상:
    - 토허 허가 신청 → 허가 → 계약 → 잔금 → 등기, 무허가 계약은 무효·처벌: 서울시 주택분야 누리집(news.seoul.go.kr/citybuild/?p=512421), 비즈워치 2025-03-28, 다음(뉴스1) 2025-03-29
    - 등기일부터 2년 실거주, 그동안 임대·매도 불가(세입자 있으면 전세 끝난 뒤에야 실거주): 비즈워치 2025-03-28, 다음 2025-03-29, 서울시 누리집
@@ -3092,6 +3126,6 @@ function drawPeriods() {
 document.getElementById('perKind').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; perSt.kind = b.dataset.v;
   document.querySelectorAll('#perKind button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawPeriods(); });
 watchChanged.push(drawPeriods);
-syncArea(); window.runBudget(); drawWatch(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawWhen(); drawTax();
+syncArea(); window.runBudget(); drawWatch(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawWhen(); drawTax(); drawApt();
 if (location.hash.startsWith('#ask=')) importAskHash(); else go((location.hash || '').slice(1) || store.get('v2-tab', 'home'));
 </script>

@@ -211,3 +211,46 @@ def parse_models(items: list[dict]) -> dict[str, dict]:
         p84 = [x[3] for x in xs if 80 <= x[1] < 90]
         out[h] = dict(price_ppm_10k=round(med, 1), price84_10k=round(max(p84)) if p84 else None, price_types=len(xs))
     return out
+
+
+# ── 청약 일정(2026-12-11 사용자 15번 '넣을 수 있는 청약'): 모집공고 상세의 접수·발표 날짜와 주택형별 특별공급 세대 ──
+# 칸 이름은 청약홈 분양정보 조회 서비스 명세 기준. 이 세션에선 api.odcloud.kr 이 막혀 실제 응답으로 확인 못 함 →
+# jobs/presale.py --recent 가 첫 응답의 칸 이름을 로그에 찍는다(값은 안 찍음). 없는 칸은 None.
+SCHED = {"sp_start": "SPSPLY_RCEPT_BGNDE", "sp_end": "SPSPLY_RCEPT_ENDDE", "r1_start": "GNRL_RNK1_CRSPAREA_RCPTDE",
+         "r1_end": "GNRL_RNK1_CRSPAREA_ENDDE", "rcept_start": "RCEPT_BGNDE", "rcept_end": "RCEPT_ENDDE", "win_date": "PRZWNER_PRESNATN_DE",
+         "ct_start": "CNTRCT_CNCLS_BGNDE", "ct_end": "CNTRCT_CNCLS_ENDDE"}
+
+
+def _date(v) -> str | None:
+    s = re.sub(r"[^0-9]", "", str(v or ""))
+    return f"{s[:4]}-{s[4:6]}-{s[6:8]}" if re.fullmatch(r"20\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])", s) else None
+
+
+def parse_schedule(it: dict) -> dict:
+    """모집공고 상세 한 줄 → 일정·링크. 날짜는 'YYYY-MM-DD'/'YYYYMMDD' 모두 받음, 이상하면 None."""
+    out = {k: _date(it.get(f)) for k, f in SCHED.items()}
+    url = str(it.get("PBLANC_URL") or "").strip()
+    out["url"] = url if re.match(r"https://(www\.)?applyhome\.co\.kr/", url) else None   # 청약홈 주소만(다른 곳 링크는 안 씀)
+    out["dtl_type"] = (it.get("HOUSE_DTL_SECD_NM") or "").strip() or None   # 민영 / 국민
+    out["rent_type"] = (it.get("RENT_SECD_NM") or "").strip() or None       # 분양주택 / 분양전환 가능임대 …
+    return out
+
+
+def models_extra(items: list[dict]) -> dict[str, dict]:
+    """주택형별 → 공고별 59형(전용 55~65㎡) 최고 분양가, 생애최초 특별공급 세대(LFE_FRST_HSHLDCO), 특별공급 합(SPSPLY_HSHLDCO).
+    판정 없음: 공고에 적힌 세대수만. 자격(무주택·소득 등)은 공고문 확인."""
+    out: dict[str, dict] = {}
+    for it in items:
+        h = str(it.get("HOUSE_MANAGE_NO") or "").strip()
+        if not h:
+            continue
+        o = out.setdefault(h, {"price59_10k": None, "lfe_first": None, "sp_total": None})
+        m = re.match(r"\s*(\d+(?:\.\d+)?)", str(it.get("HOUSE_TY") or ""))
+        area, price = (float(m.group(1)) if m else None), _num(it.get("LTTOT_TOP_AMOUNT"))
+        if area and 55 <= area < 65 and price and price > 0:
+            o["price59_10k"] = max(o["price59_10k"] or 0, round(price))
+        for k, f in (("lfe_first", "LFE_FRST_HSHLDCO"), ("sp_total", "SPSPLY_HSHLDCO")):
+            v = _num(it.get(f))
+            if v is not None:
+                o[k] = (o[k] or 0) + int(v)
+    return out
