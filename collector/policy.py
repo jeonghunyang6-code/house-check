@@ -94,7 +94,7 @@ S_LOAN_1015_JS = "https://mobile.newsis.com/view/NISX20251015_0003363513"
 LOAN_RULES = {
     "asof": date(2025, 10, 16),
     "price_caps": ((150000, 60000), (250000, 40000), (None, 20000)),   # (집값 상한 만원, 대출 상한 만원) 수도권·규제지역
-    "ltv": {"규제지역": 0.4, "그 밖 수도권": 0.7},
+    "ltv": {"규제지역": 0.4, "그 밖 수도권": 0.7, "생애최초": 0.7},   # 생애최초는 10·15 뒤에도 규제지역 70% 유지(금융위 설명, 2026-12-11 기사 3곳 확인)
     "source": S_LOAN_1015,
 }
 
@@ -156,7 +156,8 @@ SRC_MORE: dict[str, tuple[tuple[str, ...], date]] = {
     S_2026_06_REG: (("https://www.seoul.co.kr/news/economy/2026/07/01/20260701001005", "https://www.newsis.com/view/NISX20260630_0003689513"),
                     date(2026, 12, 11)),
     S_LOAN_1015: (("https://www.mt.co.kr/finance/2025/10/15/2025101507090160110", "https://news.mtn.co.kr/news-detail/2025101507523614845",
-                   "https://www.newsis.com/view/NISX20251015_0003363029"), date(2026, 12, 11)),   # 15억 이하 6억·25억 이하 4억·초과 2억, LTV 40%
+                   "https://www.newsis.com/view/NISX20251015_0003363029", "https://mobile.newsis.com/view/NISX20251017_0003366360",
+                   "https://www.fnnews.com/news/202510171815396558"), date(2026, 12, 11)),   # 15억 이하 6억·25억 이하 4억·초과 2억, LTV 40%, 생애최초 70% 유지
     S_2025_09_GN: (("https://www.newsis.com/view/NISX20250917_0003333383", "https://www.etoday.co.kr/news/view/2507527"), date(2026, 12, 11)),
     S_2026_09_TOH: (("https://biz.sbs.co.kr/amp/article/20000335207", "https://www.hankyung.com/article/202609171789i"), date(2026, 12, 11)),
 }
