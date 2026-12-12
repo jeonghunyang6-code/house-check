@@ -771,7 +771,13 @@ const rn = (rc) => (D.region_names[rc] || rc || '').replace(/^(서울|경기|인
 const RULE = { name: '10·15 대책', from: '2025-10-16', cap: (p) => p <= 150000 ? 60000 : p <= 250000 ? 40000 : 20000, ltv: (reg) => reg ? 0.4 : 0.7, ltvFirst: 0.7 };
 const Calc = {
   payment(pr, rate, yrs) { const r = rate / 100 / 12, n = yrs * 12; return r === 0 ? pr / n : pr * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1); },   // 3억·4.5%·30년 = 1,520,056원
-  acqTax(p) { const rate = p <= 60000 ? 1 : p <= 90000 ? (p / 10000 * 2 / 3 - 3) : 3; return p * rate / 100 * 1.1; },   // 1주택·85㎡ 이하, 지방교육세 포함
+  acqTax(p, first = Calc.first()) { const rate = p <= 60000 ? 1 : p <= 90000 ? (p / 10000 * 2 / 3 - 3) : 3, t = p * rate / 100 * 1.1;   // 1주택·85㎡ 이하, 지방교육세 포함
+    return first && p <= Calc.FIRST_MAX ? Math.max(0, t - Calc.FIRST_OFF) : t; },
+  /* 생애최초 취득세 감면(2026-12-12 사용자 '바로 반영'): 지방세특례제한법 제36조의3, 취득가 12억 이하 200만 한도, 2028-12-31 취득분까지 연장.
+     본인·배우자 무주택이면 소득 요건 없음, 신청해야 받음. 출처: 지방세특례제한법 36조의3(국가법령정보센터), tilnote·jttax·ikchoicpa 정리 글(2026).
+     60㎡ 이하 소형(아파트 제외) 300만은 우리 대상(아파트)이 아니라 뺌. 감면액을 취득세+지방교육세 합계에서 빼는 어림 */
+  FIRST_MAX: 120000, FIRST_OFF: 200,
+  first() { const e = typeof document !== 'undefined' && document.getElementById('b_type'); return !!e && e.value === 'first'; },
   brokerFee(p) { if (p < 5000) return Math.min(p * 0.006, 25); if (p < 20000) return Math.min(p * 0.005, 80); if (p < 90000) return p * 0.004; if (p < 120000) return p * 0.005; if (p < 150000) return p * 0.006; return p * 0.007; },
   legal(p) { return Math.max(60, p * 0.0015); },   // 🔧 법무사·등기 0.15%(최소 60만)
   costs(p) { return Calc.acqTax(p) + Calc.brokerFee(p) + Calc.legal(p) + 200; },   // 🔧 이사 200만
@@ -1282,11 +1288,11 @@ const bfit = (p, long) => { if (!budget.price || !p) return ''; const B = budget
       <div class="kpi"><span class="k">대출 판정 <span class="pill ${over ? 'warn' : 'good'}">${over ? '희망액 초과' : '상한 안'}</span></span><span class="v">${man(best.cap)}</span><span class="d">${best.capWhy}${first ? ' · 생애최초' : ''}</span></div>
       <div class="kpi"><span class="k nw">월 상환 <span class="pill ${share > 40 ? 'bad' : share > 30 ? 'warn' : 'good'}">소득 ${share == null ? '–' : Math.round(share)}%</span></span><span class="v">${man(mPay + oPay)}</span><span class="d">주담대 ${man(mPay)}${other ? ` + 그 밖 ${man(oPay)}` : ''} (첫 달)</span></div>
       <div class="kpi"><span class="k">총 대출 이자</span><span class="v">${man(mInt + oInt)}</span><span class="d">주담대 ${yrs}년 ${man(mInt)}${other ? ` · 그 밖 ${oYrs}년 ${man(oInt)}` : ''}</span></div>
-      <div class="kpi"><span class="k">부대비용</span><span class="v">${man(cost)}</span><span class="d"><span class="nw">취득세 ${man(Calc.acqTax(p))}</span> · <span class="nw">중개 ${man(Calc.brokerFee(p))}</span> · <span class="nw">법무 ${man(Calc.legal(p))}</span> · <span class="nw">이사 200만</span></span></div>`;
+      <div class="kpi"><span class="k">부대비용</span><span class="v">${man(cost)}</span><span class="d"><span class="nw">취득세 ${man(Calc.acqTax(p))}${first && p <= Calc.FIRST_MAX ? ' (생애최초 −200만)' : ''}</span> · <span class="nw">중개 ${man(Calc.brokerFee(p))}</span> · <span class="nw">법무 ${man(Calc.legal(p))}</span> · <span class="nw">이사 200만</span></span></div>`;
     const tot = seed + mortV + other, parts = [['종잣돈', seed, 'var(--c1)'], ['주담대', mortV, 'var(--c2)'], ['그 밖 대출', other, 'var(--c3)']].filter(x => x[1] > 0);
     $('#bStack').innerHTML = parts.map(([n, v, c]) => `<span style="width:${v / tot * 100}%;background:${c}">${v / tot > 0.16 ? n + ' ' + man(v) : ''}</span>`).join('');
     $('#bLegend').innerHTML = parts.map(([n, v, c]) => `<span><i style="background:${c};height:8px"></i>${n} ${man(v)}</span>`).join('');
-    $('#bRule').innerHTML = `<details class="more-f" style="margin:0"><summary style="font-weight:400">${RULE.name} 한도·LTV 반영 · DSR은 계산 안 함</summary><div class="body" style="display:block">한도 15억 이하 6억 · 25억 이하 4억 · 초과 2억<br>LTV 규제지역 40% · 그 밖 70% · 생애최초 70%<br>생애최초 취득세 감면도 빠져 있어요</div></details>`   // 2026-11-10 사용자 문구. 생애최초 70% = 6개월 안 전입, DSR = 그 밖 대출 합산(은행·세무 확인)
+    $('#bRule').innerHTML = `<details class="more-f" style="margin:0"><summary style="font-weight:400">${RULE.name} 한도·LTV 반영 · DSR은 계산 안 함</summary><div class="body" style="display:block">한도 15억 이하 6억 · 25억 이하 4억 · 초과 2억<br>LTV 규제지역 40% · 그 밖 70% · 생애최초 70%<br>생애최초 취득세 감면 반영: 12억 이하면 200만 덜 냄(2028년 말 취득분까지, 신청해야 받음)</div></details>`   // 2026-11-10 사용자 문구. 생애최초 70% = 6개월 안 전입, DSR = 그 밖 대출 합산(은행·세무 확인)
       + (p > 140000 && p <= 160000 ? '<br>15억 경계 근처라 은행 시세(KB) 기준 구간 확인 필요.' : '');
     // ④ 대출 규칙 경고(2026-11-17 사용자): 계산 기준(RULE) 날짜 뒤 '대출' 정책이 정책 이력에 있으면 확인 필요
     { const later = (D.policy || []).filter(p => p[1] === '대출' && p[0] > RULE.from);
@@ -1687,6 +1693,14 @@ $('#aptRg').addEventListener('click', (e) => { const b = e.target.closest('butto
   else if (b.dataset.a === 'reset') aptRgSave([]);
   else if (b.dataset.rm) aptRgSave(R.list.filter(n => n !== b.dataset.rm)); });
 $('#aptRg').addEventListener('change', (e) => { if (e.target.id !== 'aptRgSel' || !e.target.value) return; aptRgSave([...aptRegions().list, e.target.value]); });
+/* 분양가 vs 주변(2026-12-12 사용자, 리치고 청약 목록 '주변보다 N 저렴/비쌈' 참고): 같은 시군구·같은 평형 기준 시세 중앙값(extract.py v2_apt 18·19번).
+   준공 10년 이내 3곳 이상이면 신축끼리, 아니면 시군구 전체(연식 섞임). 분양가는 그 평형 최고가 */
+function aptCmp(r, pa, p) {
+  const c = pa === '84' ? r.r84 : r.r59; if (!p || !c) return '';
+  const d = p - c[0], cheap = d < 0, same = Math.abs(d) < 500;   // 🔧 500만 안쪽은 '비슷'
+  return `<div style="font-size:12.5px">${same ? '<b>주변 시세와 비슷</b>' : `주변보다 <b style="color:var(${cheap ? '--good' : '--warn'})">${man(Math.abs(d))} ${cheap ? '싸요' : '비싸요'}</b>`}
+    <span class="muted">· ${c[2] === 'new' ? '같은 시군구 10년 이내' : '같은 시군구(연식 섞임)'} ${pa}㎡ 시세 중간 ${eok(c[0])} · ${c[1]}곳</span></div>`;
+}
 function drawApt() {
   const L = D.v2_apt || []; $('#pApt').hidden = !L.length; if (!L.length) return;
   $('#aptSum').textContent = `수도권 · 접수 전·중 ${L.length}건`;   // 접힌 줄에 개수
@@ -1694,7 +1708,7 @@ function drawApt() {
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sgg = (a) => { const t = (a || '').split(/\s+/); return t[1] && /시$/.test(t[1]) && t[2] && /구$/.test(t[2]) ? t[1] + ' ' + t[2] : t[1] || ''; };
   const mine = aptRegions().list;
-  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), ad: x[2], t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15], cs: x[16], ce: x[17] }))
+  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), ad: x[2], t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15], cs: x[16], ce: x[17], r59: x[18], r84: x[19] }))
     .map(r => ({ ...r, star: !!r.g && aptStar(mine, r.ad) }))
     .filter(r => aptF === 'lfe' ? r.lf > 0 : aptF === 'mine' ? r.star : true);
   const row = (r) => { const pa = AREA === '84' ? '84' : '59', ob = pa === '84' ? '59' : '84', p = pa === '84' ? r.p84 : r.p59, alt = !p && (pa === '84' ? r.p59 : r.p84);
@@ -1706,6 +1720,7 @@ function drawApt() {
     return `<div style="padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:4px">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px;min-width:0">${nm}</b><b class="num" style="white-space:nowrap">${p ? eok(p) : `<span class="muted" style="font-weight:500;font-size:12px">${alt ? ob + '형 ' + eok(alt) : pa + '형 없음'}</span>`}</b></div>
       <div class="muted" style="font-size:12.5px;display:flex;justify-content:space-between;gap:8px"><span>${esc(r.g)}${r.t ? ' · ' + esc(r.t) : ''}${r.hh ? ' · ' + Number(r.hh).toLocaleString() + '세대' : ''}</span>${p ? bfit(p) : ''}</div>
+      ${aptCmp(r, pa, p)}
       <div class="row" style="gap:4px">${r.lf > 0 ? `<span class="pill acc">생애최초 특공 ${r.lf}세대</span>` : r.lf === 0 ? '<span class="pill none">생애최초 특공 없음</span>' : ''}${r.star ? '<span class="pill warn">⭐ 관심 지역</span>' : ''}</div>
       <div style="font-size:12.5px"><b style="color:var(--accent)">${sched || '접수 일정은 공고문 확인'}</b>${next ? ` <span class="muted">${dd(next)}</span>` : ''}</div></div>`; };
   $('#aptList').innerHTML = rows.length ? rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? `<details class="more-f"><summary>나머지 ${rows.length - 5}곳</summary>${rows.slice(5).map(row).join('')}</details>` : '')
@@ -1865,6 +1880,9 @@ function factsHtml(seq) {
     if (0) out.push(row('철도 호재', (pj.length ? pj.slice(0, 2).map(({ p, best: b }) => `<span class="pill ${PST[p.status] || 'none'}">${p.status}</span> ${p.name.split('(')[0]} ${b[0]}역${b[2] ? '(가칭)' : ''} <b>${Math.round(b[1]).toLocaleString()}m</b>${tgt(p)}`).join('<br>') : '<span class="muted">1.5km 안 없음</span>')
       + far.map(({ p }) => `<br><span class="pill ${PST[p.status] || 'none'}">${p.status}</span> ${p.name.split('(')[0]}${tgt(p)}`).join('')));   // 같은 시군구, 새 역 위치 미확인. 착공 뒤 들어가도 늦지 않다, 진짜 악재는 취소 📖 p.279~280. 새 역(가칭)은 기사에 나온 지명으로 잡은 대략 위치
   }
+  // 세대당 주차(2026-12-12 사용자, 리치고 '오를 이유'의 주차 참고): K-apt 지상+지하 주차 면수 ÷ 세대수. 점수 없이 시군구 중간과 나란히만
+  const pk = inf[24], pkr = (D.v2_park_rg || {})[rc];
+  if (pk != null && pk > 0) out.push(row('주차', `세대당 <b>${pk.toFixed(2)}대</b>${pkr ? ` <span class="pill ${pk >= pkr ? 'good' : 'none'}">시군구 중간 ${pkr.toFixed(2)}대</span>` : ''}`, 'K-apt 주차 면수(지상+지하) ÷ 세대수'));
   const e = (POI.elem || [])[(D.v2_elemz || {})[seq]];
   if (e && la) out.push(row('배정 초등학교', `<b>${sname(e[0])} ${Math.round(distM(la, lo, e[1], e[2])).toLocaleString()}m</b>${e[3] ? ` · 학생 ${e[3].toLocaleString()}명` : ''}`,
     e[3] ? `1년 전입 ${e[4]} · 전출 ${e[5]}` : ''));   // 학교알리미. 학령인구가 줄면 최상위 학군만 견고 📖 p.89~95

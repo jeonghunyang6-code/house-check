@@ -1,5 +1,5 @@
 """시안용 원자료를 DB 에서 뽑는다 → tools/prototype/out/raw.json. 실행: python tools/prototype/extract.py"""
-import json, sys
+import json, re, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -186,6 +186,41 @@ ORDER BY coalesce(sp_start, r1_start, rcept_start, notice_date) LIMIT 60""")]
 except Exception as e:   # 0095 적용 전이면 빈 목록(화면 카드 숨김)
     print(f"  v2_apt 건너뜀: {type(e).__name__}", file=sys.stderr)
     out['v2_apt'] = []
+# 청약 분양가 비교(2026-12-12 사용자, 리치고 청약 목록의 '주변보다 N 저렴/비쌈' 참고): 공고 주소의 시군구에서 같은 평형(59 = 58~60㎡, 84 = 83~85㎡)
+# 기준 시세 중앙값. 🔧 준공 10년 이내 단지가 3곳 이상이면 그 값(신축끼리), 아니면 시군구 전체(연식 섞임, 화면에 그렇게 적음). 3곳 미만이면 비교 안 함.
+# v2_apt 행 끝에 [59 비교, 84 비교] = [중앙값, 단지 수, 'new'|'all'] 또는 null. 분양가는 그 평형 최고가(청약홈)라 '최고 분양가 기준'
+APT_REF_YEARS, APT_REF_MIN = 10, 3
+def _apt_rc(addr, rc):
+    if rc and rc in REGIONS:
+        return rc
+    t = re.sub(r'^(서울|인천|경기)\S*', r'\1', (addr or '').strip()).split()
+    names = {v: k for k, v in REGIONS.items()}
+    for n in (3, 2):
+        k = ' '.join(t[:n])
+        if k in names:
+            return names[k]
+    return None
+try:
+    _rcs = {r['h']: _apt_rc(r['ad'], r['rc']) for r in select(db, "SELECT house_no h, address ad, region_code rc FROM presale WHERE house_no IN ("
+                                                             + (','.join(f"'{x[0]}'" for x in out['v2_apt']) or "''") + ")")}
+    _want = sorted({v for v in _rcs.values() if v})
+    _ref = {}
+    if _want:
+        _y0 = __import__('datetime').date.today().year - APT_REF_YEARS
+        for r in select(db, f"""SELECT c.region_code rc, CASE WHEN m.area_group BETWEEN 58 AND 60 THEN 59 ELSE 84 END ag,
+  count(*) FILTER (WHERE c.build_year >= {_y0}) nn, percentile_cont(0.5) WITHIN GROUP (ORDER BY m.ref_10k) FILTER (WHERE c.build_year >= {_y0}) rn,
+  count(*) na, percentile_cont(0.5) WITHIN GROUP (ORDER BY m.ref_10k) ra
+ FROM complex_metrics m JOIN complexes c USING (apt_seq)
+ WHERE m.ref_10k IS NOT NULL AND (m.area_group BETWEEN 58 AND 60 OR m.area_group BETWEEN 83 AND 85) AND c.region_code IN ({','.join(f"'{x}'" for x in _want)})
+ GROUP BY 1, 2"""):
+            v = [round(float(r['rn'])), r['nn'], 'new'] if r['nn'] >= APT_REF_MIN else [round(float(r['ra'])), r['na'], 'all'] if r['na'] >= APT_REF_MIN else None
+            _ref[(r['rc'], r['ag'])] = v
+    for x in out['v2_apt']:
+        rc = _rcs.get(x[0])
+        x += [_ref.get((rc, 59)), _ref.get((rc, 84))]
+    print(f"  청약 분양가 비교: {sum(1 for x in out['v2_apt'] if x[18] or x[19])}/{len(out['v2_apt'])}건", file=sys.stderr)
+except Exception as e:
+    print(f"  청약 분양가 비교 건너뜀: {type(e).__name__}", file=sys.stderr)
 # 정책 발표 감지(0067): 확인 대기 후보(정책 이력에 없는 것)
 out['v2_pnews'] = select(db, "SELECT kind, first_date::text d, n_press n, regions, articles->0 a FROM policy_news "
                              "WHERE status = 'new' AND known IS NULL AND first_date > current_date - 30 ORDER BY first_date DESC")
@@ -277,14 +312,19 @@ from zoneinfo import ZoneInfo as _Zr
 out['v2_race'] = _race.rows_to_map(select(db, _race.sql(_dtr.now(_Zr('Asia/Seoul')).date())))
 out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM rone_weekly WHERE stat = 'sale_supply' AND cls_id = {cid} ORDER BY 1")]
                     for nm, cid in (('서울', 50008), ('수도권', 50002), ('동남권', 50015))}
+PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],
                    r['mid_zone'], r['build_year'], r['hh'], r['park_name'], r['park_kind'], r['park_area'] and round(float(r['park_area'])), r['park_m'],
-                   r['han_bank_m'], r['han_front'], r['han_block']]   # 21~23 한강변 추정(collector/hanbank.py, 2026-11-15)
+                   r['han_bank_m'], r['han_front'], r['han_block'],   # 21~23 한강변 추정(collector/hanbank.py, 2026-11-15)
+                   r['pk'] and round(float(r['pk']), 2)]   # 24 세대당 주차(K-apt 지상+지하 ÷ 세대, 2026-12-12 사용자)
                   for r in select(db, """SELECT c.apt_seq, c.apt_name, c.region_code, c.umd_name, c.lat, c.lng, c.station_name, c.station_m, c.h2_cbd_min, c.h2_ybd_min,
  c.h2_gbd_min, c.mart_name, c.mart_m, c.hosp_name, c.hosp_m, c.mid_zone, c.build_year, k.households hh,
- c.park_name, c.park_kind, c.park_area, c.park_m, c.han_bank_m, c.han_front, c.han_block FROM complexes c LEFT JOIN kapt_complexes k USING (kapt_code)
- WHERE c.apt_seq IN (SELECT apt_seq FROM complex_metrics WHERE ref_10k IS NOT NULL OR a5_est_10k IS NOT NULL)""")}
+ c.park_name, c.park_kind, c.park_area, c.park_m, c.han_bank_m, c.han_front, c.han_block, {PK} pk FROM complexes c LEFT JOIN kapt_complexes k USING (kapt_code)
+ WHERE c.apt_seq IN (SELECT apt_seq FROM complex_metrics WHERE ref_10k IS NOT NULL OR a5_est_10k IS NOT NULL)""".replace('{PK}', PK))}
+# 시군구 단지 세대당 주차 중앙값(🔧 100세대 이상만, 0.1~5대 밖은 입력 오류로 뺌)
+out['v2_park_rg'] = {r['rc']: round(float(r['m']), 2) for r in select(db, f"""SELECT c.region_code rc, percentile_cont(0.5) WITHIN GROUP (ORDER BY {PK}) m
+ FROM complexes c JOIN kapt_complexes k USING (kapt_code) WHERE k.households >= 100 AND {PK} BETWEEN 0.1 AND 5 GROUP BY 1 HAVING count(*) >= 5""")}
 # 검색용: 기준 시세가 없는 단지(거래가 적은 신축·소규모, 재건축 뒤 아직 매매 신고가 없는 곳)도 찾고 ♡ 할 수 있게.
 # K-apt 등록 단지 또는 3년 안 매매 3건+. 재건축으로 K-apt 이름·사용승인이 바뀐 곳(예: 코오롱상가아파트 → 더샵강동센트럴시티)은 K-apt 이름으로도 찾는다
 out['v2_srch'] = [[r['apt_seq'], r['apt_name'], r['kname'] if r['kname'] and r['kname'].replace(' ', '') != r['apt_name'].replace(' ', '') else None, r['region_code'], r['umd_name'],
