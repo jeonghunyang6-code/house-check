@@ -194,6 +194,7 @@ details.card { border-top: 1px solid var(--line); padding-top: 16px; }   /* 계�
 .dprice { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; } .dprice[hidden] { display: none; } .dprice h2 { font-size: 15px; margin: 0; }
 .cmp { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; table-layout: fixed; } .cmp th, .cmp td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--ink-3); font-weight: 500; width: 27%; } .cmp thead th { font-size: 12.5px; color: var(--ink); font-weight: 700; }
+.linkb { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .chipb { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); } .chipb[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .dverdict { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--none-bg); font-size: 13.5px; line-height: 1.45; } .dverdict .bfit { font-size: 13px; }
 details summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -592,7 +593,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">가진 돈 + 대출 − 부대비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <p class="src">값은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
+        <p class="src">집값 = 마지막 저장한 최저 호가(같은 평형), 없으면 기준 시세 · 돈은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
       </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
@@ -624,6 +625,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <details class="card" id="pApt" hidden><!-- 2026-12-12 사용자: 접어서 '집 산 뒤에' 바로 위로 -->
         <summary><span style="font-size:16px">넣을 수 있는 청약</span><span class="muted" id="aptSum" style="font-weight:400;font-size:12.5px">수도권 · 접수 전·중</span></summary>
         <div class="row" id="aptF" style="gap:6px;margin:10px 0 4px"><button type="button" class="chipb" data-v="all" aria-pressed="true">전체</button><button type="button" class="chipb" data-v="lfe" aria-pressed="false">생애최초 특공 있음</button><button type="button" class="chipb" data-v="mine" aria-pressed="false">⭐ 관심 지역</button></div>
+        <div id="aptRg" style="font-size:12.5px;margin:2px 0 4px"></div>
         <div id="aptList"></div>
         <p class="src">청약홈 모집공고 · 분양가 = 그 평형 최고가 · 자격·가점은 공고문에서 확인</p>
       </details>
@@ -1571,10 +1573,11 @@ function drawWhen() {
   $('#pLoan').textContent = (want === Infinity ? '최대' : man(want)) + (other ? ` + ${man(other)}` : '');
   $('#pLoanNote').textContent = `주담대 ${first ? '생애최초' : reg ? '규제지역' : '비규제'} ${rate}% ${yrs}년${other ? ` · 그 밖 대출 ${num('b_orate')}% ${Math.max(1, num('b_oyears'))}년` : ''}`;
   $('#pMax').textContent = budget.price ? eok(budget.price).replace(/\.0+억$/, '억') : '–';
-  const rows = [...watch].map(s => { const ref = cxRef(s); if (!ref) return null; const c = useFull(s) ? CXS[s] : null, ch = c && c.phase ? +c.phase.chg_12m : q1y(s);
+  // 2026-12-12 사용자: '지금 살 수 있어요'를 최저 호가로(실제로 살 수 있는 값). 호가를 저장 안 한 단지는 기준 시세 그대로, 표에 '호가'/'시세'로 구분
+  const rows = [...watch].map(s => { const lo = lowAsk(s), ref = lo || cxRef(s); if (!ref) return null; const c = useFull(s) ? CXS[s] : null, ch = c && c.phase ? +c.phase.chg_12m : q1y(s);
     const when = (g) => { for (let m = 0; m <= 72; m++) { const p = ref * Math.pow(1 + g / 100, m / 12); if (seed + save * m >= need(p)) return m; } return null; };
     const sh = inc ? pay(ref) / inc * 100 : null;
-    return { nm: cxName(s).replace(/아파트$/, ''), ref, need: need(ref), loan: loan(ref), mp: pay(ref), sh, m0: when(0), m1: ch != null && isFinite(ch) ? when(ch) : undefined, ch }; }).filter(Boolean).sort((a, b) => a.need - b.need);
+    return { nm: cxName(s).replace(/아파트$/, ''), ref, ask: !!lo, need: need(ref), loan: loan(ref), mp: pay(ref), sh, m0: when(0), m1: ch != null && isFinite(ch) ? when(ch) : undefined, ch }; }).filter(Boolean).sort((a, b) => a.need - b.need);
   const fm = (m) => m === undefined ? '<span class="muted">–</span>' : m == null ? '<span class="up">6년+</span>' : m === 0 ? '<b style="color:var(--good)">지금</b>'
     : (() => { const d = new Date(D.asof); d.setMonth(d.getMonth() + m); return `${m}개월<br><span class="muted" style="font-size:var(--fs-note)">${String(d.getFullYear()).slice(2)}.${String(d.getMonth() + 1).padStart(2, '0')}</span>`; })();   // 2026-12-08 360px 넘침: 날짜는 둘째 줄
   const shc = (v) => v == null ? '' : v > 40 ? 'bad' : v > 30 ? 'warn' : 'good';
@@ -1582,7 +1585,7 @@ function drawWhen() {
   const th = '<tr><th>관심 단지</th><th>대출</th><th class="nw">필요 현금</th><th>언제</th></tr>', K = Math.max(5, rows.filter(r => r.m0 === 0).length + 3);   // 가까운 5곳(지금 살 수 있는 곳이 많으면 그 + 3)만, 나머지 접기(2026-12-07)
   const trs = rows.map(r => {
     const ok = r.m0 === 0, sep = !ok && !line && rows.some(x => x.m0 === 0) ? (line = true, `<tr><td colspan="4" style="text-align:center;font-size:11.5px;color:var(--good);border-bottom:2px solid var(--good);padding:12px 0 6px">▲ 지금 가진 돈으로 살 수 있어요</td></tr><tr><td colspan="4" style="height:14px;padding:0;border:0"></td></tr>`) : '';
-    return sep + `<tr${ok ? ' style="background:color-mix(in srgb, var(--good) 7%, transparent)"' : ''}><td>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}<br><span class="muted" style="font-size:11.5px">${eok(r.ref)}</span></td>`
+    return sep + `<tr${ok ? ' style="background:color-mix(in srgb, var(--good) 7%, transparent)"' : ''}><td>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}<br><span class="muted" style="font-size:11.5px">${r.ask ? '호가 ' : '시세 '}${eok(r.ref)}</span></td>`
       + `<td>${eok(r.loan)}<br><span style="font-size:11.5px;color:var(--${shc(r.sh) || 'ink-3'})">월 ${man(r.mp)}${r.sh != null ? `<br>소득 ${Math.round(r.sh)}%` : ''}</span></td>`
       + `<td><b>${eok(r.need)}</b>${ok ? '' : `<br><span class="up" style="font-size:11.5px">${eok(r.need - seed)} 부족</span>`}</td>`
       + `<td>${fm(r.m0)}${r.m1 !== undefined && r.m1 !== r.m0 ? `<br><span class="muted" style="font-size:11px">오르면 ${r.m1 == null ? '6년+' : r.m1 === 0 ? '지금' : r.m1 + '개월'}</span>` : ''}</td></tr>`; });
@@ -1646,15 +1649,44 @@ watchChanged.push(drawTax);
 /* ⑮ 넣을 수 있는 청약(2026-12-11 사용자): 청약홈 모집공고(presale 0095, jobs/presale.py --recent 매일) 중 접수가 안 끝난 수도권 공고.
    판정 없음 — 생애최초 특공 '세대수'는 공고에 적힌 숫자 그대로, 자격(무주택·소득 등)은 공고문. 분양가 = 고른 평형(59 = 전용 55~65㎡) 최고가, 예산 대비는 찾기 탭 볼 수 있는 집값과 단순 비교(계약금·중도금 일정은 안 봄) */
 let aptF = store.get('v2-aptf', 'all');
+/* 관심 지역(2026-12-12 사용자: 따로 고르는 칸). v2-plan.rg = ['경기 하남시', '경기 용인시'(시 전체), …] — 서버 저장이라 텔레그램(jobs/notify.py apt_lines)도 같은 목록.
+   비어 있으면 예전처럼 관심 단지(♡)가 있는 시군구. 이름에 시·도를 붙여 '서울 중구'·'인천 중구'를 가름 */
+const RG_ALL = (() => { const v = Object.values(D.region_names || {}).filter(n => /^(서울|경기|인천) /.test(n)), city = v.filter(n => n.split(' ').length > 2).map(n => n.split(' ').slice(0, 2).join(' '));
+  return [...new Set([...v, ...city])].sort((a, b) => a.localeCompare(b, 'ko')); })();
+function aptRegions() {
+  const rg = ((store.get('v2-plan', {}) || {}).rg || []).filter(n => RG_ALL.includes(n));
+  if (rg.length) return { list: rg, own: true };
+  return { list: [...new Set([...watch].map(s => (D.region_names || {})[infoOf(s)[1] || (main(s) || {}).rc]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko')), own: false };
+}
+const aptRgKey = (addr) => { const t = (addr || '').split(/\s+/), sd = /^서울/.test(t[0]) ? '서울' : /^경기/.test(t[0]) ? '경기' : /^인천/.test(t[0]) ? '인천' : (t[0] || '').slice(0, 2);
+  const g = t[1] && /시$/.test(t[1]) && t[2] && /구$/.test(t[2]) ? t[1] + ' ' + t[2] : t[1] || ''; return g ? sd + ' ' + g : ''; };
+const aptStar = (list, addr) => { const k = aptRgKey(addr); return !!k && list.some(m => m === k || k.startsWith(m + ' ') || m.startsWith(k + ' ')); };   // '경기 용인시' 는 처인·기흥·수지 모두
+let aptRgEdit = false;
+function drawAptRg() {
+  const R = aptRegions(), esc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nm = (n) => n.replace(/^(서울|경기|인천) /, '');
+  if (!aptRgEdit) { $('#aptRg').innerHTML = `<span class="muted">⭐ 관심 지역: </span>${R.list.length ? R.list.map(n => esc(nm(n))).join(' · ') : '<span class="muted">없음</span>'}<span class="muted"> ${R.own ? '(직접 고름)' : '(관심 단지 기준)'}</span> <button type="button" class="linkb" data-a="edit">바꾸기</button>`; return; }
+  $('#aptRg').innerHTML = `<div style="display:grid;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:4px 0">
+    <div class="row" style="gap:6px">${R.list.map(n => `<button type="button" class="chipb" aria-pressed="true" data-rm="${esc(n)}">${esc(nm(n))} ×</button>`).join('') || '<span class="muted">고른 지역 없음</span>'}</div>
+    <div class="row" style="gap:6px;flex-wrap:nowrap"><select id="aptRgSel" class="icon-btn" aria-label="지역 더하기" style="min-width:0;flex:1;font-size:13px"><option value="">지역 더하기…</option>${RG_ALL.filter(n => !R.list.includes(n)).map(n => `<option value="${esc(n)}">${esc(n)}${n.split(' ').length === 2 && RG_ALL.some(x => x.startsWith(n + ' ')) ? ' 전체' : ''}</option>`).join('')}</select>
+      <button type="button" class="linkb" data-a="done">다 골랐어요</button></div>
+    ${R.own ? '<button type="button" class="linkb" data-a="reset" style="justify-self:start">관심 단지 기준으로 되돌리기</button>' : '<span class="muted" style="font-size:12px">지금은 관심 단지(♡) 기준 · 고치면 직접 고른 목록으로 바뀌어요</span>'}</div>`;
+}
+const aptRgSave = (list) => { const p = store.get('v2-plan', {}) || {}; store.set('v2-plan', { ...p, rg: list }); drawApt(); };
+$('#aptRg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const R = aptRegions();
+  if (b.dataset.a === 'edit') { aptRgEdit = true; drawAptRg(); } else if (b.dataset.a === 'done') { aptRgEdit = false; drawAptRg(); }
+  else if (b.dataset.a === 'reset') aptRgSave([]);
+  else if (b.dataset.rm) aptRgSave(R.list.filter(n => n !== b.dataset.rm)); });
+$('#aptRg').addEventListener('change', (e) => { if (e.target.id !== 'aptRgSel' || !e.target.value) return; aptRgSave([...aptRegions().list, e.target.value]); });
 function drawApt() {
   const L = D.v2_apt || []; $('#pApt').hidden = !L.length; if (!L.length) return;
   $('#aptSum').textContent = `수도권 · 접수 전·중 ${L.length}건`;   // 접힌 줄에 개수
   const md = (d) => d ? d.slice(5).replace('-', '.') : '', today = D.asof, dd = (d) => { const n = Math.round((new Date(d) - new Date(today)) / 864e5); return n > 0 ? `D-${n}` : n === 0 ? '오늘' : ''; };
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sgg = (a) => { const t = (a || '').split(/\s+/); return t[1] && /시$/.test(t[1]) && t[2] && /구$/.test(t[2]) ? t[1] + ' ' + t[2] : t[1] || ''; };
-  const mine = [...new Set([...watch].map(s => rn(infoOf(s)[1] || (main(s) || {}).rc)).filter(Boolean))];
-  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15], cs: x[16], ce: x[17] }))
-    .map(r => ({ ...r, star: !!r.g && mine.some(m => m === r.g || m.startsWith(r.g + ' ') || r.g.startsWith(m + ' ')) }))
+  const mine = aptRegions().list;
+  const rows = L.map(x => ({ h: x[0], nm: x[1], g: sgg(x[2]), ad: x[2], t: x[3], hh: x[4], ss: x[6], se: x[7], rs: x[8], re: x[9], w: x[10], u: x[11], p59: x[12], p84: x[13], lf: x[14], sp: x[15], cs: x[16], ce: x[17] }))
+    .map(r => ({ ...r, star: !!r.g && aptStar(mine, r.ad) }))
     .filter(r => aptF === 'lfe' ? r.lf > 0 : aptF === 'mine' ? r.star : true);
   const row = (r) => { const pa = AREA === '84' ? '84' : '59', ob = pa === '84' ? '59' : '84', p = pa === '84' ? r.p84 : r.p59, alt = !p && (pa === '84' ? r.p59 : r.p84);
     const next = [r.ss && r.se >= today ? r.ss : null, !r.ss && r.cs && r.ce >= today ? r.cs : null, r.rs && r.re >= today ? r.rs : null].filter(Boolean)[0];
@@ -1669,7 +1701,7 @@ function drawApt() {
       <div style="font-size:12.5px"><b style="color:var(--accent)">${sched || '접수 일정은 공고문 확인'}</b>${next ? ` <span class="muted">${dd(next)}</span>` : ''}</div></div>`; };
   $('#aptList').innerHTML = rows.length ? rows.slice(0, 5).map(row).join('') + (rows.length > 5 ? `<details class="more-f"><summary>나머지 ${rows.length - 5}곳</summary>${rows.slice(5).map(row).join('')}</details>` : '')
     : '<p class="muted">조건에 맞는 공고가 없어요.</p>';
-  $$('#aptF button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === aptF));
+  $$('#aptF button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === aptF)); drawAptRg();
 }
 $('#aptF').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; aptF = b.dataset.v; store.set('v2-aptf', aptF); drawApt(); });
 watchChanged.push(drawApt);
