@@ -269,6 +269,37 @@ for r in select(db, """SELECT coalesce(apt_seq, pc_seq) s, to_char(contract_date
 out['v2_qr'] = {k: sorted(v) for k, v in _qr.items()}   # 단지 → 분양권·입주권으로 채운 분기
 out['v2_q84'] = e6
 out['v2_q59'] = _e59
+# 상세 '매매·전세 흐름'(2026-12-12): 단지·면적군(59 = 59·60, 84 = 84·85) 분기 전세 중앙값. 새 계약만(갱신은 5% 상한이라 시세보다 낮음),
+# 새 계약이 없는 분기·신규/갱신 구분 전 달은 전체. 월 중앙값을 건수만큼 겹쳐 다시 중앙값. DB(rent_monthly 최근 17개월) + rentsum 파일(그 전)
+def _jq():
+    from jobs.rent_archive import iter_sums as _it
+    acc: dict = {}
+    def add(s, ag, m, n, md, nn, nmd):
+        g = 84 if ag in (84, 85) else 59 if ag in (59, 60) else None
+        if g is None:
+            return
+        a = acc.setdefault((s, g, _q(m)), [[], []])
+        if n and md:
+            a[0] += [md] * n
+        if nn and nmd:
+            a[1] += [nmd] * nn
+    rows = select(db, """SELECT apt_seq, area_group, contract_month, n_jeonse, jeonse_median_10k, n_jeonse_new, jeonse_new_median_10k
+     FROM rent_monthly WHERE area_group IN (59, 60, 84, 85) AND contract_month >= '202110'""")
+    first = min((r['contract_month'] for r in rows), default='999999')
+    for r in rows:
+        add(r['apt_seq'], r['area_group'], r['contract_month'], r['n_jeonse'], r['jeonse_median_10k'], r['n_jeonse_new'], r['jeonse_new_median_10k'])
+    _i = lambda v: int(v) if v not in ('', None) else None
+    for r in _it(_store, [x['region_code'] for x in select(db, "SELECT DISTINCT region_code FROM complexes ORDER BY 1")], since='202110'):
+        if r['contract_month'] < first and r['area_group'] in ('59', '60', '84', '85'):
+            add(r['apt_seq'], int(r['area_group']), r['contract_month'], _i(r['n_jeonse']), _i(r['jeonse_median_10k']), _i(r['n_jeonse_new']), _i(r['jeonse_new_median_10k']))
+    out = {59: {}, 84: {}}
+    for (s, g, q), (al, nw) in acc.items():
+        v = nw or al
+        if v:
+            out[g].setdefault(s, {})[q] = _med(v)
+    return out
+_jqv = _jq()
+out['v2_j84'], out['v2_j59'] = _jqv[84], _jqv[59]
 # 관심 목록 작은 그래프 대체(2026-12-11 사용자: '추이만 보면 되니 59가 없으면 24~29평 값으로'). 최근 8분기(2024Q4~, DB 안)
 # 59·60㎡ 와 전용 61~74㎡(공급 약 25~29평) 면적군별 분기 중앙가. build_v2 가 59㎡ 시계열이 없는 단지만 골라 넣는다. E6 격차·상승률 계산엔 안 씀
 out['v2_q59x'] = select(db, """SELECT apt_seq s, CASE WHEN area_group IN (59, 60) THEN 59 ELSE area_group END ag,

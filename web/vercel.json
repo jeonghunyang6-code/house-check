@@ -4,7 +4,7 @@
   ],
   "headers": [
     {
-      "source": "/(data|data2)\\.json",
+      "source": "/(data|data2|jq)\\.json",
       "headers": [
         {
           "key": "Cache-Control",
@@ -17,7 +17,7 @@
       ]
     },
     {
-      "source": "/((?!data2?\\.json).*)",
+      "source": "/((?!(data2?|jq)\\.json).*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
