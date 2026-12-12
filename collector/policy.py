@@ -89,6 +89,15 @@ S_LOAN_0627 = "https://www.korea.kr/news/policyNewsView.do?newsId=148945077"
 S_LOAN_0907 = "https://www.sedaily.com/NewsView/2GXT6LR4Q1"
 S_LOAN_1015 = "https://biz.sbs.co.kr/amp/article/20000265270"
 S_LOAN_1015_JS = "https://mobile.newsis.com/view/NISX20251015_0003363513"
+# 2026-12-12 사용자 '정책 불러오는 구조 점검 → 싹 다 반영': 2026년 대출·취득세 발표 중 빠진 것(웹 검색, 정부 발표 또는 언론사 2곳 이상)
+S_2026_04_LOAN = "https://www.dailian.co.kr/news/view/1628317"            # 2026 가계부채 관리방안(4-01)
+S_2026_06_DSR = "https://www.fnnews.com/news/202606301437527182"          # 하반기 스트레스 DSR: 수도권 3% 유지
+S_2026_07_FSC = "https://www.korea.kr/news/policyNewsView.do?newsId=148970085"   # 금융위 하반기 업무보고(7-15)
+S_2026_08_LOAN = "https://www.dailian.co.kr/news/view/1677858"            # 8·13 금융 대책
+S_2026_12_RW = "https://www.fnnews.com/news/202612101826114261"           # 고위험 주담대 위험가중치(12-10)
+S_2025_12_FIRST = "https://www.geumcheon.go.kr/portal/contents.do?key=4561"      # 생애최초 취득세 감면(지특법 36조의3) 구청 안내
+S_2026_08_LTAX = "https://www.mt.co.kr/policy/2026/08/26/2026082609464888048"    # 2026 지방세제 개편안(8-26)
+S_DSR_RATIO = "https://www.newsis.com/view/NISX20251017_0003367170"      # 스트레스 금리 금리 방식별 반영 비율
 
 # 지금 적용되는 주담대 제도 상한 (시안 계산기 loanCap 과 같아야 한다). 생애최초·서민 실수요자 예외, DSR 은 넣지 않는다(은행 확인)
 LOAN_RULES = {
@@ -96,6 +105,13 @@ LOAN_RULES = {
     "price_caps": ((150000, 60000), (250000, 40000), (None, 20000)),   # (집값 상한 만원, 대출 상한 만원) 수도권·규제지역
     "ltv": {"규제지역": 0.4, "그 밖 수도권": 0.7, "생애최초": 0.7},   # 생애최초는 10·15 뒤에도 규제지역 70% 유지(금융위 설명, 2026-12-11 기사 3곳 확인)
     "source": S_LOAN_1015,
+    # 2026-12-12: 화면 계산기 Calc.DSR(template_v2.html)과 같아야 한다(tests/test_policy.py). 은행권 40%, 수도권·규제지역 주담대 스트레스 3.0%p ×
+    # 변동 100%·혼합 80%·주기 40%. 하반기(2026-07~12) 유지 발표까지 확인 → until 뒤는 UPCOMING 이 알림. 신용대출 1억 초과 1.5%p(3단계)
+    "dsr": {"limit": 0.4, "stress": 3.0, "ratio": {"var": 1.0, "mix": 0.8, "cyc": 0.4}, "other_stress": 1.5,
+            "until": date(2026, 12, 31), "source": S_DSR_RATIO, "source2": S_2026_06_DSR},
+    # 생애최초 주택 취득세 감면(지방세특례제한법 36조의3): 취득가 12억 이하, 200만 한도, 2028-12-31 취득분까지(2025-12-30 국회 통과·2026-01 시행).
+    # 40세 미만 300만은 2026-08-26 개편안(입법 미확인) → 계산엔 200만. 화면 Calc.FIRST_MAX·FIRST_OFF 와 같아야 한다
+    "first_tax": {"max_price": 120000, "off": 200, "until": date(2028, 12, 31), "source": S_2025_12_FIRST},
 }
 
 EVENTS: tuple[tuple[date, str, str, str], ...] = (
@@ -106,6 +122,14 @@ EVENTS: tuple[tuple[date, str, str, str], ...] = (
     (date(2025, 9, 8), "대출", "9·7 대출수요 추가 관리: 규제지역 LTV 50→40%, 수도권·규제지역 1주택자 전세대출 한도 2억, 주택매매·임대사업자 주담대 금지(2026-10-21 정책 감지 시험에서 찾음)", S_LOAN_0907),
     (date(2025, 10, 16), "대출", "10·15 대책: 주담대 한도 15억 이하 6억·25억 이하 4억·초과 2억, 규제지역 LTV 40%, 스트레스 금리 하한 3%", S_LOAN_1015),
     (date(2025, 10, 29), "대출", "1주택자 수도권·규제지역 전세대출 이자 DSR 반영", S_LOAN_1015_JS),
+    # 2026-12-12 추가(구조 점검: 뉴스 감지는 2026-10-29부터라 그 전 대출 발표가 빠짐)
+    (date(2026, 4, 1), "대출", "2026 가계부채 관리방안: 다주택자 수도권·규제지역 아파트 주담대 만기연장 원칙 불허(4-17 시행), 주담대 별도 관리목표", S_2026_04_LOAN),
+    (date(2026, 6, 30), "대출", "하반기 스트레스 DSR: 수도권·규제지역 주담대 스트레스 금리 3.0%·적용비율 100% 연말까지 유지, 지방은 2단계(1.5%·50%) 유지", S_2026_06_DSR),
+    (date(2026, 7, 15), "대출", "금융위 하반기 업무보고: DSR 소득 산정 변경(2027-01, 소득 상승률 20% 넘으면 최근 2년·30% 넘으면 3년 평균 — 정부 자료 기준, "
+                              "기사마다 기준 표기 다름), 고위험 주담대 은행 자본규제 강화 예고", S_2026_07_FSC),
+    (date(2026, 8, 13), "대출", "8·13 금융 대책: 비거주 1주택자 공적 전세대출 보증 제한·1주택자 보증비율 축소(2027-01 시행), LTV·DSR·주담대 한도는 유지, "
+                              "비거주 1주택자 주담대 규제는 추후 발표", S_2026_08_LOAN),
+    (date(2026, 12, 10), "대출", "고위험 주담대(25억 초과·LTV 40% 초과·다주택 등) 은행 위험가중치 최대 4배(2027년 1분기부터, 은행 자본규제)", S_2026_12_RW),
     (date(2020, 6, 19), "규제지역", "6·17 대책: 경기·인천 대부분 조정대상지역, 수원·안양·용인 수지 등 경기 10곳·인천 3구 투기과열", S_2020_06),
     (date(2020, 6, 23), "토허", "잠실·삼성·대치·청담 토지거래허가", S_2020_JAMSAM),
     (date(2021, 4, 27), "토허", "압구정·여의도·목동·성수 토지거래허가", S_2021_FOUR),
@@ -116,6 +140,8 @@ EVENTS: tuple[tuple[date, str, str, str], ...] = (
     (date(2025, 10, 16), "규제지역", "10·15 대책: 서울 전역·경기 12곳 규제지역", S_2025_10_REG),
     (date(2025, 10, 20), "토허", "서울 전역·경기 12곳 아파트 토지거래허가", S_2025_10_TOH),
     # 2026-10-20 추가(사용자 질문으로 빠진 것 확인, 웹 검색 기사 기준). 세금은 1주택 실수요자 계산에는 안 쓰고 사건 표시만
+    (date(2025, 12, 30), "세금", "지방세특례제한법 개정 국회 통과: 생애최초 주택 취득세 감면(12억 이하·200만) 2028년 말 취득분까지 연장, 본인 거주 목적 요건(2026-01 시행)", S_2025_12_FIRST),
+    (date(2026, 8, 26), "세금", "2026 지방세제 개편안(행안부): 생애최초 취득세 감면에 주거용 오피스텔 포함, 40세 미만 한도 200 → 300만. 정부안 단계(입법 미확인)", S_2026_08_LTAX),
     (date(2026, 5, 10), "세금", "다주택자 양도세 중과 재시행: 유예 5월 9일 종료(그 전 계약분은 잔금 기한 예외)", S_2026_05_TAX),
     (date(2026, 5, 12), "토허", "토허 구역 실거주 의무 유예를 세입자 있는 주택 전체로 확대: 무주택 매수자, 2026-12-31까지 허가 신청, 늦어도 2028-05-11 입주", S_2026_05_TOH),
     (date(2026, 7, 1), "규제지역", "용인 기흥·화성 동탄·구리 규제지역(6-30 발표)", S_2026_06_REG),
@@ -155,6 +181,20 @@ EVENT_MORE: dict[tuple[date, str], tuple[tuple[str, ...], date]] = {
     (date(2026, 1, 29), "공급"): (("https://www.hankyung.com/article/202601290457i", "https://news.tf.co.kr/read/economy/2287428.htm",), date(2026, 12, 11)),
     (date(2026, 8, 13), "공급"): (("https://www.mt.co.kr/estate/2026/08/14/2026081322080769942", "https://news.mtn.co.kr/news-detail/2026081311502212257", "https://m.seoul.co.kr/news/2026/08/13/20260813500100",), date(2026, 12, 11)),
     (date(2026, 10, 29), "공급"): (("https://www.korea.kr/news/policyNewsView.do?newsId=148974548", "https://www.seoul.co.kr/news/newsView.php?id=20261029500039",), date(2026, 12, 11)),
+    # 2026-12-12 추가 사건의 다른 출처(웹 검색 확인)
+    (date(2026, 4, 1), "대출"): (("https://biz.heraldcorp.com/article/10707507", "https://www.nongmin.com/article/20260401500410",
+                                 "https://mobile.newsis.com/view/NISX20260401_0003574174"), date(2026, 12, 12)),
+    (date(2026, 6, 30), "대출"): (("https://biz.newdaily.co.kr/site/data/html/2026/06/30/2026063000219.html",
+                                  "https://www.dailian.co.kr/news/view/1661635"), date(2026, 12, 12)),
+    (date(2026, 7, 15), "대출"): (("https://www.newsis.com/view/NISX20260715_0003709907", "https://biz.sbs.co.kr/amp/article/20000322668",
+                                  "https://www.mt.co.kr/article/2026071519573084123", "https://view.asiae.co.kr/article/2026071510230308187"), date(2026, 12, 12)),
+    (date(2026, 8, 13), "대출"): (("https://www.korea.kr/news/policyNewsView.do?newsId=148970396", "https://www.hankyung.com/article/2026081387076"),
+                                  date(2026, 12, 12)),
+    (date(2026, 12, 10), "대출"): (("https://www.etoday.co.kr/news/view/2659510", "https://www.mk.co.kr/article/12231111"), date(2026, 12, 12)),
+    (date(2025, 12, 30), "세금"): (("https://view.asiae.co.kr/article/2026010111292517317", "https://www.lawtimes.co.kr/news/articleView.html?idxno=216496"),
+                                  date(2026, 12, 12)),
+    (date(2026, 8, 26), "세금"): (("https://www.ebn.co.kr/news/articleView.html?idxno=1721787", "https://view.asiae.co.kr/article/2026082615560654640"),
+                                 date(2026, 12, 12)),
     (date(2026, 12, 2), "세금"): (("https://www.mediapen.com/news/view/1141945", "https://www.shinailbo.co.kr/news/articleView.html?idxno=5090712",
                                   "https://www.intn.co.kr/news/articleView.html?idxno=3000709"), date(2026, 12, 4)),
 }
@@ -176,6 +216,35 @@ SRC_MORE: dict[str, tuple[tuple[str, ...], date]] = {
                    "https://www.fnnews.com/news/202510171815396558"), date(2026, 12, 11)),   # 15억 이하 6억·25억 이하 4억·초과 2억, LTV 40%, 생애최초 70% 유지
     S_2025_09_GN: (("https://www.newsis.com/view/NISX20250917_0003333383", "https://www.etoday.co.kr/news/view/2507527"), date(2026, 12, 11)),
     S_2026_09_TOH: (("https://biz.sbs.co.kr/amp/article/20000335207", "https://www.hankyung.com/article/202609171789i"), date(2026, 12, 11)),
+    # 2026-12-12: 계산기 DSR·취득세 감면 규칙과 다가오는 일정의 출처
+    S_DSR_RATIO: (("https://www.korea.kr/multi/visualNewsView.do?newsId=148951581", "https://biz.sbs.co.kr/amp/article/20000265301"), date(2026, 12, 12)),
+    S_2026_06_DSR: (("https://biz.newdaily.co.kr/site/data/html/2026/06/30/2026063000219.html", "https://www.dailian.co.kr/news/view/1661635"),
+                    date(2026, 12, 12)),
+    S_2026_07_FSC: (("https://www.newsis.com/view/NISX20260715_0003709907", "https://biz.sbs.co.kr/amp/article/20000322668"), date(2026, 12, 12)),
+    S_2025_12_FIRST: (("https://view.asiae.co.kr/article/2026010111292517317", "https://www.lawtimes.co.kr/news/articleView.html?idxno=216496"),
+                      date(2026, 12, 12)),
+}
+
+# 계산기 영향(2026-12-12 사용자 '싹 다 반영'): 무주택 첫 매수자의 대출 한도·DSR·취득세·갈아타기·보유세 계산에 영향이 있는 사건만 'calc'.
+# 화면 '계산에 안 들어간 발표' 경고는 'calc' 이면서 화면 RULE.covers 에 없는 것만 띄운다(그 전엔 1주택 전세대출·은행 자본규제도 경고로 떠 늘 무시됨).
+# 2025년부터의 대출·세금 사건은 여기 빠짐없이 적어야 한다(tests/test_policy.py)
+CALC_EFFECT: dict[tuple[date, str], tuple[str, str]] = {
+    (date(2025, 6, 28), "대출"): ("calc", "주담대 6억 한도·생애최초 LTV 70%"),
+    (date(2025, 7, 1), "대출"): ("calc", "스트레스 DSR(이후 10·15 로 수도권 3%)"),
+    (date(2025, 9, 8), "대출"): ("calc", "규제지역 LTV 40%"),
+    (date(2025, 10, 16), "대출"): ("calc", "한도 6·4·2억, LTV, 스트레스 3%"),
+    (date(2025, 10, 29), "대출"): ("none", "1주택자 전세대출"),
+    (date(2026, 4, 1), "대출"): ("none", "다주택자 만기연장·금융권 총량"),
+    (date(2026, 6, 30), "대출"): ("calc", "수도권 스트레스 3% 유지(DSR)"),
+    (date(2026, 7, 15), "대출"): ("calc", "DSR 소득 산정 변경(2027-01)"),
+    (date(2026, 8, 13), "대출"): ("none", "비거주 1주택자 전세보증"),
+    (date(2026, 12, 10), "대출"): ("none", "은행 자본규제(한도 규칙 아님, 은행 심사가 깐깐해질 수는 있음)"),
+    (date(2025, 12, 30), "세금"): ("calc", "생애최초 취득세 감면 연장"),
+    (date(2026, 5, 10), "세금"): ("none", "다주택 양도세"),
+    (date(2026, 8, 3), "세금"): ("none", "다주택 양도세·보유세 정부안"),
+    (date(2026, 8, 26), "세금"): ("calc", "40세 미만 생애최초 감면 300만(개편안)"),
+    (date(2026, 10, 1), "세금"): ("calc", "갈아타기 일시적 2주택 처분 기한"),
+    (date(2026, 12, 2), "세금"): ("calc", "종부세 1주택 공제(보유세 어림)"),
 }
 
 
@@ -190,6 +259,10 @@ UPCOMING: tuple[tuple[date, str, str, str], ...] = (
     (date(2026, 12, 31), "토허", "강남3구·용산 아파트 토허 기간 끝(2025-09 연장분)", S_2025_09_GN),
     (date(2027, 12, 31), "토허", "토허 실거주 의무 유예(세입자 있는 주택) 신청 마감", S_2026_09_TOH),
     (date(2027, 12, 31), "토허", "용인 기흥·화성 동탄·구리 토허 기간 끝", S_2026_06_DTN),
+    # 2026-12-12: 매수 계획(2027~28)에 바로 걸리는 대출·세금 날짜
+    (date(2026, 12, 31), "대출", "수도권 주담대 스트레스 금리 3% 유지 기한(2027년 상반기 기준 발표 대기)", S_2026_06_DSR),
+    (date(2027, 1, 1), "대출", "DSR 소득 산정 변경 시행(소득이 크게 오르면 2·3년 평균)", S_2026_07_FSC),
+    (date(2028, 12, 31), "세금", "생애최초 주택 취득세 감면 끝(2028년 말 취득분까지)", S_2025_12_FIRST),
 )
 
 

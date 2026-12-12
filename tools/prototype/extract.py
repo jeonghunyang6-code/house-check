@@ -169,7 +169,7 @@ out['balloon'] = select(db, """SELECT event_date::text e, region_code rc, grp, c
   seoul_before sb, seoul_after sa FROM balloon ORDER BY event_date, grp, chg_now DESC""")
 out['balloon_path'] = select(db, "SELECT event_date::text e, grp, week, median_chg m, n FROM balloon_path ORDER BY event_date, grp, week")
 from collector.policy import upcoming as _upcoming   # 다가오는 정책 일정(만료·마감)
-out['v2_upcoming'] = [[d.isoformat(), k, t] for d, k, t, _ in _upcoming(__import__('datetime').date.today(), 400)]
+out['v2_upcoming'] = [[d.isoformat(), k, t] for d, k, t, _ in sorted(_upcoming(__import__('datetime').date.today(), 800))]   # 2026-12-12: 800일(생애최초 감면 2028년 말까지 보이게), 날짜순
 out['policy_events'] = select(db, "SELECT event_date::text d, kind, title, source FROM policy_events ORDER BY event_date")
 # 뉴스로 자동 추가한 정책(0082, status='auto'): 정책 목록에 같이. official 이 있으면 공식 보도자료 확인됨
 out['policy_auto'] = select(db, "SELECT first_date::text d, kind, title, (official IS NOT NULL) ok FROM policy_news WHERE status = 'auto' ORDER BY first_date")

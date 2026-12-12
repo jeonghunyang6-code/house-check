@@ -73,6 +73,13 @@ def test_promote_and_save_pg():
                 (c.first, "서울 토허구역 지정", "https://p3.kr/a"), (c.first, "토지거래허가 연장", "https://p4.kr/a")]
     J.save(db, [c])
     assert J.promote(db, date(2026, 10, 12)) == []
+    # 2026-12-12: 이미 정책 이력에 있는 사건(known)은 'ignored', 처음엔 몰랐다가 나중에 known 이 붙어도 'ignored'
+    k = cand(date(2026, 9, 1), 4, date(2026, 9, 1), "세금"); k.known = "2026-09-01 아는 사건"
+    J.save(db, [k, cand(date(2026, 9, 10), 4, date(2026, 9, 10), "청약")])
+    k2 = cand(date(2026, 9, 10), 4, date(2026, 9, 11), "청약"); k2.known = "2026-09-10 손으로 넣음"
+    J.save(db, [k2])
+    st = {(r["kind"], r["d"]): r["status"] for r in select(db, "SELECT kind, first_date::text d, status FROM policy_news WHERE first_date >= '2026-09-01' AND first_date < '2026-10-01'")}
+    assert st == {("세금", "2026-09-01"): "ignored", ("청약", "2026-09-10"): "ignored"}
 
 
 def test_watch_region_star():

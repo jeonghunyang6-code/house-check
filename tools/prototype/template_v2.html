@@ -772,7 +772,9 @@ const CXS = Object.fromEntries(CX.map(c => [c.seq, c]));
 const rn = (rc) => (D.region_names[rc] || rc || '').replace(/^(서울|경기|인천) /, '');
 
 /* 대출·세금 규칙 (collector/policy.py LOAN_RULES, 10·15 대책 2025-10-16~, 생애최초 LTV 70% 6·27 대책). 정책 바뀌면 여기만 */
-const RULE = { name: '10·15 대책', from: '2025-10-16', cap: (p) => p <= 150000 ? 60000 : p <= 250000 ? 40000 : 20000, ltv: (reg) => reg ? 0.4 : 0.7, ltvFirst: 0.7 };
+const RULE = { name: '10·15 대책', from: '2025-10-16', cap: (p) => p <= 150000 ? 60000 : p <= 250000 ? 40000 : 20000, ltv: (reg) => reg ? 0.4 : 0.7, ltvFirst: 0.7,
+  // 2026-12-12: 계산에 넣은 정책 사건(날짜|종류). 정책 이력에서 '계산 영향 있음'(D.calc_fx)인데 여기 없으면 예산 카드에 '계산에 안 들어간 발표'로 뜬다
+  covers: ['2025-06-28|대출', '2025-07-01|대출', '2025-09-08|대출', '2025-10-16|대출', '2026-06-30|대출', '2025-12-30|세금', '2026-10-01|세금', '2026-12-02|세금'] };
 const Calc = {
   payment(pr, rate, yrs) { const r = rate / 100 / 12, n = yrs * 12; return r === 0 ? pr / n : pr * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1); },   // 3억·4.5%·30년 = 1,520,056원
   acqTax(p, first = Calc.first()) { const rate = p <= 60000 ? 1 : p <= 90000 ? (p / 10000 * 2 / 3 - 3) : 3, t = p * rate / 100 * 1.1;   // 1주택·85㎡ 이하, 지방교육세 포함
@@ -1009,7 +1011,10 @@ const KC = { '대출': 'var(--c1)', '규제지역': 'var(--warn)', '토허': 'va
 const PSHORT = { '2026-10-01|세금': '조정지역 일시적 2주택 처분 3→2년', '2026-09-17|토허': '토허 실거주 유예 신청 연장', '2026-08-03|세금': '세제개편안: 다주택 양도세 중과 완화', '2026-01-29|공급': '1·29 수도권 도심 6만호 공급', '2025-09-17|토허': '강남3구·용산 토허 연장', '2025-09-07|공급': '9·7 수도권 135만호 착공 계획', '2026-07-05|토허': '기흥·동탄·구리 토허제', '2026-07-01|규제지역': '기흥·동탄·구리 규제지역',
   '2026-05-12|토허': '토허 실거주 의무 유예 확대', '2026-05-10|세금': '다주택 양도세 중과 재시행', '2025-10-29|대출': '1주택자 전세대출 이자 DSR 반영',
   '2025-10-20|토허': '서울 전역·경기 12곳 토허제', '2025-10-16|규제지역': '서울 전역·경기 12곳 규제지역', '2025-10-16|대출': '10·15 주담대 한도 축소·LTV 40%',
-  '2025-09-08|대출': '9·7 규제지역 LTV 40%·전세대출 2억', '2025-07-01|대출': '스트레스 DSR 3단계', '2025-06-28|대출': '6·27 수도권 주담대 6억 한도', '2025-03-24|토허': '강남3구·용산 토허제', '2025-02-13|토허': '잠실·삼성·대치·청담 토허 해제' };
+  '2025-09-08|대출': '9·7 규제지역 LTV 40%·전세대출 2억', '2025-07-01|대출': '스트레스 DSR 3단계', '2025-06-28|대출': '6·27 수도권 주담대 6억 한도', '2025-03-24|토허': '강남3구·용산 토허제', '2025-02-13|토허': '잠실·삼성·대치·청담 토허 해제',
+  '2026-04-01|대출': '다주택자 주담대 만기연장 제한', '2026-06-30|대출': '수도권 스트레스 금리 3% 유지', '2026-07-15|대출': 'DSR 소득 산정 변경(27년 1월)',
+  '2026-08-13|대출': '비거주 1주택자 전세보증 제한', '2026-12-10|대출': '고위험 주담대 은행 자본규제', '2025-12-30|세금': '생애최초 취득세 감면 28년 말까지',
+  '2026-08-26|세금': '지방세 개편안: 청년 생애최초 300만' };
 /* 시장 탭 A안(2026-11-21 사용자): 매일 볼 3개(요약·오늘 볼 것·핵심 신호) 아래는 '시장 자세히' 탭 하나만 펼침. 고른 탭은 이 기기에 기억 */
 (function marketTabs() {
   const pick = (v) => { $$('#mSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $$('#mBox .mpane').forEach(p => { p.hidden = p.dataset.p !== v; }); };
@@ -1314,8 +1319,10 @@ const bfit = (p, long) => { if (!budget.price || !p) return ''; const B = budget
     $('#bRule').innerHTML = `<details class="more-f" style="margin:0"><summary style="font-weight:400">${RULE.name} 한도·LTV·DSR 반영</summary><div class="body" style="display:block">한도 15억 이하 6억 · 25억 이하 4억 · 초과 2억<br>LTV 규제지역 40% · 그 밖 70% · 생애최초 70%<br>DSR 40%: 수도권 주담대는 금리 +3%p로 심사(혼합형 80%·주기형 40%만 반영, 2026년 말까지 발표) · 그 밖 대출 만기 일시면 원금 5년 나눠 갚는다고 봄 · 은행 가심사로 확인<br>생애최초 취득세 감면 반영: 12억 이하면 200만 덜 냄(2028년 말 취득분까지, 신청해야 받음)</div></details>`   // 2026-11-10 사용자 문구. 생애최초 70% = 6개월 안 전입, DSR = 그 밖 대출 합산(은행·세무 확인)
       + (p > 140000 && p <= 160000 ? '<br>15억 경계 근처라 은행 시세(KB) 기준 구간 확인 필요.' : '');
     // ④ 대출 규칙 경고(2026-11-17 사용자): 계산 기준(RULE) 날짜 뒤 '대출' 정책이 정책 이력에 있으면 확인 필요
-    { const later = (D.policy || []).filter(p => p[1] === '대출' && p[0] > RULE.from);
-      if (later.length) $('#bRule').innerHTML += `<details class="more-f" style="margin:4px 0 0"><summary style="color:var(--warn);font-weight:600">⚠️ 계산에 안 들어간 대출 발표 ${later.length}건</summary><div class="body" style="display:block">${later.map(p => `${dt(p[0])} ${(PSHORT[p[0] + '|대출'] || p[2]).slice(0, 40)}`).join('<br>')}</div></details>`; }   // ⑧ 2026-12-11 사용자: 두 줄 경고 → 한 줄 + 펼치기
+    // 2026-12-12 사용자 '정책 구조 점검': 대출 발표면 다 띄우던 것 → 계산 영향 있음(collector/policy.py CALC_EFFECT)인데 RULE.covers 에 없는 것 + 확인 전 자동 추가(대출·세금)만
+    { const fx = D.calc_fx || {}, key = (p) => p[0] + '|' + p[1];
+      const later = (D.policy || []).filter(p => p[0] > RULE.from && !RULE.covers.includes(key(p)) && (p[3] === 'auto' ? ['대출', '세금'].includes(p[1]) : fx[key(p)] === 'calc'));
+      if (later.length) $('#bRule').innerHTML += `<details class="more-f" style="margin:4px 0 0"><summary style="color:var(--warn);font-weight:600">⚠️ 계산에 안 들어간 발표 ${later.length}건</summary><div class="body" style="display:block">${later.map(p => `${dt(p[0])} ${(PSHORT[key(p)] || p[2]).slice(0, 40)}${p[3] === 'auto' ? ' <span class="muted">(자동 추가·확인 전)</span>' : ''}`).join('<br>')}</div></details>`; }   // ⑧ 2026-12-11 사용자: 두 줄 경고 → 한 줄 + 펼치기
     drawCand(); myDeals(); if (e) { drawWhen(); drawWatch(); if (!$('#daily').hidden) drawDaily(); }   // 계획 탭 '언제 살 수 있나'·⑩ 관심·상세 예산 대비도 같은 예산
   }
   ['input', 'change'].forEach(ev => $('#budgetForm').addEventListener(ev, calc)); $('#budgetForm').addEventListener('submit', e => e.preventDefault());

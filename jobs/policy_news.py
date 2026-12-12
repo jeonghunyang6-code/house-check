@@ -74,14 +74,16 @@ def save(db: Db, cands: list[P.Cand]) -> list[P.Cand]:
     new = [c for c in cands if not seen(c)]
     rows = [f"({lit(c.kind)}, {lit(c.first)}, {len(c.press)}, {lit(','.join(c.region_codes()) or None)}, "
             f"{lit(json.dumps([{'d': str(d), 't': t, 'u': u} for d, t, u in c.titles[:8]], ensure_ascii=False))}::jsonb, {lit(c.known)}, "
-            f"{lit(max(d for d, _, _ in c.titles))})"
+            f"{lit(max(d for d, _, _ in c.titles))}, {lit('ignored' if c.known else 'new')})"
             for c in cands]
     # 다시 볼 때마다 최근 days 일 기사만 세므로 언론사 수가 줄어든다(12곳 → 4곳, 2026-11-02) → 가장 컸던 값을 남긴다
-    db.query("INSERT INTO policy_news (kind, first_date, n_press, regions, articles, known, last_date) VALUES " + ", ".join(rows)
+    # 2026-12-12: 이미 정책 이력에 있는 사건(known)은 'ignored' 로 — 전엔 'new' 로 계속 쌓였음(화면·알림엔 안 나왔지만 '확인 대기'처럼 남음)
+    db.query("INSERT INTO policy_news (kind, first_date, n_press, regions, articles, known, last_date, status) VALUES " + ", ".join(rows)
              + " ON CONFLICT (kind, first_date) DO UPDATE SET n_press = GREATEST(policy_news.n_press, EXCLUDED.n_press), "
                "regions = coalesce(EXCLUDED.regions, policy_news.regions), "
                "articles = CASE WHEN jsonb_array_length(EXCLUDED.articles) >= jsonb_array_length(policy_news.articles) THEN EXCLUDED.articles ELSE policy_news.articles END, "
-               "known = EXCLUDED.known, last_date = GREATEST(policy_news.last_date, EXCLUDED.last_date), updated_at = now();")
+               "known = EXCLUDED.known, last_date = GREATEST(policy_news.last_date, EXCLUDED.last_date), "
+               "status = CASE WHEN policy_news.status = 'new' AND EXCLUDED.known IS NOT NULL THEN 'ignored' ELSE policy_news.status END, updated_at = now();")
     return new
 
 
