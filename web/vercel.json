@@ -17,7 +17,7 @@
       ]
     },
     {
-      "source": "/((?!(data2?|jq)\\.json).*)",
+      "source": "/((?!data2?\\.json|jq\\.json).*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
