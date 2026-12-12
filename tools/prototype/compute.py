@@ -63,7 +63,13 @@ def loc(seq):
     """E8 상급지까지 거리 + H3 학원가 순위."""
     z = next((x for x in d.get('cx_loc', []) if x['apt_seq'] == seq), None)
     return {k: v for k, v in z.items() if k != 'apt_seq'} if z else None
-from collector.policy import regulated_now, toh_now, zones_for
+from collector.policy import CALC_EFFECT, EVENTS, regulated_now, toh_now, zones_for
+
+
+def in_events(kind: str, d: str, near: int = 3) -> bool:
+    """뉴스 자동 추가 줄이 손으로 넣은 정책 사건(EVENTS)과 같은 것인지: 같은 종류, 날짜 ±near 일(jobs/policy_news.SAME 과 같은 3일)."""
+    x = date.fromisoformat(d[:10])
+    return any(k == kind and abs((e - x).days) <= near for e, k, _, _ in EVENTS)
 from collector.newtowns import NEWTOWNS
 from collector.projects import PROJECTS
 import calendar
@@ -329,7 +335,9 @@ json.dump({'monthly': monthly, 'cx': cx, 'today': today,
            'g1': g1(), 'g2': g2(), 'e6': e6(),
            'unsold': [{k: (float(r[k]) if isinstance(r[k], str) and k in ('r', 'rn') else r[k]) for k in r} for r in d.get('unsold', [])],
            'policy': [[r['d'], r['kind'], r['title']] for r in d.get('policy_events', [])]
-                     + [[r['d'], r['kind'], r['title'], 'ok' if r['ok'] in (True, 't', 'true', 1) else 'auto'] for r in d.get('policy_auto', [])],   # 자동 추가(0082)
+                     + [[r['d'], r['kind'], r['title'], 'ok' if r['ok'] in (True, 't', 'true', 1) else 'auto'] for r in d.get('policy_auto', [])
+                        if not in_events(r['kind'], r['d'])],   # 자동 추가(0082). 2026-12-12: policy.py 에 넣은 사건과 같은 것(±3일)은 한 번만
+           'calc_fx': {f"{k[0].isoformat()}|{k[1]}": v[0] for k, v in CALC_EFFECT.items()},   # 계산기 영향(collector/policy.py)
            'sentiment': {k: v for (sr, k), v in RM.items() if sr == 'sentiment'},
            'reg_now': regulated_now(TODAY), 'v2_toh': toh_now(TODAY),
            # H4 호재 단계 [이름, 단계, 단계 날짜, 전망, 업무지구, 시군구들, 출처] (collector/projects.py)

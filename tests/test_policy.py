@@ -28,7 +28,7 @@ def test_zones_for():
 
 def test_loan_events_and_regulated_now():
     from collector.policy import DTN3, LOAN_RULES, regulated_now
-    assert sum(1 for e in EVENTS if e[1] == "대출") == 7
+    assert sum(1 for e in EVENTS if e[1] == "대출") == 12   # 2026-12-12 2026년 발표 5건 보강
     assert len({(d, k) for d, k, _, _ in EVENTS}) == len(EVENTS)      # policy_events 기본키 (날짜, 종류)
     now = regulated_now(date(2026, 10, 18))
     assert set(SEOUL) | set(GG12) | set(DTN3) == set(now)            # 10·15 서울 전역 + 경기 12곳, 2026-07 동탄·기흥·구리
@@ -49,8 +49,8 @@ def test_upcoming():
     from collector.policy import UPCOMING, upcoming
     assert all(u[3].startswith("https://") for u in UPCOMING)
     got = upcoming(date(2026, 10, 25))
-    assert [u[0] for u in got] == [date(2026, 12, 31), date(2026, 12, 31)]   # 120일 안만
-    assert upcoming(date(2027, 1, 1)) == []
+    assert [u[0] for u in got] == [date(2026, 12, 31)] * 3 + [date(2027, 1, 1)]   # 120일 안만(토허 2 + 스트레스 DSR 기한 + DSR 소득 산정)
+    assert [u[0] for u in upcoming(date(2027, 1, 2))] == []
 
 
 def test_calculator_rule_matches_loan_rules():
@@ -65,3 +65,37 @@ def test_calculator_rule_matches_loan_rules():
     assert tuple(int(x) for x in m.groups()[:5]) == (p1, c1, p2, c2, c3)
     ltv = LOAN_RULES["ltv"]
     assert tuple(float(x) for x in m.groups()[5:]) == (ltv["규제지역"], ltv["그 밖 수도권"], ltv["생애최초"])
+
+
+def _tpl():
+    from pathlib import Path
+    return (Path(__file__).parent.parent / "tools/prototype/template_v2.html").read_text(encoding="utf-8")
+
+
+def test_calc_effect_complete():
+    """2026-12-12: 2025년부터의 대출·세금 사건은 계산기 영향(CALC_EFFECT)을 빠짐없이 — 화면 경고가 무관한 발표로 늘 떠 있던 것 막기."""
+    from collector.policy import CALC_EFFECT
+    keys = {(d, k) for d, k, _, _ in EVENTS}
+    need = {(d, k) for d, k, _, _ in EVENTS if k in ("대출", "세금") and d >= date(2025, 1, 1)}
+    assert need <= set(CALC_EFFECT), sorted(need - set(CALC_EFFECT))
+    assert set(CALC_EFFECT) <= keys and all(v[0] in ("calc", "none") and v[1] for v in CALC_EFFECT.values())
+
+
+def test_calculator_covers_and_numbers():
+    """화면 RULE.covers(계산에 넣은 사건)는 'calc' 사건이어야 하고, RULE.from = LOAN_RULES 기준일, 취득세 감면·DSR 숫자는 LOAN_RULES 와 같아야."""
+    import re
+    from collector.policy import CALC_EFFECT, LOAN_RULES
+    t = _tpl()
+    m = re.search(r"const RULE = \{ name: '[^']*', from: '([\d-]+)'", t)
+    assert m and m.group(1) == LOAN_RULES["asof"].isoformat()
+    cov = re.search(r"covers: \[([^\]]*)\]", t)
+    assert cov, "RULE.covers 없음"
+    for key in re.findall(r"'([\d-]+)\|([^']+)'", cov.group(1)):
+        assert CALC_EFFECT.get((date.fromisoformat(key[0]), key[1]), ("",))[0] == "calc", key
+    ft = LOAN_RULES["first_tax"]
+    m = re.search(r"FIRST_MAX: (\d+), FIRST_OFF: (\d+)", t)
+    assert m and (int(m.group(1)), int(m.group(2))) == (ft["max_price"], ft["off"])
+    m = re.search(r"DSR: \{ LIMIT: ([\d.]+), STRESS: ([\d.]+), RATIO: \{ var: ([\d.]+), mix: ([\d.]+), cyc: ([\d.]+) \}, OTHER_STRESS: ([\d.]+)", t)
+    if m:   # DSR 계산이 화면에 있을 때만(2026-12-12 보류 중)
+        d = LOAN_RULES["dsr"]
+        assert tuple(float(x) for x in m.groups()) == (d["limit"], d["stress"], d["ratio"]["var"], d["ratio"]["mix"], d["ratio"]["cyc"], d["other_stress"])
