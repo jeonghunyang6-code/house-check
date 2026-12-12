@@ -24,6 +24,9 @@ def _aligned(raw):
             out[a] = arr
     return out
 d["v2_e6"] = {"q": qs, "s": _aligned(d.pop("v2_q84", None)), "s59": _aligned(d.pop("v2_q59", None))}
+# 상세 '매매·전세 흐름'(2026-12-12): 분기 전세 중앙값, 같은 분기 축. 매매 시계열이 있는 단지만. 웹은 jq.json 으로 따로(상세에서만 씀)
+_js = lambda raw, have: {k: v for k, v in _aligned(raw).items() if k in have}
+d["v2_jq"] = {"s": _js(d.pop("v2_j84", None), d["v2_e6"]["s"]), "s59": _js(d.pop("v2_j59", None), d["v2_e6"]["s59"])}
 # 관심 목록 작은 그래프 대체(extract v2_q59x): 59㎡ 시계열이 없는 단지 → [면적군, 최근 8분기]. 59·60 이 2분기+면 그것, 아니면 61~74㎡ 중
 # 값 있는 분기가 가장 많은 면적군(같으면 59 에 가까운 것). 한 면적군만 써서 추이가 섞이지 않게. 2분기 미만이면 뺀다
 def _x59(rows, have, q8):
@@ -70,7 +73,8 @@ if "--web" in sys.argv:
     part_a, part_b = body[j + len("<script>"):k], body[k:e]
     core_keys = set(re.findall(r"\bD\.([A-Za-z0-9_]+)", part_a)) | {"asof", "region_names"}
     core = {x: v for x, v in d.items() if x in core_keys}
-    late = {x: v for x, v in d.items() if x not in core_keys}
+    late = {x: v for x, v in d.items() if x not in core_keys and x != "v2_jq"}
+    jqs = json.dumps(d.get("v2_jq") or {}, ensure_ascii=False, separators=(",", ":"))   # 상세 '매매·전세 흐름'만 쓰므로 그 카드를 열 때 받는다
     body = (body[:j] + '<script type="text/plain" id="hc-a">' + part_a + '</script>\n<script type="text/plain" id="hc-b">' + part_b + body[e:])
     djs = json.dumps(core, ensure_ascii=False, separators=(",", ":"))
     djs2 = json.dumps(late, ensure_ascii=False, separators=(",", ":"))
@@ -87,11 +91,13 @@ if "--web" in sys.argv:
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="robots" content="noindex, nofollow">\n'
             # 2026-10-26 속도: 데이터 받기를 <head> 맨 앞에서 시작(글꼴 CSS·본문 HTML 을 기다리지 않게) → 약 0.4초
             + "<script>window.__DP = fetch('data.json?v=" + ver + "').then(function (r) { return r.json(); });"
-            + " window.__DP2 = fetch('data2.json?v=" + ver2 + "').then(function (r) { return r.json(); });</script>\n"
+            + " window.__DP2 = fetch('data2.json?v=" + ver2 + "').then(function (r) { return r.json(); });"
+            + " window.HC_JQ = 'jq.json?v=" + hashlib.md5(jqs.encode()).hexdigest()[:10] + "';</script>\n"
             + tmpl[:i] + (f"\n<script>window.HC_MAPKEY = {json.dumps(os.environ['HC_MAPKEY'])};</script>" if os.environ.get("HC_MAPKEY") else "")
             + f"\n<script>{sync}</script>\n</head>\n<body>\n" + body + "\n" + loader + "</body>\n</html>\n")
     (dst / "index.html").write_text(page, encoding="utf-8")
     (dst / "data.json").write_text(djs, encoding="utf-8")
     (dst / "data2.json").write_text(djs2, encoding="utf-8")
-    print(f"  첫 데이터 {len(djs) // 1024:,}KB({len(core)}개 키) · 나머지 {len(djs2) // 1024:,}KB")
+    (dst / "jq.json").write_text(jqs, encoding="utf-8")
+    print(f"  첫 데이터 {len(djs) // 1024:,}KB({len(core)}개 키) · 나머지 {len(djs2) // 1024:,}KB · 전세 흐름 {len(jqs) // 1024:,}KB")
     print(dst / "index.html")
