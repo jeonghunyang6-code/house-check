@@ -2559,11 +2559,17 @@ function drawAsks() {
     const band = (x) => { const f = String(x.fl || ''), t = +x.tot || 0; if (/^[저중고]$/.test(f)) return f; if (/^\d+$/.test(f) && t) { const q = +f / t; return q <= 1 / 3 ? '저' : q <= 2 / 3 ? '중' : '고'; } return null; };
     const L0 = ds0[ds0.length - 1], E0 = [...ds0].reverse().find(d => (new Date(L0) - new Date(d)) / 864e5 >= 21);
     const now = L0 ? askUniq(A0[L0], ag0) : [], old = E0 ? askUniq(A0[E0], ag0) : [], B = ['저', '중', '고'].map(b => [b, now.filter(x => band(x) === b).map(x => x.p), old.filter(x => band(x) === b).map(x => x.p)]).filter(x => x[1].length);
-    $('#askFloor').innerHTML = now.length >= 4 && B.length >= 2 ? `<details class="more-f"><summary>층별 하단 (저·중·고) <span class="muted" style="font-weight:400;font-size:12px">· ${L0.slice(5).replace('-', '.')} 저장</span></summary>`
+    // 집중 호가(2026-12-12 사용자 · 리치고 '매물이 가장 많이 몰린 가격' 참고): 🔧 0.5억 폭 창을 움직여 매물이 가장 많이 든 구간
+    const cz = (() => { const ps = now.map(x => x.p).sort((a, b) => a - b); if (ps.length < 4) return null; let best = null;
+      ps.forEach((lo, i) => { const inn = ps.filter(q => q >= lo && q < lo + 5000); if (!best || inn.length > best.length) best = inn; });
+      return { lo: best[0], hi: best[best.length - 1], n: best.length, all: ps.length, min: ps[0] }; })();
+    const czHtml = cz && cz.n >= 2 ? `<div class="fact" style="margin:6px 0 8px"><span class="k">집중 호가</span><span class="v"><b>${cz.lo === cz.hi ? eok(cz.lo) : eok(cz.lo).replace('억', '') + '~' + eok(cz.hi)}</b> · 매물 ${cz.all}개 중 ${cz.n}개</span>`
+      + `<span class="o">매물이 가장 많이 몰린 가격(0.5억 폭 🔧) · 가장 싼 매물 ${eok(cz.min)}${ref0 ? ` · 기준 시세 ${eok(ref0)}` : ''}</span></div>` : '';
+    $('#askFloor').innerHTML = czHtml + (now.length >= 4 && B.length >= 2 ? `<details class="more-f"><summary>층별 하단 (저·중·고) <span class="muted" style="font-weight:400;font-size:12px">· ${L0.slice(5).replace('-', '.')} 저장</span></summary>`
       + `<table class="per" style="width:100%"><tr><th style="text-align:left">층</th><th style="text-align:right">매물</th><th style="text-align:right">하단</th><th style="text-align:right">가운데</th><th style="text-align:right">기준 대비</th></tr>`
       + B.map(([b, ps, os]) => { const lo = askLow3(ps), ol = askLow3(os), g = ref0 ? (lo / ref0 - 1) * 100 : null;
         return `<tr><td><b>${b}층</b>${ol ? `<br><span class="muted" style="font-size:10.5px">3주 전 하단 ${eok(ol)}</span>` : ''}</td><td style="text-align:right">${ps.length}</td><td style="text-align:right"><b>${eok(lo)}</b></td><td style="text-align:right">${eok(askMid(ps))}</td><td style="text-align:right${g != null && g <= -5 ? ';color:var(--accent);font-weight:700' : ''}">${g == null ? '–' : sgn(g, 1)}</td></tr>`; }).join('') + '</table>'
-      + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 쪽 호가 3개 가운데 값 · 매물 적으면 흔들림 🔧</p></details>' : ''; }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
+      + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 쪽 호가 3개 가운데 값 · 매물 적으면 흔들림 🔧</p></details>' : ''); }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
   { const no = Object.keys(NMAP).find(k => NMAP[k] === dSeq), nm = (cxName(dSeq) || '').replace(/\(.*\)$/, '');   // 2026-11-30 사용자: 흐름 칸 '열기'처럼 상세 탭에서도 네이버 매물 바로(번호를 알면 새 부동산 단지 화면, 모르면 검색)
     $('#askOpen').href = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 아파트')}`; }
   const A = store.get('v2-naver', {})[dSeq] || {}, dates = Object.keys(A).sort(), ref = askRef(dSeq), r = areaRow(dSeq), ag = r ? r.ag : +AREA;
