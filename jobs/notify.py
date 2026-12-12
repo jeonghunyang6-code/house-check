@@ -155,19 +155,42 @@ def _sgg(addr: str | None) -> str:
     return t[1] if len(t) > 1 else ""
 
 
-def apt_lines(rows: list[dict], seqs: list[str], ag: int, today: date) -> list[str]:
-    """⭐ = 관심 단지(♡)가 있는 시군구. 관심 지역 이름은 텔레그램(사용자 본인)에만 — 로그에는 안 찍는다.
+def apt_regions(db: Db) -> list[str]:
+    """사이트 계획 탭에서 직접 고른 관심 지역(user_state 'v2-plan'.rg, 예: ['경기 하남시', '경기 용인시']). 없으면 [] → 관심 단지 시군구."""
+    try:
+        got = select(db, "SELECT v FROM user_state WHERE k = 'v2-plan'")
+    except DbError:
+        return []
+    v = got[0]["v"] if got else None
+    v = json.loads(v) if isinstance(v, str) else v
+    rg = (v or {}).get("rg") if isinstance(v, dict) else None
+    return [str(x) for x in rg if isinstance(x, str) and x] if isinstance(rg, list) else []
+
+
+def _rg_key(addr: str | None) -> str:
+    """주소 → '시·도 시군구'(화면 aptRgKey 와 같은 규칙): '경기도 용인시 처인구 …' → '경기 용인시 처인구'. 시·도를 붙여 '서울 중구'·'인천 중구'를 가름."""
+    t = (addr or "").split()
+    g = _sgg(addr)
+    if not g:
+        return ""
+    sd = next((x for x in ("서울", "경기", "인천") if t[0].startswith(x)), t[0][:2])
+    return f"{sd} {g}"
+
+
+def apt_lines(rows: list[dict], seqs: list[str], ag: int, today: date, picked: list[str] | None = None) -> list[str]:
+    """⭐ = 관심 지역: 사이트에서 직접 고른 목록(picked, 2026-12-12 사용자), 없으면 관심 단지(♡)가 있는 시군구.
+    '경기 용인시'처럼 시 전체를 고르면 그 시의 구 모두. 관심 지역 이름은 텔레그램(사용자 본인)에만 — 로그에는 안 찍는다.
     자격(무주택·소득·가점)은 판단하지 않음 — 생애최초 특공 세대수는 공고 숫자 그대로."""
     if not rows:
         return []
-    mine = {REGIONS.get(s.split("-")[0], "").split(" ", 1)[-1] for s in seqs if "-" in s} - {""}
+    mine = set(picked or []) or {REGIONS.get(s.split("-")[0], "") for s in seqs if "-" in s} - {""}
     md = lambda d: d[5:].replace("-", ".")
     rng = lambda a, b: md(a) + (("~" + (b[8:] if b[:7] == a[:7] else md(b))) if b and b != a else "")
     t = today.isoformat()
     out = []
     for r in rows:
-        g = r["g"] = _sgg(r["ad"])
-        r["star"] = bool(g) and any(m == g or m.startswith(g + " ") or g.startswith(m + " ") for m in mine)
+        r["g"], k = _sgg(r["ad"]), _rg_key(r["ad"])
+        r["star"] = bool(k) and any(m == k or k.startswith(m + " ") or m.startswith(k + " ") for m in mine)
     rows = sorted(rows, key=lambda r: (not r["star"], not (r["lf"] or 0) > 0))   # 관심 지역 → 생애최초 특공 있는 곳 → 일정 순
     for r in rows[:APT_MAX]:
         u = r["u"] or ""
@@ -226,7 +249,7 @@ def apt_only(db: Db, apt_out: list) -> str | None:
     if not ap:
         return None
     url = site(db)
-    return "\n".join(apt_lines(ap, watch(db), my_area(db), datetime.now(KST).date()) + ([f"\n{url}"] if url else []))
+    return "\n".join(apt_lines(ap, watch(db), my_area(db), datetime.now(KST).date(), apt_regions(db)) + ([f"\n{url}"] if url else []))
 
 
 def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None) -> str | None:
@@ -260,7 +283,7 @@ def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None) -> s
             f"{'⏫' if (r['stage_no'] or 0) > (r['prev_no'] or 0) else '🔁'} {html.escape(r['zone_nm'])}({html.escape(r['biz_type'] or '')}) "
             f"{html.escape(r['prev'])} → <b>{html.escape(r['stage'])}</b> · {html.escape(r['near_name'] or '')} 근처" for r in rd]
     if ap:
-        head += ([""] if head else []) + apt_lines(ap, seqs, ag, datetime.now(KST).date())
+        head += ([""] if head else []) + apt_lines(ap, seqs, ag, datetime.now(KST).date(), apt_regions(db))
     return "\n".join(warn + head + ([f"\n{url}"] if url and (rows or rd or ap) else []))
 
 

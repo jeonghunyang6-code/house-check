@@ -172,6 +172,13 @@ def test_apt_lines_order_price_schedule():
     assert out[-2] == ""
     assert out[-1] == "자격·가점은 공고문에서 확인"
     assert N.apt_lines([], ["41450-1"], 59, date(2026, 12, 11)) == []
+    # 2026-12-12: 사이트에서 직접 고른 관심 지역이 있으면 그것(시 전체 '경기 용인시' = 처인구 포함), 관심 단지 지역은 안 씀
+    own = N.apt_lines(rows, ["41450-123"], 59, date(2026, 12, 11), ["경기 용인시"])
+    assert own[0] == "🏢 <b>새 청약 공고 3건</b> · ⭐관심 지역 1건" and own[2].startswith("⭐ ") and "용인" in own[2]
+    # 시·도까지 맞아야: '인천 중구'를 골랐으면 서울 중구 공고는 아님
+    seoul = [_apt(ad="서울특별시 중구 신당동")]
+    assert "⭐" not in N.apt_lines(seoul, [], 59, date(2026, 12, 11), ["인천 중구"])[0]
+    assert "⭐" in N.apt_lines(seoul, [], 59, date(2026, 12, 11), ["서울 중구"])[0]
     many = N.apt_lines([_apt(h=str(i)) for i in range(10)], [], 84, date(2026, 12, 11))
     assert many[0] == "🏢 <b>새 청약 공고 10건</b>" and "… 외 2건(사이트 계획 탭)" in many
 
@@ -180,7 +187,8 @@ def test_daily_apt_only_and_mark_after_send(monkeypatch):
     """새 공고만 있어도 보냄. '알림 끝'은 보낸 뒤에만(조용한 시간이면 다음 날 다시)."""
     for k, v in {"watch": lambda db: [], "deals": lambda db, s, d: [], "db_mb": lambda db: 100, "redev_changes": lambda db, s: [],
                  "ops_lines": lambda db: ([], None), "site": lambda db: "", "my_area": lambda db: 59,
-                 "apt_new": lambda db: ([_apt()], ["1", "9"]), "connect": lambda b: _Db(), "mark_redev": lambda db: None}.items():
+                 "apt_new": lambda db: ([_apt()], ["1", "9"]), "connect": lambda b: _Db(), "mark_redev": lambda db: None,
+                 "apt_regions": lambda db: []}.items():
         monkeypatch.setattr(N, k, v)
     marked = []
     monkeypatch.setattr(N, "mark_apt", lambda db, hs: marked.append(list(hs)))
@@ -214,3 +222,12 @@ def test_weekly_jeonse_line_has_no_raw_lt():
     import re
     src = open(N.__file__, encoding="utf-8").read()
     assert not re.search(r'sig\.append\(f"[^"]* < ', src)
+
+
+def test_apt_regions_reads_site_plan(monkeypatch):
+    monkeypatch.setattr(N, "select", lambda db, sql: [{"v": {"save": 250, "rg": ["경기 하남시", 3, ""]}}])
+    assert N.apt_regions(None) == ["경기 하남시"]
+    monkeypatch.setattr(N, "select", lambda db, sql: [{"v": json.dumps({"save": 250})}])
+    assert N.apt_regions(None) == []
+    monkeypatch.setattr(N, "select", lambda db, sql: [])
+    assert N.apt_regions(None) == []
