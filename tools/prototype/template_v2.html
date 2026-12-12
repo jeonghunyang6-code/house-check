@@ -593,7 +593,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">가진 돈 + 대출 − 부대비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <p class="src">집값 = 마지막 저장한 최저 호가(같은 평형), 없으면 기준 시세 · 돈은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
+        <p class="src">필요 현금 = 집값 − 대출(주담대+그 밖) + 부대비용 · 집값 = 마지막 저장 최저 호가(같은 평형), 없으면 기준 시세 · 돈은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
       </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
@@ -1224,8 +1224,16 @@ document.addEventListener('click', (e) => { const b = e.target.closest('.areaSeg
 /* ───── ② 찾기 ───── */
 const budget = { price: 0 };
 // ⑩ 2026-12-11 사용자: 관심·상세에 '내 예산 대비'. 기준 = 찾기 탭 '볼 수 있는 집값'(한도·LTV, DSR 빠짐). 예산 안이면 여유, 넘으면 부족
-const bfit = (p, long) => { const b = budget.price; if (!b || !p) return ''; const d = b - p, e1 = (x) => (x / 10000).toFixed(1) + '억';   // 0.1억 단위
-  return d >= 0 ? `<span class="bfit ok">${long ? '내 예산 안 · 여유 ' + e1(d) : '예산 안'}</span>` : `<span class="bfit no">${long ? '내 예산보다 ' + e1(-d) + ' 비쌈' : '예산 +' + e1(-d)}</span>`; };
+/* 2026-12-12 사용자: '필요 현금이 안 맞는다' — 화면마다 예산 대비를 따로 셈(집값 차이 vs 현금)해서 15억 넘는 곳(주담대 한도 6억→4억)에서 크게 어긋났음.
+   이제 한 식: 필요 현금 = 집값 − 대출(주담대 + 그 밖) + 부대비용, 예산 대비 = 가진 돈 − 필요 현금. 계획 탭 '언제 살 수 있나'와 같은 값 */
+function budgetIn() {
+  const raw = (id) => String(($('#' + id) || {}).value || '').replace(/,/g, '').trim(), num = (id) => +raw(id) || 0;
+  const seed = num('b_seed'), first = $('#b_type').value === 'first', reg = $('#b_reg').value === '1', want = raw('b_mort') === '' ? Infinity : num('b_mort');
+  const other = num('b_other'), ltv = first ? RULE.ltvFirst : RULE.ltv(reg), mort = (p) => Math.min(want, RULE.cap(p), p * ltv);
+  return { seed, other, mort, need: (p) => p - mort(p) - other + Calc.costs(p) };
+}
+const bfit = (p, long) => { if (!budget.price || !p) return ''; const B = budgetIn(), d = B.seed - B.need(p);
+  return d >= 0 ? `<span class="bfit ok">${long ? '내 예산 안 · 현금 여유 ' + eok(d) : '예산 안'}</span>` : `<span class="bfit no">${long ? '내 예산으로 현금 ' + eok(-d) + ' 부족' : eok(-d) + ' 부족'}</span>`; };
 (function budgetCalc() {
   const ids = ['b_seed', 'b_income', 'b_reg', 'b_type', 'b_mort', 'b_rate', 'b_rmode', 'b_years', 'b_other', 'b_orate', 'b_orep', 'b_oyears'];
   const saved = store.get('v2-budget3', null), def = Object.fromEntries(ids.map(k => [k, $('#' + k).value]));   // def = 화면에 적힌 예시 값
@@ -1521,7 +1529,7 @@ function lowAsk(seq) { const r = areaRow(seq), ag = r ? r.ag : +AREA, A = store.
   const v = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p) : []; return v.length ? Math.min(...v) : null; }
 function cmpHtml(a, b) {
   const col = (seq) => { const c = useFull(seq) ? CXS[seq] : null, inf = infoOf(seq), ref = cxRef(seq), lo = lowAsk(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq), L = sigList(seq) || [];
-    return [ref ? eok(ref) : '–', lo ? eok(lo) : '–', bfit(ref || lo) || '–', ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${sgn(ch)}</span>` : '–', (L[0] || [])[2] || '–',
+    return [ref ? eok(ref) : '–', lo ? eok(lo) : '–', bfit(lo || ref) || '–', ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${sgn(ch)}</span>` : '–', (L[0] || [])[2] || '–',
       inf[5] && inf[6] != null ? `${inf[5]} ${inf[6].toLocaleString()}m` : '–', inf[9] != null ? inf[9] + '분' : '–',
       [inf[16] ? Number(inf[16]).toLocaleString() + '세대' : '', inf[15] ? (YEAR - inf[15]) + '년차' : ''].filter(Boolean).join('<br>') || '–']; };
   const K = ['기준 시세', '최저 호가', '내 예산', '1년', '전세가율', '가까운 역', '강남까지', '세대·연차'], A = col(a), B = col(b), nm = (s) => cxName(s).replace(/\(.*\)$/, '').replace(/아파트$/, '');
@@ -1566,7 +1574,8 @@ function drawWhen() {
   const seed = num('b_seed'), inc = num('b_income'), first = $('#b_type').value === 'first', reg = $('#b_reg').value === '1';
   const want = String($('#b_mort').value).trim() === '' ? Infinity : num('b_mort'), rate = num('b_rate'), yrs = Math.max(1, num('b_years'));
   const other = num('b_other'), oPay = Calc.other(other, num('b_orate'), num('b_oyears'), $('#b_orep').value)[0];
-  const ltv = first ? RULE.ltvFirst : RULE.ltv(reg), loan = (p) => Math.min(want, RULE.cap(p), p * ltv), need = (p) => p - loan(p) - other + Calc.costs(p);
+  const B = budgetIn(), loan = B.mort, need = B.need;   // bfit 과 같은 식
+  const e2 = (v) => (v / 10000).toFixed(2) + '억';   // 필요 현금은 늘 소수 둘째 자리(10억 넘어도) — 화면 숫자로 검산되게(2026-12-12)
   const pay = (p) => Calc.payment(loan(p) * 10000, rate, yrs) / 10000 + oPay;
   const save = Math.max(0, num('pSave'));
   $('#pSeed').textContent = eok(seed).replace(/\.0+억$/, '억');   // 한 값 칸은 4.00억 → 4억(목록은 자릿수 고정 유지) $('#pSeedNote').textContent = '찾기 탭 예산';
@@ -1577,7 +1586,7 @@ function drawWhen() {
   const rows = [...watch].map(s => { const lo = lowAsk(s), ref = lo || cxRef(s); if (!ref) return null; const c = useFull(s) ? CXS[s] : null, ch = c && c.phase ? +c.phase.chg_12m : q1y(s);
     const when = (g) => { for (let m = 0; m <= 72; m++) { const p = ref * Math.pow(1 + g / 100, m / 12); if (seed + save * m >= need(p)) return m; } return null; };
     const sh = inc ? pay(ref) / inc * 100 : null;
-    return { nm: cxName(s).replace(/아파트$/, ''), ref, ask: !!lo, need: need(ref), loan: loan(ref), mp: pay(ref), sh, m0: when(0), m1: ch != null && isFinite(ch) ? when(ch) : undefined, ch }; }).filter(Boolean).sort((a, b) => a.need - b.need);
+    return { nm: cxName(s).replace(/아파트$/, ''), ref, ask: !!lo, need: need(ref), loan: loan(ref), cost: Calc.costs(ref), mp: pay(ref), sh, m0: when(0), m1: ch != null && isFinite(ch) ? when(ch) : undefined, ch }; }).filter(Boolean).sort((a, b) => a.need - b.need);
   const fm = (m) => m === undefined ? '<span class="muted">–</span>' : m == null ? '<span class="up">6년+</span>' : m === 0 ? '<b style="color:var(--good)">지금</b>'
     : (() => { const d = new Date(D.asof); d.setMonth(d.getMonth() + m); return `${m}개월<br><span class="muted" style="font-size:var(--fs-note)">${String(d.getFullYear()).slice(2)}.${String(d.getMonth() + 1).padStart(2, '0')}</span>`; })();   // 2026-12-08 360px 넘침: 날짜는 둘째 줄
   const shc = (v) => v == null ? '' : v > 40 ? 'bad' : v > 30 ? 'warn' : 'good';
@@ -1586,8 +1595,8 @@ function drawWhen() {
   const trs = rows.map(r => {
     const ok = r.m0 === 0, sep = !ok && !line && rows.some(x => x.m0 === 0) ? (line = true, `<tr><td colspan="4" style="text-align:center;font-size:11.5px;color:var(--good);border-bottom:2px solid var(--good);padding:12px 0 6px">▲ 지금 가진 돈으로 살 수 있어요</td></tr><tr><td colspan="4" style="height:14px;padding:0;border:0"></td></tr>`) : '';
     return sep + `<tr${ok ? ' style="background:color-mix(in srgb, var(--good) 7%, transparent)"' : ''}><td>${r.nm.length > 8 ? r.nm.slice(0, 8) + '…' : r.nm}<br><span class="muted" style="font-size:11.5px">${r.ask ? '호가 ' : '시세 '}${eok(r.ref)}</span></td>`
-      + `<td>${eok(r.loan)}<br><span style="font-size:11.5px;color:var(--${shc(r.sh) || 'ink-3'})">월 ${man(r.mp)}${r.sh != null ? `<br>소득 ${Math.round(r.sh)}%` : ''}</span></td>`
-      + `<td><b>${eok(r.need)}</b>${ok ? '' : `<br><span class="up" style="font-size:11.5px">${eok(r.need - seed)} 부족</span>`}</td>`
+      + `<td>${eok(r.loan + other)}<br><span style="font-size:11.5px;color:var(--${shc(r.sh) || 'ink-3'})">월 ${man(r.mp)}${r.sh != null ? `<br>소득 ${Math.round(r.sh)}%` : ''}</span></td>`
+      + `<td><b>${e2(r.need)}</b><br><span class="muted" style="font-size:11px">부대 ${man(r.cost)}</span>${ok ? '' : `<br><span class="up" style="font-size:11.5px">${e2(r.need - seed)} 부족</span>`}</td>`
       + `<td>${fm(r.m0)}${r.m1 !== undefined && r.m1 !== r.m0 ? `<br><span class="muted" style="font-size:11px">오르면 ${r.m1 == null ? '6년+' : r.m1 === 0 ? '지금' : r.m1 + '개월'}</span>` : ''}</td></tr>`; });
   // 결론 한 줄(2026-12-07): 지금 살 수 있는 곳이 있으면 그 수, 없으면 가장 가까운 곳과 부족한 돈
   const now0 = rows.filter(r => r.m0 === 0), r0 = rows[0];
