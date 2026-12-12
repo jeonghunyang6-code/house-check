@@ -543,7 +543,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="card" id="dHead"></div>
       <div class="card"><h2>최근 실거래 <small id="dSpanNote">최근 90일</small></h2><div class="row spanrow" style="justify-content:space-between;align-items:center;margin:8px 0 2px;gap:8px"><p id="dChartTitle" style="font-size:13.5px;margin:0"></p>
         <div class="seg sm" id="dSpan" style="flex:none" hidden><button type="button" data-v="90" aria-pressed="true">90일</button><button type="button" data-v="6m" aria-pressed="false">6개월</button></div></div><svg class="chart" id="dChart" viewBox="0 0 340 130" role="img" aria-label="최근 90일 실거래"></svg><div id="dDeals"></div></div>
-      <div class="card" id="dJqCard" hidden><h2>매매·전세 흐름 <small id="dJqSub"></small></h2><div id="dJq"></div></div>
+      <details class="card dfold" data-f="jq" id="dJqCard" hidden><summary><span class="fs"><b>매매·전세 흐름</b><small id="dJqSub"></small></span></summary><div id="dJq" style="margin-top:10px"></div></details>
       <div class="card">
         <h2>호가 매물 <small id="askAsof"></small></h2>
         <div class="kpis" id="askSum"></div>
@@ -2406,7 +2406,7 @@ function drawJq(seq) {
     + `<circle cx="${x(rt[rt.length - 1][0])}" cy="${y2(rN)}" r="3" fill="var(--ink-2)"/><text x="${x(rt[rt.length - 1][0]) + 6}" y="${y2(rN) + 4}" style="font-weight:700">${Math.round(rN)}%</text>`
     + yrs.map(([q, i]) => `<text x="${x(i)}" y="${H2 - 3}" text-anchor="middle">'${q.slice(2, 4)}</text>`).join('') + '</svg>';
   const qn = (q) => `'${q.slice(2, 4)}.${q.slice(5)}분기`, g0 = ss[f] - js[f], gN = ss[l] - js[l];
-  $('#dJqSub').textContent = `${AREA}㎡ · 분기 중앙가`;
+  $('#dJqSub').textContent = `${AREA}㎡ · 갭 ${eok(gN)} · 전세가율 ${Math.round(rN)}%`;
   $('#dJq').innerHTML = `<p style="margin:4px 0 6px;font-size:14px">갭(매매 − 전세) <b>${eok(gN)}</b> <span class="muted">· ${qn(qs[f])} ${eok(g0)}</span></p>${svg}
     <p style="margin:10px 0 2px;font-size:14px">전세가율 <b>${Math.round(rN)}%</b> <span class="muted">· 정상 ${bN[0]}~${bN[1]}% · ${qn(qs[f])} ${Math.round(r0)}%</span></p>${svg2}
     <p class="src">매매 = 중개·1층 제외 · 전세 = 새 계약(없는 분기는 갱신 포함) · 회색 = 갭 · 초록 = 그 분기 매매가의 정상 전세가율(📖 p.148~152)</p>`;
