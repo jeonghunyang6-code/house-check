@@ -60,7 +60,19 @@ def download(urls: list[str], limit: int | None) -> None:
     }
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     # skip_download 모드에서는 download_archive가 기록되지 않으므로 받아둔 메타데이터로 직접 건너뛴다
-    done = {p.name.removesuffix(".info.json") for p in RAW_DIR.glob("*.info.json")}
+    # 2026-12-13: 로봇 확인으로 막힌 영상도 자막 없는 info.json 이 남아 다음 실행에서 건너뛰던 것 → 자막(vtt)이 있거나
+    # 정상 응답(영상 포맷 목록이 있음 = 원래 자막 없는 영상)일 때만 받은 것으로 본다
+    def _done(p: Path) -> bool:
+        vid = p.name.removesuffix(".info.json")
+        if any(RAW_DIR.glob(f"{vid}*.vtt")):
+            return True
+        try:
+            t = OUT_DIR / f"{vid}.json"   # PC 에서 받아 정제만 옮겨 온 경우
+            return bool(json.loads(p.read_text(encoding="utf-8")).get("formats")) or (
+                t.exists() and bool(json.loads(t.read_text(encoding="utf-8")).get("segments")))
+        except (OSError, ValueError):
+            return False
+    done = {p.name.removesuffix(".info.json") for p in RAW_DIR.glob("*.info.json") if _done(p)}
     with yt_dlp.YoutubeDL({**opts, "extract_flat": "in_playlist", "quiet": True}) as lister:
         ids = [i for url in urls for i in _list_ids(lister, url, limit)]
     todo = [i for i in dict.fromkeys(ids) if i not in done]
@@ -79,6 +91,12 @@ def build_transcripts() -> int:
         vid = info["id"]
         vtt_path = RAW_DIR / f"{vid}.ko.vtt"
         segments = parse_vtt(vtt_path.read_text(encoding="utf-8")) if vtt_path.exists() else []
+        old = OUT_DIR / f"{vid}.json"
+        if not segments and old.exists():   # 2026-12-13: vtt 없이(PC 에서 정제본만 옮겨 옴·로봇 확인) 다시 돌려 자막을 빈 것으로 덮던 것 막음
+            try:
+                segments = json.loads(old.read_text(encoding="utf-8")).get("segments") or []
+            except ValueError:
+                pass
         record = {
             "video_id": vid,
             "url": f"https://www.youtube.com/watch?v={vid}",
