@@ -714,7 +714,7 @@ const niceAx = (lo, hi) => { const sp = (hi - lo) || hi * 0.05 || 1000, st = [50
   const a = Math.floor(lo / st) * st, b = Math.ceil(hi / st) * st, t = []; for (let v = a; v <= b + 1e-6; v += st) t.push(v); return { lo: a, hi: b, ticks: t }; };
 const eokT = (v) => (v / 10000).toFixed(2).replace(/\.?0+$/, '') + '억';
 const man = (v) => Math.abs(v) >= 10000 ? (v / 10000).toFixed(2).replace(/\.?0+$/, '') + '억' : Math.round(v).toLocaleString() + '만';
-const sgn = (v, d = 1) => v == null || isNaN(v) ? '–' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
+const sgn = (v, d = 1) => { if (v == null || isNaN(v)) return '–'; const t = Number(v).toFixed(d), r = +t; return (r > 0 ? '+' : '') + (r === 0 ? (0).toFixed(d) : t) + '%'; };   // 2026-12-13: 반올림 뒤 0 이면 '-0%'·'+0.0%' 대신 0
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
 /* 가격 사다리(2026-11-21 사용자: '딱 원하던 스타일'): 구간 막대(급매선·기준·설명 가능선) 위에 매물·거래를 점 하나씩. bands = [[from, to, 색, 투명도]],
@@ -2276,7 +2276,7 @@ function drawWatch() {
     const t = wSort === 'st' ? (inf[5] && inf[6] != null ? `${inf[5]} ${Math.round(inf[6])}m` : '역 정보 없음')
       : wSort === 'new' ? [by ? `${YEAR - by}년차` : '', hh ? Number(hh).toLocaleString() + '세대' : ''].filter(Boolean).join(' · ') || '연식 정보 없음'
       : wSort === 'rise' ? (rise == null ? '분기 거래 없음' : `10·15 뒤 <b class="${rise >= 0 ? 'up' : 'dn'}">${sgn(rise)}</b>`)
-      : a && a.min ? `최저 호가 ${eok(a.min)}${g == null ? '' : ` <span class="${g > 3 ? 'up' : g < -3 ? 'dn' : 'muted'}">${g >= 0 ? '+' : ''}${g.toFixed(0)}%</span>`}` : '호가 없음';
+      : a && a.min ? `최저 호가 ${eok(a.min)}${g == null ? '' : ` <span class="${g > 3 ? 'up' : g < -3 ? 'dn' : 'muted'}">${sgn(g, 0)}</span>`}` : '호가 없음';
     return `<span class="kline">${dots}<span>${t}</span></span>`; };
   $('#wList').innerHTML = list.map(seq => {
     const c = useFull(seq) ? CXS[seq] : null, r = main(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq), ag = r ? r.ag : +AREA, n90 = (DEALS[seq] || []).filter(x => x[2] === ag).length, hh = info[seq].inf[16];
@@ -3169,7 +3169,7 @@ function drawSigMine() {
   let el = $('#sigMine'); if (!el) { box.insertAdjacentHTML('beforeend', '<div id="sigMine" style="display:contents"></div>'); el = $('#sigMine'); }
   const cnt = {}; [...watch].forEach(s => { const rc = infoOf(s)[1] || (main(s) || {}).rc; if (rc && W.v[rc] && W.v[rc].yt != null) cnt[rc] = (cnt[rc] || 0) + 1; });
   const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2);
-  el.innerHTML = top.map(rc => { const y = W.v[rc].yt; return `<div class="mr"><span class="lb"><i class="ref"></i>${rn(rc)}</span><span>${y > 0 ? '+' : ''}${y.toFixed(2)}%</span></div>`; }).join('');
+  el.innerHTML = top.map(rc => { const y = W.v[rc].yt; return `<div class="mr"><span class="lb"><i class="ref"></i>${rn(rc)}</span><span>${sgn(y, 2)}</span></div>`; }).join('');
 }
 /* 시장 자세히 '흐름'(2026-11-28 사용자 시안). FLOW = {top: [[이름, [1년 전, 건수], [3개월 전, 건수], [최근 3개월, 건수]]],
    gap: [[단지, [비교 단지], 3년 전, 1년 전, 지금]], cap: [[단지, 84㎡ 기준 시세, 천장]], buy: [[단지, seq, 고점, 지금]]}. 판정은 작가 숫자(③ 84 = 59)만 */
@@ -3183,6 +3183,7 @@ function flowBuild() {
 }
 function drawFlowTab() {
   const F = FLOW || flowBuild(); if (!F || !$('#flTop')) return;
+  const short = (n) => n.replace(/^미사강변\s*/, '').replace(/아파트$/, '').replace(/\(.*\)$/, '');   // 호가 저장할 단지 목록이 씀(12-13: ffffe14 에서 같이 지워져 호가 칸이 멈췄음)
   // ① 대표 단지 흐름(2026-11-28 사용자: 압구정·반포·잠실·올림픽파크포레온·고덕그라시움, 비싼 순 = 사다리 순).
   //    F.rep = [[이름, 평당 여부, [1년 전 중앙값, 건수], [3개월 전], [최근]]]. 변화 = 최근 ÷ 3개월 전, ±1% 안은 보합(🔧)
   // 호가 하단(2026-11-29 사용자: 실거래보다 호가가 먼저) — 저장한 호가(v2-naver)만. 최근 저장일 vs 21일 이상 앞선 저장일의 같은 면적 매매 최저가·매물 수
