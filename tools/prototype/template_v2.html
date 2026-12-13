@@ -271,6 +271,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .heart[aria-pressed="true"] { color: var(--bad); }
 .more-f summary { font-size: 13px; color: var(--accent); font-weight: 600; }
 .more-f summary::after { content: ""; }
+.stk { margin: 4px 0 0 26px; border-top: 0; padding-top: 0; } .stk summary { font-size: 12.5px; color: var(--accent); font-weight: 600; justify-content: flex-start; gap: 4px; } .stk summary::after, .stk[open] summary::after { content: "▸"; font-size: 11px; } .stk[open] summary::after { content: "▾"; }
+.stk ul { margin: 4px 0 2px; padding-left: 16px; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; } .stk li + li { margin-top: 3px; }
 .deal { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; align-items: center; }
 #myDeals .deal:last-child { border-bottom: 0; }
 /* 정비 진행 현황(2026-11-15 사용자 시안 확정): 단계 막대 10칸 + 지난 단계 목록 + 남은 단계 접기 */
@@ -1740,7 +1742,13 @@ watchChanged.push(drawApt);
    - 토허 허가 신청 → 허가 → 계약 → 잔금 → 등기, 무허가 계약은 무효·처벌: 서울시 주택분야 누리집(news.seoul.go.kr/citybuild/?p=512421), 비즈워치 2025-03-28, 다음(뉴스1) 2025-03-29
    - 등기일부터 2년 실거주, 그동안 임대·매도 불가(세입자 있으면 전세 끝난 뒤에야 실거주): 비즈워치 2025-03-28, 다음 2025-03-29, 서울시 누리집
    - 실거래 신고·자금조달계획서 계약 30일 안, 규제지역은 금액과 상관없이 계획서: 뉴시스 2025-10-15(10·15 대책), 파이낸셜뉴스 2025-10-15, 부동산거래신고법(30일)
-   - 주담대 한도 15억 이하 6억·25억 이하 4억·초과 2억, 규제지역 LTV 40%(생애최초 70%): collector/policy.py S_LOAN_1015·S_LOAN_0627 */
+   - 주담대 한도 15억 이하 6억·25억 이하 4억·초과 2억, 규제지역 LTV 40%(생애최초 70%): collector/policy.py S_LOAN_1015·S_LOAN_0627
+   '챙길 것'(2026-12-13 사용자: 커뮤니티 '부린이 필독' 팩트체크 중 맞은 것만, 접어서):
+   - 중도상환수수료 대출 3년 안에만, 2025-01-13부터 실비용 기준: 금융소비자보호법 제23조의2·금융위원회 보도자료(2024-10, 중도상환수수료 개편)
+   - 가계약금은 해약금 약정이 분명할 때만 못 돌려받음: 대법원 2022-09-29 선고 2022다247187, 법률신문 기사
+   - 취득세 취득일(잔금일)부터 60일 안, 등기 전 납부: 지방세법 제20조, 위택스 안내
+   - 전입신고 이사 후 14일 안: 주민등록법 제16조, 정부24 안내
+   - 공동명의 취득세 총액 같음: 지방세법 제11조(세율은 집 전체 가격 기준), 위택스 */
 (function buySteps() {
   const S = [['예산·대출 미리 보기', '은행 가심사로 한도·금리 확인(DSR 포함). 주담대는 15억 이하 6억·25억 이하 4억·넘으면 2억(10·15 대책)'],
     ['토지거래허가 받기', '계약 전에 구청에 허가 신청 → 허가 뒤 계약. 허가 없이 한 계약은 효력 없음'],
@@ -1748,6 +1756,10 @@ watchChanged.push(drawApt);
     ['실거래 신고 · 자금조달계획서', '계약 30일 안. 규제지역은 금액과 상관없이 계획서 제출(증빙 서류는 구청 안내 확인)'],
     ['대출 실행 · 잔금 · 등기', '잔금일에 소유권 이전 등기'],
     ['전입 · 실거주', '등기일부터 2년 직접 거주, 그동안 임대·매도 안 됨']];
+  const K = { 0: ['은행 2~3곳 가심사로 한도·금리 비교', '지금 대출이 있으면 중도상환수수료 확인 — 받은 지 3년 지나면 없음'],
+    2: ['등기부: 근저당·압류·신탁 있는지, 소유자 = 계약하는 사람', '가계약금 보낼 땐 "해약금"인지 문자로 남기기 — 약정이 분명하지 않으면 돌려받을 수 있음(대법원 2022다247187)', '단독·공동명의 정하기 — 취득세 합계는 같음'],
+    4: ['잔금 직전 등기부 다시 떼서 매도인 대출(근저당) 말소 확인', '관리비·공과금 정산', '취득세: 잔금일부터 60일 안, 등기 전에 냄', '소유권 이전 법무사는 직접 골라도 됨 — 견적 2~3곳 비교'],
+    5: ['전입신고: 이사 후 14일 안', '화재보험·일상생활배상책임(누수로 아랫집 피해) 들었는지']};
   // ⑭ 2026-12-11 사용자: 계약일·잔금일을 넣으면 단계마다 날짜·남은 날. 날짜 규칙은 위 출처의 것만(신고·계획서 계약 30일 안, 등기일부터 2년 실거주). 잔금일 = 등기일로 봄
   const done = store.get('v2-steps', []), PD = (store.get('v2-plan', {}) || {}).dates || {};
   $('#pd_c').value = PD.c || ''; $('#pd_j').value = PD.j || '';
@@ -1755,7 +1767,8 @@ watchChanged.push(drawApt);
   const dday = (d) => { const n = Math.round((new Date(d + 'T00:00:00') - new Date(D.asof + 'T00:00:00')) / 864e5); return n > 0 ? `D-${n}` : n === 0 ? 'D-day' : '지남'; };
   const when = (c, j) => [c ? `${dt(c)} 전` : '', c ? `${dt(c)} 전` : '', c ? `${dt(c)} · ${dday(c)}` : '', c ? `${dt(add(c, 30))}까지 · ${dday(add(c, 30))}` : '', j ? `${dt(j)} · ${dday(j)}` : '', j ? `${dt(j)}~${dt(add(j, 2, 'y'))}` : ''];
   const draw = () => { const c = $('#pd_c').value, j = $('#pd_j').value, W = when(c, j);
-    $('#pStepList').innerHTML = S.map(([t, d], i) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-i="${i}"${done.includes(i) ? ' checked' : ''} style="margin-top:3px"><span style="flex:1;min-width:0"><b style="font-size:14px">${i + 1}. ${t}</b>${W[i] ? `<br><span class="num" style="font-size:12.5px;font-weight:600;color:var(--accent)">${W[i]}</span>` : ''}<br><span class="muted" style="font-size:12.5px">${d}</span></span></label>`).join(''); };
+    $('#pStepList').innerHTML = S.map(([t, d], i) => `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-i="${i}"${done.includes(i) ? ' checked' : ''} style="margin-top:3px"><span style="flex:1;min-width:0"><b style="font-size:14px">${i + 1}. ${t}</b>${W[i] ? `<br><span class="num" style="font-size:12.5px;font-weight:600;color:var(--accent)">${W[i]}</span>` : ''}<br><span class="muted" style="font-size:12.5px">${d}</span></span></label>`
+      + (K[i] ? `<details class="stk"><summary>챙길 것 ${K[i].length}</summary><ul>${K[i].map(x => `<li>${x}</li>`).join('')}</ul></details>` : '') + '</div>').join(''); };
   draw();
   $('#pDates').addEventListener('change', () => { const p = store.get('v2-plan', {}) || {}; store.set('v2-plan', { ...p, dates: { c: $('#pd_c').value, j: $('#pd_j').value } }); draw(); });
   $('#pStepList').addEventListener('change', () => { const v = $$('#pStepList input:checked').map(x => +x.dataset.i); done.length = 0; done.push(...v); store.set('v2-steps', v); });
