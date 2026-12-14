@@ -2585,7 +2585,8 @@ $('#askSave').addEventListener('click', () => {
 /* 네이버 단지 이름 → 우리 단지(이름·K-apt 이름 띄어쓰기 무시, 관심 단지 먼저, 하나로 정해질 때만) */
 function nameSeq(nm) {   // 네이버가 차수를 묶은 이름('현대1,2차')은 앞 차수('현대1차')로도 찾는다(2026-11-30 압구정)
   const q0 = (nm || '').replace(/[\s()·.\-]/g, '').toLowerCase(), q1 = q0.replace(/(\d+)(?:,\d+)+차/, '$1차');
-  return nameSeq1(q0) || (q1 !== q0 ? nameSeq1(q1) : null);
+  const r0 = nameSeq1(q0), r1 = q1 !== q0 ? nameSeq1(q1) : null, top = (s) => !!s && (watch.has(s) || flowRep().includes(s));
+  return top(r1) && !top(r0) ? r1 : r0 || r1;   // 2026-12-14: '현대1,2차'가 이름이 똑같은 홍은동 현대(1,2차)로 가던 것 → 앞 차수가 대장·관심 단지(압구정 현대1차)면 그쪽
 }
 function nameSeq1(q) {
   if (q.length < 3) { const ex = [...new Set([...flowRep(), ...watch])].filter(x => cxName(x).replace(/[\s()·.\-]/g, '').toLowerCase() === q); return ex.length === 1 ? ex[0] : null; }   // '은마'처럼 짧은 이름은 대장·관심 단지와 똑같을 때만
@@ -2896,6 +2897,10 @@ function askOdd(items, seq) {
   let best = null;
   (CANDBY[seq] || []).filter(r => r.ref).forEach(r => { const ps = items.filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - r.ag) <= 1).map(x => x.p);
     if (ps.length && (!best || ps.length > best.n)) best = { k: askMid(ps) / r.ref, n: ps.length, ag: r.ag, ref: r.ref, mid: askMid(ps) }; });
+  // 2026-12-14: 면적이 하나도 안 겹치면 그냥 통과하던 구멍(네이버 '현대1,2차' 압구정 160㎡대 매물이 이름이 같은 홍은동 현대(1,2차, 59·84㎡)에 저장됨) → ㎡당 가격으로 비교
+  const rows = (CANDBY[seq] || []).filter(r => r.ref && r.ag), sale = items.filter(x => x.t === '매매' && x.ex > 0 && x.p > 0);
+  if (!best && rows.length && sale.length) { const per = askMid(sale.map(x => x.p / x.ex)), refPer = askMid(rows.map(r => r.ref / r.ag)), ag = Math.round(askMid(sale.map(x => x.ex)));
+    best = { k: per / refPer, n: sale.length, ag, ref: refPer * ag, mid: per * ag }; }
   return best && (best.k > 1.7 || best.k < 0.6) ? best : null;
 }
 const where = (s) => { const i = INFO[s] || srInfo(s); return [i[2], rn(i[1])].filter(Boolean).join(' · '); };   // 고르기 창: 같은 이름 단지가 여럿(중흥S클래스 19곳)이라 동네를 붙임
