@@ -482,6 +482,7 @@ def ask_reminder(info: dict[str, dict], seqs: list[str], today) -> list[str]:
     return out
 
 
+FLOWASK_SENT = "flowask_sent"   # user_state: 대장 호가 저장 알림을 마지막으로 보낸 날(KST, YYYY-MM-DD)
 FLOW_ASK_DAYS = 12   # 흐름 칸 대장 단지 호가는 2주마다 저장(2026-11-30 사용자). 12-04: 13일이면 토요일 저장 뒤 3주째에 와서 12일로. 토요일에 마지막 저장이 이보다 오래된 곳이 있으면 알림 🔧
 
 
@@ -489,6 +490,11 @@ def flow_ask(db: Db, today=None) -> str | None:
     """흐름 칸 '호가 저장할 단지'(동네마다 대장 1곳, collector/flow.py GROUPS 첫 단지) 중 저장할 때가 된 곳. 없으면 None(안 보냄)."""
     from collector.flow import GROUPS
     today = today or datetime.now(KST).date()
+    # 2026-12-14: 토요일 일정이 GitHub 지연으로 일요일 0시에 돌아 조용한 시간에 막힘 → 토·일 여러 번 돌고, 보낸 뒤 6일은 다시 안 보냄
+    m = select(db, f"SELECT v #>> '{{}}' AS v FROM user_state WHERE k = {lit(FLOWASK_SENT)}")
+    sent = (m[0].get("v") if m else None) or ""
+    if len(sent) == 10 and (today - date.fromisoformat(sent)).days < 6:
+        return None
     reps = [(g[0], g[5][0]) for g in GROUPS]
     got = select(db, "SELECT v FROM user_state WHERE k = 'v2-naver'")
     v = got[0]["v"] if got else {}
@@ -662,6 +668,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         got = T.send(db, text, force=a.mode == 'test')
         print(f"  {a.mode}: {got} ({len(text)}자)")
+        if got == "sent" and a.mode == "flowask":
+            db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(FLOWASK_SENT)}, to_jsonb({lit(datetime.now(KST).date().isoformat())}::text)) "
+                     "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
         if got == "sent" and a.mode == "apt":
             mark_apt(db, apt_hs)
         if got == "sent" and a.mode == "daily":
