@@ -2560,9 +2560,13 @@ function pruneAsks(A, today) {
       const k = age <= 56 ? wk(d) : age <= 400 ? 'm' + d.slice(0, 7) : null;
       if (k && !seen.has(k)) { seen.add(k); keep.add(d); } });
     ds.forEach(d => { if (!keep.has(d)) delete byDate[d]; });
+    // 2026-12-14 사용자 '오래된 호가 요약': 가장 최근 저장 말고는 매매만, 가격·전용·층·전체 층·동만(2.4MB → 1.8MB, 서버 GET 한도 약 4.5MB).
+    //   전세·월세·향·확인일은 가장 최근 저장의 목록에서만 쓰고, 지난 저장은 그래프·하단·지난 저장 대비·알림이 매매 가격·전용·층·동만 읽음
+    ds.filter(d => keep.has(d)).slice(0, -1).forEach(d => { byDate[d] = (byDate[d] || []).filter(x => x.t === '매매' && x.ex != null).map(askSlim); });
   });
   return A;
 }
+const askSlim = (x) => { const y = { t: x.t, p: x.p, ex: x.ex }; if (x.fl) y.fl = x.fl; if (x.tot) y.tot = x.tot; if (x.dong) y.dong = x.dong; return y; };
 function saveAsk(d, seq) {
   const items = askItems(d), no = d.no ? String(d.no) : null;
   if (!items.length || !seq) return null;
