@@ -132,7 +132,11 @@ def test_flow_ask_due_only(monkeypatch):
     nv[apg] = {"2026-11-20": [], "2026-11-29": []}   # 압구정 14일 전
     del nv[dc]                                         # 대치 저장 없음
 
+    sent = {"v": None}
+
     def sel(db, sql):
+        if "flowask_sent" in sql:
+            return [sent] if sent["v"] else []
         if "v2-naver" in sql:
             return [{"v": json.dumps(nv)}]
         if "site_url" in sql:
@@ -144,6 +148,9 @@ def test_flow_ask_due_only(monkeypatch):
     assert "2/14곳" in t and "대치 은마 · 처음" in t and "압구정 현대1차 · 11/29 저장" in t and "https://x" in t
     nv[apg] = {"2026-12-02": []}; nv[dc] = {"2026-12-12": []}   # 11일 전·1일 전 → 안 보냄(기준 12일)
     assert N.flow_ask(None, date(2026, 12, 13)) is None
+    del nv[dc]; sent["v"] = "2026-12-12"                # 토요일에 보냈으면 일요일엔 다시 안 보냄, 일주일 뒤엔 다시
+    assert N.flow_ask(None, date(2026, 12, 13)) is None
+    assert "대치 은마 · 처음" in N.flow_ask(None, date(2026, 12, 19))
 
 
 def _apt(**k):
