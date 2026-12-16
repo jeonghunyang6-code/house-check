@@ -81,13 +81,35 @@ class ApiDb:
             raise DbError(f"connection failed: {type(e).__name__}") from None
 
 
+# 2026-12-16: 정비구역 작업이 'max clients reached in session mode'(Supabase 풀러 접속 15개 한도)로 실패.
+# 접속 단계에서 난 오류라 문장은 실행되지 않았으므로 잠시 뒤 다시 접속한다(문장 실행 뒤 오류는 다시 하지 않음).
+POOL_FULL = ("EMAXCONNSESSION", "max clients reached")
+POOL_WAIT = (5, 15, 30, 60)   # 🔧 초
+
+
+def _pool_full(e: Exception) -> bool:
+    return any(k in str(e) for k in POOL_FULL)
+
+
 class PsqlDb:
     """행이 필요한 SELECT 는 select() 로 감싸 JSON 한 줄로 받는다. 행이 없는 문장(DDL·DML)은 []."""
 
-    def __init__(self, database_url: str, timeout: int = 300):
-        self._url, self._timeout = database_url, timeout
+    def __init__(self, database_url: str, timeout: int = 300, sleep=None):
+        import time
+        self._url, self._timeout, self._sleep = database_url, timeout, sleep or time.sleep
 
     def query(self, sql: str) -> list[dict]:
+        for w in (*POOL_WAIT, None):
+            try:
+                return self._query(sql)
+            except DbError as e:
+                if w is None or not _pool_full(e):
+                    raise
+                print(f"  DB 접속 한도 꽉 참 → {w}초 뒤 다시", flush=True)
+                self._sleep(w)
+        raise AssertionError("unreachable")
+
+    def _query(self, sql: str) -> list[dict]:
         p = subprocess.run(
             ["psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-d", self._url],
             input=sql, capture_output=True, text=True, timeout=self._timeout,
@@ -111,8 +133,8 @@ class PsqlSession(PsqlDb):
     문장 처리·출력은 PsqlDb 와 같다(psql 이 문장을 나눠 autocommit 으로 보냄). 문장 끝에 ';' 와 표시 줄을 붙여 결과 끝을 안다.
     오류가 나면 psql 이 끝나므로(ON_ERROR_STOP) 열린 트랜잭션은 되돌려지고, 다음 query 때 새로 연다."""
 
-    def __init__(self, database_url: str, timeout: int = 300):
-        super().__init__(database_url, timeout)
+    def __init__(self, database_url: str, timeout: int = 300, sleep=None):
+        super().__init__(database_url, timeout, sleep)
         self._p: subprocess.Popen | None = None
         self._out: queue.Queue = queue.Queue()
         self._err: list[str] = []
@@ -134,7 +156,7 @@ class PsqlSession(PsqlDb):
         threading.Thread(target=pump_out, daemon=True).start()
         threading.Thread(target=pump_err, daemon=True).start()
 
-    def query(self, sql: str) -> list[dict]:
+    def _query(self, sql: str) -> list[dict]:
         if self._p is None or self._p.poll() is not None:
             self._start()
         end = f"__hc_end_{secrets.token_hex(8)}__"

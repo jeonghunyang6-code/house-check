@@ -160,8 +160,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--newtown", action="store_true", help="1기 신도시 선도지구(collector/newtown.py) 다시 넣기")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
+    db = None
     try:
-        db = connect(a.db)
+        db = connect(a.db, keep=True)   # 2026-12-16: 문장마다 새 접속이 풀러 한도(15)를 채워 실패 → psql 하나를 계속
         today = datetime.now(KST).date()
         rc = load_gg(db, a.gg_file, today) if a.gg_file else load_molit(db, today) if a.molit else load_newtown(db, today) if a.newtown else 0 if a.link_only else load(db, today)
         if not rc and not a.link_only:
@@ -170,6 +171,9 @@ def main(argv: list[str] | None = None) -> int:
     except (DbError, RuntimeError, OSError, ValueError) as e:
         print(f"[redev] 실패: {e}", file=sys.stderr)
         return 1
+    finally:
+        if hasattr(db, "close"):
+            db.close()
 
 
 if __name__ == "__main__":
