@@ -17,3 +17,28 @@ def test_match():
     # 2026-10-26 시험에서 잘못 붙던 것: 다른 동 같은 번호, 한 글자 다른 짧은 이름
     assert M.match({"시군구": "광명시", "구역명칭": "하안주공10·11단지"}, Z) is None
     assert M.match({"시군구": "구리시", "구역명칭": "수택E"}, Z) is None
+
+
+def test_load_molit_download_grace(monkeypatch):
+    """공공데이터포털 시간 초과: 45일 안에 받은 적 있으면 건너뜀(0), 오래됐거나 기록 없으면 실패, 보안문자는 늘 실패."""
+    from datetime import date
+    import pytest
+    import jobs.infra as I
+    import jobs.redev as R
+    from collector.datagokr_file import CaptchaRequired, DownloadError
+    last = {"v": "2026-12-09"}
+    monkeypatch.setattr(R, "select", lambda db, sql: [last] if last["v"] else [])
+    err = [DownloadError("URLError: timed out")]
+
+    def boom(pk):
+        raise err[0]
+    monkeypatch.setattr(I, "_csv_file", boom)
+    assert R.load_molit(None, date(2026, 12, 16)) == 0
+    with pytest.raises(DownloadError):
+        R.load_molit(None, date(2027, 1, 30))   # 52일
+    last["v"] = None
+    with pytest.raises(DownloadError):
+        R.load_molit(None, date(2026, 12, 16))
+    last["v"], err[0] = "2026-12-09", CaptchaRequired("HTTP 429")
+    with pytest.raises(CaptchaRequired):
+        R.load_molit(None, date(2026, 12, 16))

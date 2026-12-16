@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from collector.db import Db, DbError, connect, lit, select
@@ -119,13 +119,27 @@ COMMIT;""")
 
 
 MOLIT_FILE = "15160169"   # 국토교통부 전국 도시정비사업 통합 데이터(CSV, 연 1회)
+MOLIT_OK = "molit_ok"     # user_state: 국토부 자료를 마지막으로 받은 날(KST)
+MOLIT_GRACE = 45          # 🔧 2026-12-16 공공데이터포털 시간 초과로 실패 알림 → 연 1회 갱신 자료라 이 날수 안에 받은 적 있으면 받기 실패는 건너뜀(알림 없음)
 
 
-def load_molit(db: Db) -> int:
+def load_molit(db: Db, today=None) -> int:
     """경기 구역 단계를 국토부 전국 자료로 올린다(앞선 단계일 때만, collector/redev_molit.py). 2026-10-26 사용자 결정: 경기 파일 손으로 넣기 대신."""
     from collector import redev_molit as M
+    from collector.datagokr_file import CaptchaRequired, DownloadError
     from jobs.infra import _csv_file
-    rows = [r for r in _csv_file(MOLIT_FILE) if r.get("시도") == "경기도"]
+    today = today or datetime.now(KST).date()
+    try:
+        rows = [r for r in _csv_file(MOLIT_FILE) if r.get("시도") == "경기도"]
+    except CaptchaRequired:
+        raise   # 접근 제한은 늘 알림(우회하지 않음)
+    except DownloadError as e:
+        got = select(db, f"SELECT v #>> '{{}}' AS v FROM user_state WHERE k = {lit(MOLIT_OK)}")
+        last = (got[0].get("v") if got else None) or ""
+        if len(last) == 10 and (today - date.fromisoformat(last)).days < MOLIT_GRACE:
+            print(f"  국토부 자료 받기 실패({e}) — 연 1회 갱신 자료라 이번 주는 건너뜀(마지막으로 받은 날 {last}, {MOLIT_GRACE}일 넘게 못 받으면 실패로 알림)")
+            return 0
+        raise
     zones = select(db, "SELECT code, district, zone_nm, stage, stage_no FROM redev_zone WHERE src = 'gg'")
     hits = [(r, M.match(r, zones), M.stage_of(r.get("현 사업추진단계"))) for r in rows]
     taken = Counter(z["code"] for _, z, _ in hits if z)
@@ -134,6 +148,7 @@ def load_molit(db: Db) -> int:
         db.query("UPDATE redev_zone z SET stage = x.s, stage_no = x.n FROM (VALUES "
                  + ", ".join(f"({lit(c)}, {lit(st[0])}, {st[1]})" for c, st in up) + ") AS x (c, s, n) WHERE z.code = x.c;")
     print(f"  국토부 정비사업 자료: 경기 {len(rows)}구역 중 우리 구역과 연결 {sum(1 for _, z, _ in hits if z)}, 단계 올림 {len(up)}")
+    db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(MOLIT_OK)}, to_jsonb({lit(today.isoformat())}::text)) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
     return 0
 
 
@@ -145,16 +160,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--newtown", action="store_true", help="1기 신도시 선도지구(collector/newtown.py) 다시 넣기")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
+    db = None
     try:
-        db = connect(a.db)
+        db = connect(a.db, keep=True)   # 2026-12-16: 문장마다 새 접속이 풀러 한도(15)를 채워 실패 → psql 하나를 계속
         today = datetime.now(KST).date()
-        rc = load_gg(db, a.gg_file, today) if a.gg_file else load_molit(db) if a.molit else load_newtown(db, today) if a.newtown else 0 if a.link_only else load(db, today)
+        rc = load_gg(db, a.gg_file, today) if a.gg_file else load_molit(db, today) if a.molit else load_newtown(db, today) if a.newtown else 0 if a.link_only else load(db, today)
         if not rc and not a.link_only:
             log_stages(db, today)
         return rc or run_link(db)
     except (DbError, RuntimeError, OSError, ValueError) as e:
         print(f"[redev] 실패: {e}", file=sys.stderr)
         return 1
+    finally:
+        if hasattr(db, "close"):
+            db.close()
 
 
 if __name__ == "__main__":
