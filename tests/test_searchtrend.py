@@ -34,3 +34,25 @@ def test_window():
     from jobs.searchtrend import window
     assert window(date(2026, 10, 19)) == ("2025-10-01", "2026-09-30")
     assert window(date(2026, 1, 5)) == ("2025-01-01", "2025-12-31")
+
+
+def test_run_time_budget(monkeypatch):
+    """--minutes: 시간이 지나면 멈추고 0(실패 아님), 남은 단지는 다음 실행(2026-12-16)."""
+    from datetime import date
+    import jobs.searchtrend as J
+    cx = [{"apt_seq": f"s{i}", "apt_name": f"단지이름{i}", "umd_name": "동", "kapt_name": ""} for i in range(20)]
+    monkeypatch.setattr(J, "select", lambda db, sql: cx)
+    monkeypatch.setattr(J, "keywords", lambda *a: ["kw"])
+    monkeypatch.setattr(J, "index", lambda r, m: {})
+    monkeypatch.setattr(J.time, "sleep", lambda s: None)
+    saved = []
+
+    class Db:
+        def query(self, sql):
+            saved.append(sql)
+            return []
+    t = iter(range(0, 10000, 100))   # 호출마다 100초
+    assert J.run(Db(), 100, date(2026, 12, 3), call=lambda b: {}, minutes=5, clock=lambda: next(t)) == 0
+    assert 0 < len(saved) < 20 // J.PER_CALL
+    saved.clear()
+    assert J.run(Db(), 100, date(2026, 12, 3), call=lambda b: {}) == 0 and len(saved) == 20 // J.PER_CALL

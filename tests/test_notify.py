@@ -238,3 +238,40 @@ def test_apt_regions_reads_site_plan(monkeypatch):
     assert N.apt_regions(None) == []
     monkeypatch.setattr(N, "select", lambda db, sql: [])
     assert N.apt_regions(None) == []
+
+
+def test_quiet_carry_over(monkeypatch):
+    """조용한 시간에 막힌 매일 알림은 그날부터 다시 모으고, 주간 요약은 금~일 중 이번 주 안 보냈으면(2026-12-16)."""
+    from datetime import date
+    st = {}
+    monkeypatch.setattr(N, "select", lambda db, sql: [{"v": st[k]} for k in st if f"'{k}'" in sql])
+
+    class Db:
+        def query(self, sql):
+            for k in (N.DAILY_PENDING, N.WEEKLY_SENT):
+                if f"'{k}'" in sql:
+                    if sql.startswith("DELETE"):
+                        st.pop(k, None)
+                    elif "DO NOTHING" not in sql or k not in st:
+                        st[k] = sql.split("to_jsonb('")[1][:10]
+            return []
+    db = Db()
+    d16, d18 = date(2026, 12, 16), date(2026, 12, 18)
+    assert N.daily_days(db, d16) == 1
+    N._set_date(db, N.DAILY_PENDING, d16, keep=True)
+    N._set_date(db, N.DAILY_PENDING, date(2026, 12, 17), keep=True)   # 첫 막힌 날 유지
+    assert st[N.DAILY_PENDING] == "2026-12-16" and N.daily_days(db, d18) == 3 and N.daily_days(db, date(2027, 1, 30)) == 7
+    # 주간: 목요일 아님, 금·토 아직 안 보냈으면 보냄, 금요일에 보냈으면 토·일엔 안 보냄, 다음 주 금요일엔 다시
+    assert not N.weekly_due(db, date(2026, 12, 17))
+    assert N.weekly_due(db, d18) and N.weekly_due(db, date(2026, 12, 19))
+    N._set_date(db, N.WEEKLY_SENT, d18)
+    assert not N.weekly_due(db, date(2026, 12, 19)) and not N.weekly_due(db, date(2026, 12, 20)) and N.weekly_due(db, date(2026, 12, 25))
+    # main: 막히면 남기고, 보내면 지움 — 막힌 날부터 기간이 넓어짐
+    st.clear()
+    days = []
+    for k, v in {"daily": lambda d, o, a, n: days.append(n) or "x", "connect": lambda b: db}.items():
+        monkeypatch.setattr(N, k, v)
+    monkeypatch.setattr(N.T, "send", lambda d, t, force=False: "quiet")
+    assert N.main(["daily"]) == 0 and N.DAILY_PENDING in st
+    monkeypatch.setattr(N.T, "send", lambda d, t, force=False: "sent")
+    assert N.main(["daily"]) == 0 and N.DAILY_PENDING not in st and days == [1, 1]

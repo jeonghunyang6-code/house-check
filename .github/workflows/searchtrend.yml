@@ -4,7 +4,7 @@ name: searchtrend
 
 on:
   schedule:
-    - cron: "13 20 2 * *"   # 매달 3일 05:13 KST
+    - cron: "13 20 2,3 * *"   # 매달 3·4일 05:13 KST. 4일은 3일에 못 다 받은 단지만(이번 달 받은 단지는 건너뜀)
   workflow_dispatch:
     inputs:
       limit:
@@ -36,4 +36,4 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           HC_DB_BACKEND: psql
           PYTHONUNBUFFERED: "1"
-        run: python -m jobs.searchtrend --limit "${{ inputs.limit || '2000' }}"
+        run: python -m jobs.searchtrend --limit "${{ inputs.limit || '2000' }}" --minutes 50   # 작업 제한 60분 안에 멈춤(11·12월 취소됨)

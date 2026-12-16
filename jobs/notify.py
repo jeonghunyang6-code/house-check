@@ -252,9 +252,9 @@ def apt_only(db: Db, apt_out: list) -> str | None:
     return "\n".join(apt_lines(ap, watch(db), my_area(db), datetime.now(KST).date(), apt_regions(db)) + ([f"\n{url}"] if url else []))
 
 
-def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None) -> str | None:
+def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None, days: int = 1) -> str | None:
     seqs = watch(db)
-    rows, mb, rd = deals(db, seqs, 1), db_mb(db), redev_changes(db, seqs)
+    rows, mb, rd = deals(db, seqs, days), db_mb(db), redev_changes(db, seqs)
     ap, ap_hs = apt_new(db)
     if apt_out is not None:
         apt_out.extend(ap_hs)
@@ -637,9 +637,45 @@ def weekly(db: Db, save: bool = True) -> str:
     return "\n".join(out)
 
 
+# 2026-12-16 점검: GitHub 예약이 12월에 12~18시간씩 밀려 수집이 밤늦게 끝나면 알림이 조용한 시간(22~07시)에 막힘.
+#   매일 알림 = '오늘 처음 본 거래'라 다음 날엔 빠졌다 → 막힌 날(DAILY_PENDING)부터 다시 모아 보냄.
+#   주간 요약 = 금요일 수집 뒤에만이라 밀려서 토요일에 돌면 빠졌다 → 금~일 중 이번 주에 아직 안 보냈으면 보냄(WEEKLY_SENT).
+DAILY_PENDING = "tg_daily_pending"   # user_state: 매일 알림이 막힌 첫날(KST)
+WEEKLY_SENT = "tg_weekly_sent"       # user_state: 주간 요약을 마지막으로 보낸 날(KST)
+
+
+def _state_date(db: Db, k: str) -> date | None:
+    got = select(db, f"SELECT v #>> '{{}}' AS v FROM user_state WHERE k = {lit(k)}")
+    v = (got[0].get("v") if got else None) or ""
+    try:
+        return date.fromisoformat(v)
+    except ValueError:
+        return None
+
+
+def _set_date(db: Db, k: str, d: date, keep: bool = False) -> None:
+    db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(k)}, to_jsonb({lit(d.isoformat())}::text)) ON CONFLICT (k) DO "
+             + ("NOTHING;" if keep else "UPDATE SET v = EXCLUDED.v, updated_at = now();"))
+
+
+def daily_days(db: Db, today: date) -> int:
+    """매일 알림 거래 기간(일). 막힌 날이 있으면 그날부터(최대 7일)."""
+    p = _state_date(db, DAILY_PENDING)
+    return min(7, (today - p).days + 1) if p and p < today else 1
+
+
+def weekly_due(db: Db, today: date) -> bool:
+    """금·토·일이고 이번 주 금요일부터 아직 주간 요약을 안 보냈으면."""
+    wd = today.weekday()
+    if wd < 4:
+        return False
+    last = _state_date(db, WEEKLY_SENT)
+    return not last or last < today - timedelta(days=wd - 4)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["daily", "weekly", "test", "ops", "flowask", "apt"])
+    ap.add_argument("mode", choices=["daily", "weekly", "weekly_due", "test", "ops", "flowask", "apt"])
     ap.add_argument("--db", choices=["api", "psql"])
     ap.add_argument("--dry", action="store_true", help="보내지 않고 글만 출력")
     a = ap.parse_args(argv)
@@ -652,13 +688,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         ops_at: list = []
         apt_hs: list = []
-        text = {"daily": lambda d: daily(d, ops_at, apt_hs), "weekly": lambda d: weekly(d, save=not a.dry), "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask,
+        today = datetime.now(KST).date()
+        text = {"daily": lambda d: daily(d, ops_at, apt_hs, daily_days(d, today)), "weekly": lambda d: weekly(d, save=not a.dry),
+                "weekly_due": lambda d: weekly(d, save=not a.dry) if weekly_due(d, today) else None, "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask,
                 "apt": lambda d: apt_only(d, apt_hs)}[a.mode](db)
         if not text:
             print("  보낼 것 없음")
             if a.mode == "apt" and not a.dry:
                 mark_apt(db, apt_hs)
             if a.mode == "daily" and not a.dry:
+                db.query(f"DELETE FROM user_state WHERE k = {lit(DAILY_PENDING)};")   # 막힌 날부터 봤는데 알릴 게 없음
                 mark_redev(db)   # 관심 단지 근처 변화가 없으면 먼 구역 변화도 '알림 끝'
                 mark_ops(db, ops_at[0] if ops_at else None)
                 mark_apt(db, apt_hs)   # 알릴 공고가 없을 때만 여기 옴 — 임대·접수 끝난 것 '알림 끝'
@@ -668,6 +707,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         got = T.send(db, text, force=a.mode == 'test')
         print(f"  {a.mode}: {got} ({len(text)}자)")
+        if a.mode == "daily":
+            if got == "sent":
+                db.query(f"DELETE FROM user_state WHERE k = {lit(DAILY_PENDING)};")
+            elif got == "quiet":
+                _set_date(db, DAILY_PENDING, today, keep=True)   # 첫 막힌 날을 남김
+        if got == "sent" and a.mode in ("weekly", "weekly_due"):
+            _set_date(db, WEEKLY_SENT, today)
         if got == "sent" and a.mode == "flowask":
             db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(FLOWASK_SENT)}, to_jsonb({lit(datetime.now(KST).date().isoformat())}::text)) "
                      "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")

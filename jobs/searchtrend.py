@@ -33,7 +33,7 @@ def window(today: date) -> tuple[str, str]:
     return f"{sy}-{sm:02d}-01", date.fromordinal(end).isoformat()
 
 
-def run(db: Db, limit: int, today: date, call=call, retry_zero: bool = False) -> int:
+def run(db: Db, limit: int, today: date, call=call, retry_zero: bool = False, minutes: float = 0, clock=time.monotonic) -> int:
     cx = select(db, f"""SELECT c.apt_seq, c.apt_name, c.umd_name, k.kapt_name FROM complexes c JOIN kapt_complexes k ON k.kapt_code = c.kapt_code
 WHERE k.households >= {MIN_HH}
   AND c.apt_seq IN (SELECT DISTINCT apt_seq FROM deals WHERE contract_month >= to_char({lit(today)}::date - 365, 'YYYYMM'))
@@ -51,7 +51,11 @@ ORDER BY k.households DESC""")
                  + " ON CONFLICT (apt_seq) DO UPDATE SET keyword = EXCLUDED.keyword, months = EXCLUDED.months, n_months = EXCLUDED.n_months, "
                  "avg_ratio = EXCLUDED.avg_ratio, idx = EXCLUDED.idx, fetched_at = EXCLUDED.fetched_at;")
 
+    t0 = clock()
     for i in range(0, min(len(todo), limit * PER_CALL), PER_CALL):
+        if minutes and clock() - t0 > minutes * 60:   # 2026-12-16: 11·12월 모두 60분 제한에 걸려 '취소'(실패 알림) → 시간 안에 멈추고 남은 건 다음 날
+            print(f"  {minutes:.0f}분 지나 멈춤, 남은 {len(todo) - i}곳은 다음 실행에")
+            break
         chunk = todo[i:i + PER_CALL]
         try:
             save(chunk, index(call(body(start, end, list(chunk))), MONTHS))
@@ -89,10 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=2000, help="요청 수 (API HUB 월 50,000)")
     ap.add_argument("--retry-zero", action="store_true", help="지수가 거의 0 인 단지만 새 검색어 규칙으로 다시")
+    ap.add_argument("--minutes", type=float, default=0, help="이 시간(분)이 지나면 멈춤(남은 단지는 다음 실행). 0 = 끝까지")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
-    try:
-        return run(connect(a.db), a.limit, datetime.now(KST).date(), retry_zero=a.retry_zero)
+    try:   # psql 하나를 계속(2026-12-16: 묶음마다 새 접속이 느리고 풀러 한도도 채움)
+        return run(connect(a.db, keep=True), a.limit, datetime.now(KST).date(), retry_zero=a.retry_zero, minutes=a.minutes)
     except DbError as e:
         print(f"[searchtrend] 실패: {e}", file=sys.stderr)
         return 1

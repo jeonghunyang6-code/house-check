@@ -47,4 +47,5 @@ jobs:
           if [ -z "$MODE" ]; then MODE=daily; fi
           python -m jobs.notify "$MODE"
           # 2026-11-17 사용자: 금요일 주간 요약은 예약(19:07)이 밀려 토요일 새벽에 온 적이 있어, 금요일 수집이 끝나면 매일 알림 바로 뒤에 보냄
-          if [ "${{ github.event_name }}" = "workflow_run" ] && [ "$(TZ=Asia/Seoul date +%u)" = 5 ]; then python -m jobs.notify weekly; fi
+          # 2026-12-16: 수집 자체가 12~18시간 밀려 토요일에 돌거나 조용한 시간에 막히면 빠짐 → 금~일 중 이번 주 아직 안 보냈으면 보냄(weekly_due)
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then python -m jobs.notify weekly_due; fi
