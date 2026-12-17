@@ -41,8 +41,20 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
     if not (token and repo and branch):
         return None
     q = urllib.parse.urlencode({"status": "failure", "branch": branch, "created": ">" + since.strftime("%Y-%m-%dT%H:%M:%SZ"), "per_page": 50})
+    # 2026-12-17 사용자 '오늘도 오류 메시지': 전날 고치면서 다시 돌려 성공한 정비구역 실패가 다음 날 알림에 나옴 →
+    #   같은 작업이 실패 뒤에 성공했으면(이미 해결) 빼고, 아직 안 풀린 실패만 알린다
+    ok: dict[str, datetime] = {}
+    try:
+        qs = urllib.parse.urlencode({"status": "success", "branch": branch, "created": ">" + since.strftime("%Y-%m-%dT%H:%M:%SZ"), "per_page": 100})
+        for run in _get(f"/repos/{repo}/actions/runs?{qs}", token, opener).get("workflow_runs", []):
+            t = datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
+            ok[run.get("name", "")] = max(ok.get(run.get("name", ""), t), t)
+    except OpsError:
+        pass   # 성공 목록을 못 받으면 실패를 다 알린다(놓치는 것보다 낫다)
     out = []
     for run in _get(f"/repos/{repo}/actions/runs?{q}", token, opener).get("workflow_runs", []):
+        if run.get("name", "") in ok and ok[run.get("name", "")] > datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")):
+            continue
         step = ""
         try:
             for job in _get(f"/repos/{repo}/actions/runs/{run['id']}/jobs", token, opener).get("jobs", []):
