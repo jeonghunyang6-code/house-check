@@ -1006,7 +1006,9 @@ const PSHORT = { '2026-10-01|세금': '조정지역 일시적 2주택 처분 3�
   '2025-09-08|대출': '9·7 규제지역 LTV 40%·전세대출 2억', '2025-07-01|대출': '스트레스 DSR 3단계', '2025-06-28|대출': '6·27 수도권 주담대 6억 한도', '2025-03-24|토허': '강남3구·용산 토허제', '2025-02-13|토허': '잠실·삼성·대치·청담 토허 해제',
   '2026-04-01|대출': '다주택자 주담대 만기연장 제한', '2026-06-30|대출': '수도권 스트레스 금리 3% 유지', '2026-07-15|대출': 'DSR 소득 산정 변경(27년 1월)',
   '2026-08-13|대출': '비거주 1주택자 전세보증 제한', '2026-12-10|대출': '고위험 주담대 은행 자본규제', '2025-12-30|세금': '생애최초 취득세 감면 28년 말까지',
-  '2026-08-26|세금': '지방세 개편안: 청년 생애최초 300만' };
+  '2026-08-26|세금': '지방세 개편안: 청년 생애최초 300만', '2026-12-18|토허': '서울·경기 12곳 토허 6개월 연장', '2022-11-14|규제지역': '서울·과천 등 외 규제지역 해제' };
+// 짧은 이름이 없으면 첫 쉼표·괄호·쌍점 앞까지, 그래도 길면 22자(2026-12-18 사용자: 한 건만 제목이 본문처럼 길었음)
+const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' + p[1]]; const t = p[2].split(/[:(,]/)[0].trim(); return t.length > 24 ? t.slice(0, 22) + '…' : t; };
 /* 시장 탭 A안(2026-11-21 사용자): 매일 볼 3개(요약·오늘 볼 것·핵심 신호) 아래는 '시장 자세히' 탭 하나만 펼침. 고른 탭은 이 기기에 기억 */
 (function marketTabs() {
   const pick = (v) => { $$('#mSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $$('#mBox .mpane').forEach(p => { p.hidden = p.dataset.p !== v; }); };
@@ -1089,7 +1091,7 @@ const PSHORT = { '2026-10-01|세금': '조정지역 일시적 2주택 처분 3�
       const d = pre != null && post != null ? post - pre : null, cl = d == null ? 'muted' : d <= -0.02 ? 'dn' : d >= 0.02 ? 'up' : 'muted';
       const wk = Math.floor((new Date(D.asof).getTime() - t) / (7 * 864e5)), ing = wk < 8 ? ` <span class="pill warn" style="font-size:11px;padding:0 6px;margin-left:2px;white-space:nowrap">집계 중 ${Math.max(wk, 0)}/8주</span>` : '';   // 발표 뒤 8주가 안 찼으면(2026-11-02 사용자)
       const eff = pre == null || post == null ? '<span class="muted">–</span>' : `<span class="num">${sgn(pre, 2)}</span><span class="${cl}" style="font-weight:700">${d <= -0.02 ? ' ▼ ' : d >= 0.02 ? ' ▲ ' : ' → '}</span><span class="num ${cl}" style="font-weight:700">${sgn(post, 2)}</span>`;
-      return `<div class="pol" tabindex="0" role="button" aria-expanded="false" style="border-left-color:${KC[p[1]] || 'var(--c3)'}"><div class="pt"><b>${PSHORT[p[0] + '|' + p[1]] || p[2].split(':')[0]}${p[3] === 'auto' ? ' <span class="pill none" style="font-size:11px;padding:0 6px">자동</span>' : ''}</b><span class="muted num">${dt(p[0])} · ${p[1]}${ing}</span></div><div class="pe">${eff}</div><div class="full">${p[2]}</div></div>`;
+      return `<div class="pol" tabindex="0" role="button" aria-expanded="false" style="border-left-color:${KC[p[1]] || 'var(--c3)'}"><div class="pt"><b>${pShort(p)}${p[3] === 'auto' ? ' <span class="pill none" style="font-size:11px;padding:0 6px">자동</span>' : ''}</b><span class="muted num">${dt(p[0])} · ${p[1]}${ing}</span></div><div class="pe">${eff}</div><div class="full">${p[2]}</div></div>`;
     }).join('');
     [...$('#polList').children].forEach(e => { const f = () => { e.classList.toggle('open'); e.setAttribute('aria-expanded', e.classList.contains('open')); }; e.addEventListener('click', f); e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } }); });
     $('#polMore').hidden = shown >= P.length;

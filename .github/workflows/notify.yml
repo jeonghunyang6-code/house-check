@@ -24,6 +24,8 @@ concurrency:
 jobs:
   notify:
     # 수집이 실패해도 돈다: 그 실패를 알려야 하므로(2026-10-27). 실거래 알림은 들어온 만큼만
+    # 2026-12-18: 취소된 수집은 건너뜀 — 같은 날 다시 받기 예약이 할 일 없으면 스스로 취소한다(같은 거래를 두 번 알리지 않게)
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
