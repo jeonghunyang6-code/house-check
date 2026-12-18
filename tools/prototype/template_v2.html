@@ -49,7 +49,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
 .card h2 { font-size: 16px; margin: 0; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .card h2 small { font-size: 12px; font-weight: 400; color: var(--ink-3); }
-.lead { font-size: 18px; font-weight: 600; line-height: 1.45; margin: 0; text-wrap: pretty; }
+.lead { font-size: 18px; font-weight: 600; line-height: 1.45; margin: 0; text-wrap: pretty; word-break: keep-all; }
 .lead b { color: var(--accent); }
 p { margin: 0; }
 .muted { color: var(--ink-3); font-size: 13px; }
@@ -67,6 +67,17 @@ p { margin: 0; }
 .sig .s { border-radius: 12px; padding: 12px; background: var(--sunk); display: grid; gap: 8px; align-content: start; min-width: 0; }
 .sig .hd { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .sig .hd b { font-size: 15px; }
+.sig .s.wide { grid-column: 1 / -1; }
+.sig .s.wide .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; row-gap: 8px; }
+.pt { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pt th { font-size: 11.5px; font-weight: 500; color: var(--ink-3); text-align: right; padding: 0 0 4px; }
+.pt th:first-child, .pt td:first-child { text-align: left; color: var(--ink-2); font-weight: 500; }
+.pt td { text-align: right; padding: 5px 0; font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.pt td:first-child { font-size: 12.5px; }
+.pt td.up { color: var(--up2); } .pt td.dn { color: var(--dn2); }
+.pt tr.mine:first-child td, .pt tr.agg + tr.mine td { border-top: 1px solid var(--line); }
+.pt td:not(:first-child), .pt th:not(:first-child) { width: 25%; }
+.lead-s { margin: 6px 0 0; font-size: 13px; color: var(--ink-3); }
 .sig .mr { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
 .sig .mr span:last-child { font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .seg { display: inline-flex; background: var(--sunk); border-radius: 10px; padding: 3px; gap: 2px; }
@@ -353,7 +364,6 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .nm-lb { font-size: 12px; font-weight: 600; color: #15212b; background: rgba(255,255,255,.92); padding: 1px 5px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
 .nm-iw { background: #fff; color: #15212b; font-family: var(--font); font-size: 13px; line-height: 1.5; padding: 9px 11px; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.25); max-width: 240px; white-space: normal; }
 .fontchk { color: var(--ink-3); text-align: center; padding-block: 4px 12px; }
-.ph4 { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }   /* 시장국면 최근 4주 한 줄(2026-12-18, 시안 B) */
 </style>
 
 <div class="app" id="app">
@@ -367,7 +377,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>핵심 신호 <small>바뀌면 알림</small></h2>
         <div class="sig" id="sigs"></div>
         <div class="dotlegend"><span><i style="background:var(--good)"></i>안정</span><span><i style="background:var(--warn)"></i>주의</span><span><i style="background:var(--bad)"></i>경고</span><span><i style="border:1.5px solid var(--c3);box-sizing:border-box"></i>참고(기준 없음)</span></div>
-        <p class="src" style="margin:4px 0 0">1년 = 주간 지수 · 국면 판정은 월간 12개월 · 최근 4주 = 주간 지수 🔧</p>
+        <p class="src" style="margin:4px 0 0">시장국면 숫자 = 부동산원 주간 지수 변동(빨강 오름 · 파랑 내림) · 줄 아래 두 구 = 관심 단지가 많은 곳 · 국면 판정은 월간 12개월</p>
       </div>
       <div class="card" id="mBox">
         <h2>시장 자세히</h2>
@@ -824,28 +834,28 @@ $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('butt
 /* ───── ① 시장 ───── */
 $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // 날짜는 MM.DD 하나로(2026-12-07)
 (function headline() {
-  const b1 = S.b1_seoul || {}, b1c = S.b1_sudo || {}, hot = S.b5_low_highs || {};
-  const hotTxt = hot.state === '과열' ? '과열 신호가 켜졌습니다' : hot.state === '주의' ? '과열 주의 단계입니다' : '과열은 아직 아닙니다';
-  // 2026-12-11 사용자 ②: 화면의 '1년' 숫자는 아래 기간별 변동과 같은 주간 지수로(판정은 그대로 월간 12개월 b1). ⑦ 아래 칩 줄(수도권·하락 신호·주간 연속)은 핵심 신호·이번 주 가격과 겹쳐 뺌
-  const y1 = ((D.weekly.agg || {}).seoul || {}).yt;
-  $('#headline').innerHTML = `서울은 <b>${b1.state || '–'}</b>(1년 ${sgn(y1 != null ? y1 : +b1.value)}), ${hotTxt}.`;
+  /* 2026-12-18 사용자('1년으론 상승장인데 최근엔 조정'): 국면 판정(월간 12개월)은 그대로, 뒤에 최근 흐름을 붙임.
+     흐름 = 서울 주간 지수가 같은 방향으로 몇 주째 움직였는지(판정·알림에는 안 씀, 보이는 문장만) */
+  const b1 = S.b1_seoul || {}, hot = S.b5_low_highs || {}, A = (D.weekly.agg || {}).seoul || {};
+  const ph = b1.state || '–', y1 = A.yt != null ? A.yt : +b1.value;
+  const sw = (D.v2_wk || []).filter(r => r.cls_id === 50008).map(r => +r.v); let n = 0, dir = 0;
+  for (let i = sw.length - 1; i > 0; i--) { const d = Math.sign(sw[i] - sw[i - 1]); if (!d) break; if (!dir) dir = d; if (d !== dir) break; n++; }
+  const run = n >= 2 ? `최근 <b>${n}주째 ${dir < 0 ? '내리는' : '오르는'} 중</b>` : null;
+  const against = (ph === '상승장' && dir < 0) || (ph === '하락장' && dir > 0);
+  const tail = run ? (against ? `이지만, ${run}이에요.` : `이고, ${run}이에요.`) : '이에요.';
+  const hotTxt = hot.state === '과열' ? '과열 신호 켜짐' : hot.state === '주의' ? '과열 주의' : '과열은 아직 아님';
+  $('#headline').innerHTML = `서울은 <b>${ph}</b>${tail}<span class="lead-s" style="display:block">1년 ${sgn(y1)} · 3개월 ${sgn(A.qt)} · ${hotTxt}</span>`;
 })();
 
+/* 시장국면 표 한 줄: o = {mt 4주, qt 13주, yt 52주}(부동산원 주간 지수 %). 3개월 = 책의 '단기', 1년 = '추세'(📖 p.136) */
+function ptRow(nm, o, cls) {
+  const c = (x) => x == null ? '<td>–</td>' : `<td class="${x > 0 ? 'up' : x < 0 ? 'dn' : ''}">${sgn(+x, 2)}</td>`;
+  return `<tr class="${cls}"><td>${nm}</td>${c((o || {}).mt)}${c((o || {}).qt)}${c((o || {}).yt)}</tr>`;
+}
 (function signals() {
   const v = (k) => S[k] && S[k].value != null ? +S[k].value : null;
   const wy = (a) => { const o = ((D.weekly || {}).agg || {})[a]; return o && o.yt != null ? +o.yt : null; };   // ② 1년 = 주간 지수(기간별 변동·강동구 줄과 같은 기준)
-
   const st = (k) => (S[k] || {}).state;
-  /* 단기 흐름(2026-12-18 사용자: '1년으론 상승장인데 최근엔 조정'): 국면(12개월)은 그대로 두고, 서울 주간 지수 최근 🔧 4주가
-     국면과 반대면 국면 이름 뒤에 '· 조정'(하락장이면 '· 반등'). 📖 단기 = 3개월(p.136)보다 짧게 잡은 이유: 초기 조정을 일찍 보이려고. 판정·알림에는 안 씀 */
-  const w4 = (a) => { const o = ((D.weekly || {}).agg || {})[a]; return o && o.mt != null ? +o.mt : null; };
-  const SA = (() => { const m = w4('seoul'), ph = st('b1_seoul'); if (m == null) return null;
-    const sw = (D.v2_wk || []).filter(r => r.cls_id === 50008).map(r => +r.v); let n = 0, dir = 0;
-    for (let i = sw.length - 1; i > 0; i--) { const d = Math.sign(sw[i] - sw[i - 1]); if (!d) break; if (!dir) dir = d; if (d !== dir) break; n++; }
-    if (ph === '상승장' && m < 0) return { lbl: '조정', m, n: dir < 0 ? n : 0, w: '하락' };
-    if (ph === '하락장' && m > 0) return { lbl: '반등', m, n: dir > 0 ? n : 0, w: '상승' };
-    return null; })();
-  const SAV = 'B';   // 시안 A: 국면 이름 뒤 / B: 칸 아래 회색 한 줄
   const last = (k) => { const x = (D.macro || {})[k] || []; return x.length ? x[x.length - 1][1] : null; };
   const pc = (x, d = 1) => x == null ? '–' : (x > 0 ? '+' : '') + x.toFixed(d) + '%';
   const PH = { '상승장': 'warn', '하락장': 'bad', '보합장': 'good', '일시 반등': 'warn', '일시 조정': 'warn' };
@@ -855,9 +865,8 @@ $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // �
   const yes = (k) => st(k) === '충족' ? 'bad' : st(k) ? 'good' : 'ref';
   // [제목, 결과 pill, [[이름, 값, 색]]] — 색: good 안정 / warn 주의 / bad 경고 / ref 기준 없는 참고
   const cards = [
-    ['시장국면', `<span class="pill ${PH[st('b1_seoul')] || 'none'}"${SA ? ` title="서울 주간 지수 최근 4주 ${pc(SA.m, 2)}"` : ''}>${st('b1_seoul') || '–'}${SA && SAV === 'A' ? ` · ${SA.lbl}` : ''}</span>`,
-      [['서울', pc(wy('seoul') ?? v('b1_seoul'), 2), PH[st('b1_seoul')] || 'ref'], ['수도권', pc(wy('sudo') ?? v('b1_sudo'), 2), PH[st('b1_sudo')] || 'ref']],
-      '', SA && SAV === 'B' ? `<div class="ph4">최근 4주 서울 ${pc(SA.m, 2)}${SA.n ? ` · ${SA.n}주째 ${SA.w}` : ''}</div>` : ''],
+    ['시장국면', `<span class="pill ${PH[st('b1_seoul')] || 'none'}">${st('b1_seoul') || '–'}</span>`,
+      `<table class="pt"><thead><tr><th></th><th>4주</th><th>3개월</th><th>1년</th></tr></thead><tbody id="phB">${[['서울', 'seoul'], ['수도권', 'sudo']].map(([nm, a]) => ptRow(nm, ((D.weekly || {}).agg || {})[a], 'agg')).join('')}</tbody></table>`, 1],
     ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span>`,
       [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['하위 신고가', (low ?? 0).toFixed(1) + '%', low >= 25 ? 'bad' : low >= 10 ? 'warn' : 'good'],
        ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'],
@@ -867,9 +876,11 @@ $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // �
        ['실업률', (v('b4_unemployment') ?? 0).toFixed(1) + '%', yes('b4_unemployment')]]],
     ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span>`,
       [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['주담대', rate == null ? '–' : rate.toFixed(2) + '%', rateC],
-       ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'], ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']]],
+       ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'], ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']], 1],
   ];
-  $('#sigs').innerHTML = cards.map(([t, pill, rows, sub, foot]) => `<div class="s"><div class="hd"><b>${t}</b>${pill}</div>${sub || ''}${rows.map(([k, x, c]) => `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('')}${foot ? `<div id="phFoot">${foot}</div>` : ''}</div>`).join('');
+  // [제목, pill, 줄 또는 표 HTML, 넓게(2칸)] — 2026-12-18 구조 개편: 시장국면·거시는 한 줄 전체, 과열·하락은 나란히
+  const mr = (rows) => rows.map(([k, x, c]) => `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('');
+  $('#sigs').innerHTML = cards.map(([t, pill, rows, wide]) => `<div class="s${wide ? ' wide' : ''}"><div class="hd"><b>${t}</b>${pill}</div>${typeof rows === 'string' ? rows : wide ? `<div class="rows">${mr(rows)}</div>` : mr(rows)}</div>`).join('');
 })();
 
 /* 지도 글씨 위치: 무게중심 대신 경계에서 가장 먼 안쪽 점(경계·바깥에 글씨가 걸리지 않게) */
@@ -3249,11 +3260,11 @@ function drawRentP() {
     + `</table><p class="muted" style="margin:4px 0 0;font-size:12px">압력 = 새 전세↓·전세값↑ · 순위: 수도권 ${yr.length}곳 중 · ←1년 전</p></div>`;
 }
 function drawSigMine() {
-  const box = $('#sigs .s'), W = D.weekly; if (!box || !W || !W.v) return;
-  let el = $('#sigMine'); if (!el) { const ft = $('#phFoot'); (ft || box).insertAdjacentHTML(ft ? 'beforebegin' : 'beforeend', '<div id="sigMine" style="display:contents"></div>'); el = $('#sigMine'); }
+  const tb = $('#phB'), W = D.weekly; if (!tb || !W || !W.v) return;
+  tb.querySelectorAll('tr.mine').forEach(r => r.remove());
   const cnt = {}; [...watch].forEach(s => { const rc = infoOf(s)[1] || (main(s) || {}).rc; if (rc && W.v[rc] && W.v[rc].yt != null) cnt[rc] = (cnt[rc] || 0) + 1; });
   const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2);
-  el.innerHTML = top.map(rc => { const y = W.v[rc].yt; return `<div class="mr"><span class="lb"><i class="ref"></i>${rn(rc)}</span><span>${sgn(y, 2)}</span></div>`; }).join('');
+  tb.insertAdjacentHTML('beforeend', top.map(rc => ptRow(rn(rc), W.v[rc], 'mine')).join(''));
 }
 /* 시장 자세히 '흐름'(2026-11-28 사용자 시안). FLOW = {top: [[이름, [1년 전, 건수], [3개월 전, 건수], [최근 3개월, 건수]]],
    gap: [[단지, [비교 단지], 3년 전, 1년 전, 지금]], cap: [[단지, 84㎡ 기준 시세, 천장]], buy: [[단지, seq, 고점, 지금]]}. 판정은 작가 숫자(③ 84 = 59)만 */
