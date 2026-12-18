@@ -598,6 +598,11 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div id="pWhenTab"></div>
         <p class="src">필요 현금 = 집값 − 대출(주담대+그 밖) + 부대비용 · 집값 = 마지막 저장 최저 호가(같은 평형), 없으면 기준 시세 · 돈은 찾기 탭 '내 예산' · 소득 40% 넘으면 대출 막힘</p>
       </div>
+      <div class="card" id="pCond">
+        <h2>살 때가 됐나 <small id="pCondSub">매수 조건표</small></h2>
+        <div id="pCondTab"></div>
+        <p class="src">가격·상환: 위 내 예산(필요한 만큼만 빌림, 그 밖 대출 포함) · 급매: 30일 안 기준 시세 −5% 이하 거래 2건 이상 🔧 · 거래: 월 세대수 0.5% 이상(📖 p.137) · 금리: 주담대 3~5% 심리 한계(▶ 금리상승의 후폭풍 2:19) · 상환 세후 50% 🔧 · 2~3개면 움직이기 🔧<br>송희구: 무주택자는 하락장을 기다리지 마라(F7)</p>
+      </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
         <div id="pTaxBody"></div>
@@ -1621,7 +1626,44 @@ function drawWhen() {
   $('#pWhenTab').innerHTML = rows.length ? `${head}<table class="per" style="margin-top:6px;width:100%">${th}${trs.slice(0, K).join('')}</table>`
     + (rows.length > K ? `<details class="more-f"><summary>나머지 ${rows.length - K}곳</summary><table class="per">${th}${trs.slice(K).join('')}</table></details>` : '')
     : '<p class="muted">관심 단지(♡)에 기준 시세가 있어야 계산해요.</p>';
+  drawCond();   // 매수 조건표도 같은 예산·관심 단지
 }
+/* 매수 조건표(2026-12-18 사용자 '조건표'): 관심 단지마다 5조건, 2~3개 맞으면 움직이기 🔧.
+   가격·상환은 내 예산, 거래 V5(p.137), 금리 R3(영상 2:19). 시장 전체 거래량(V1)·기준금리(R2)는 작가가 방향 지표로 안 봐서 뺌 */
+let condSel = null;
+function drawCond() {
+  const num = (id) => +String($('#' + id).value).replace(/,/g, '') || 0;
+  const inc = num('b_income'), rate = num('b_rate'), yrs = Math.max(1, num('b_years'));
+  const other = num('b_other'), oPay = Calc.other(other, num('b_orate'), num('b_oyears'), $('#b_orep').value)[0];
+  const B = budgetIn(), cap = budget.price, mr = ((D.macro || {}).mortgage_rate || []).slice(-1)[0];
+  const t1 = new Date(D.asof).getTime(), dd = (x) => new Date(`20${x.slice(0, 2)}-${x.slice(2, 4)}-${x.slice(4)}`).getTime();
+  $('#pCondSub').textContent = `매수 조건표 · ${AREA}㎡`;
+  const rows = [...watch].map(s => {
+    const r = areaRow(s), ag = r ? r.ag : +AREA, lo = lowAsk(s), ref = cxRef(s), p = lo || ref; if (!p) return null;
+    const d30 = (DEALS[s] || []).filter(x => Math.abs(x[2] - ag) <= 1 && !x[5] && t1 - dd(x[1]) <= 30 * 864e5);
+    const cheap = ref ? d30.filter(x => x[4] <= ref * 0.95).length : 0, tv = (sigList(s) || [])[1] || ['', 'none', '–'];
+    const ln = Math.min(B.mort(p), Math.max(0, p + Calc.costs(p) - B.seed - other)), mp = Calc.payment(ln * 10000, rate, yrs) / 10000 + oPay, sh = inc ? mp / inc * 100 : null;
+    const C = [
+      ['가격', !!cap && p <= cap, `${lo ? '최저 호가' : '시세'} ${eok(p)} · 내 상한 ${cap ? eok(cap) : '–'}`],
+      ['급매', cheap >= 2, `30일 거래 ${d30.length}건 중 시세 −5% 이하 ${cheap}건`],
+      ['거래', tv[1] === 'good', tv[1] === 'none' ? '자료 없음' : `${tv[2]} (세대수 0.5% 이상)`],
+      ['금리', !!mr && mr[1] <= 5, mr ? `주담대 평균 ${(+mr[1]).toFixed(2)}% (5% 이하)` : '자료 없음'],
+      ['상환', sh != null && sh <= 50, sh == null ? '소득 없음' : `필요한 대출 ${eok(ln)} → 월 ${man(mp)} · 세후의 ${Math.round(sh)}%`]];
+    return { s, nm: cxName(s).replace(/아파트$/, ''), C, n: C.filter(c => c[1]).length };
+  }).filter(Boolean).sort((a, b) => b.n - a.n);
+  if (!rows.length) { $('#pCondTab').innerHTML = '<p class="muted">관심 단지(♡)에 기준 시세가 있어야 계산해요.</p>'; return; }
+  const sel = rows.find(r => r.s === condSel) || rows[0], go3 = rows.filter(r => r.n >= 3).length;
+  const short = (t) => t.length > 7 ? t.slice(0, 7) + '…' : t;
+  const tr = (r) => `<tr data-cond="${escA(r.s)}" style="cursor:pointer${r === sel ? ';background:color-mix(in srgb, var(--acc) 7%, transparent)' : ''}"><td>${escA(short(r.nm))}</td><td><span class="sigmini" style="margin:0">${r.C.map(c => `<i class="sig-${c[1] ? 'good' : 'none'}">${c[0]}</i>`).join('')}</span></td><td><b${r.n >= 3 ? ' style="color:var(--good)"' : ''}>${r.n}/5</b></td></tr>`;
+  const th = '<tr><th>관심 단지</th><th>조건</th><th style="white-space:nowrap">충족</th></tr>', K = 5;
+  $('#pCondTab').innerHTML = `<p style="margin:10px 0 0;font-size:14.5px">${go3 ? `<b style="color:var(--good)">${go3}곳</b>이 조건 3개 이상 — 움직일 때` : `3개 이상 맞는 곳 없음 · 가장 가까운 곳 <b>${escA(short(rows[0].nm))}</b> ${rows[0].n}/5`}</p>`
+    + '<p class="muted" style="margin:4px 0 0;font-size:12px">5개 중 2~3개 맞으면 움직이기 🔧</p>'
+    + `<table class="per" style="width:100%;margin-top:10px">${th}${rows.slice(0, K).map(tr).join('')}</table>`
+    + (rows.length > K ? `<details class="more-f"${rows.indexOf(sel) >= K ? ' open' : ''}><summary>나머지 ${rows.length - K}곳</summary><table class="per" style="width:100%">${th}${rows.slice(K).map(tr).join('')}</table></details>` : '')
+    + `<h3 style="margin:16px 0 0;font-size:14px">${escA(sel.nm)} <span class="muted" style="font-weight:400">· 단지 누르면 바뀜</span></h3>`
+    + `<div style="margin-top:6px">${sel.C.map(c => `<div style="display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)"><b style="width:16px;flex:none;color:var(--${c[1] ? 'good' : 'ink-3'})">${c[1] ? '✓' : '–'}</b><b style="width:34px;flex:none">${c[0]}</b><span class="muted" style="font-size:12.5px">${c[2]}</span></div>`).join('')}</div>`;
+}
+$('#pCondTab').addEventListener('click', (e) => { const t = e.target.closest('tr[data-cond]'); if (!t) return; condSel = t.dataset.cond; drawCond(); });
 $('#pSave').value = (store.get('v2-plan', {}) || {}).save ?? 250;
 { const R = ['why', 'hold', 'wait', 'move'], cur = (store.get('v2-plan', {}) || {}).resp || {};   // F9 대응 원칙(v2-plan.resp, 서버 저장)
   const show = (c) => { $('#respSrc').textContent = c.at ? `${c.at} 적음` : '송희구: 적어 두고 나중에 비교'; };
