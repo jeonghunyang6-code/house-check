@@ -909,11 +909,14 @@ function signals() {
      생활권(위례 등)은 주간 지수가 없어 서울 기준. 구별 3주째 기준은 서울 백테스트값 🔧 */
   let reg = store.get('v2-mkreg'); if (!MK_OPTS.some(o => o[0] === reg) || /^Z/.test(reg) || !mkSeries(reg).pts.length) reg = 'seoul';
   const rnm = MK_OPTS.find(o => o[0] === reg)[1], zsel = /^Z/.test(store.get('v2-mkreg') || '') && MK_OPTS.some(o => o[0] === store.get('v2-mkreg'));
-  const se = ['11680', '11650', '11710', '11740'].includes(reg), supK = se ? '동남권' : '서울';
+  /* 매수심리 = KB 매수우위지수 4주 전보다 낮음(2026-12-18 사용자 'KB로'. 백테스트: 부동산원 수급<100 은 내림세 3주째면 거의 늘 켜져 효과 없음 34/97,
+     KB 4주 하락 38/87·금리↑ 32/33 — indicators.md B1 줄 🔧). 구는 한강 이남 11개 구 = KB 강남11개구, 나머지 서울 구 = 강북14개구, 그 밖은 서울 */
+  const GN11 = ['11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '11470'];
+  const kbK = reg === 'seoul' || !/^11/.test(reg) ? '서울' : GN11.includes(reg) ? '강남11개구' : '강북14개구', kbN = { '서울': 'KB 서울', '강남11개구': 'KB 강남', '강북14개구': 'KB 강북' }[kbK];
   const sw = mkSeries(reg).pts.map(p => +p[1]), c4 = sw.map((x, i) => i >= 4 ? (x / sw[i - 4] - 1) * 100 : null);
   const runOf = (sg) => { let n = 0; for (let i = c4.length - 1; i >= 4 && Math.sign(c4[i]) === sg; i--) n++; return n; };
   const WV = (D.weekly || {}).v || {}, med = (a) => { a = a.filter(x => x != null).sort((p, q) => p - q); return a.length ? (a.length % 2 ? a[a.length >> 1] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
-  const supL = ((D.v2_supply || {})[supK] || []).slice(-1)[0], sup = supL ? supL[1] : null, a4s = st('a4_quick_sale'), a4v = v('a4_quick_sale');
+  const kbS = (D.v2_kbbuy || {})[kbK] || [], kbL = kbS[kbS.length - 1], kbP = kbS[kbS.length - 5], kbDn = !!(kbL && kbP && kbL[1] < kbP[1]), a4s = st('a4_quick_sale'), a4v = v('a4_quick_sale');
   // 어느 칸을 보일지: 월간 국면(5~14개월 늦음) 대신 서울 13주(3개월) 변동 부호 🔧 — 2026-12-18 사용자 '한계가 너무 큼'.
   // 백테스트 2012~2026: 2022-01 고점 → 2022-03 반등 칸으로, 2023-05 바닥 → 2023-07 하락 칸으로(약 2개월). 13주 부호가 바뀐 건 15번
   const c13 = sw.length > 13 ? (sw[sw.length - 1] / sw[sw.length - 14] - 1) * 100 : null;
@@ -922,7 +925,7 @@ function signals() {
       return ['반등 전환', [['상급지 4주', pc(up, 2), up > 0], [`${rnm} 오름세`, n ? `${n}주째` : '없음', n >= 3], [reg === 'seoul' ? '급매 비중' : '서울 급매', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '감소']],
         ['대세 하락', `${met}/3`, met >= 2 ? 'bad' : 'good']]; })()
     : (() => { const n = runOf(-1);
-      return ['하락 전환', [[`${rnm} 내림세`, n ? `${n}주째` : '없음', n >= 3], [se ? '동남권 심리' : '매수심리', sup == null ? '–' : sup.toFixed(1), sup != null && sup < 100], [reg === 'seoul' ? '급매 비중' : '서울 급매', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '증가']], null]; })();
+      return ['하락 전환', [[`${rnm} 내림세`, n ? `${n}주째` : '없음', n >= 3], [kbN, kbL && kbP ? `${kbP[1].toFixed(0)}→${kbL[1].toFixed(0)}` : '–', kbDn], [reg === 'seoul' ? '급매 비중' : '서울 급매', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '증가']], null]; })();
   const trOn = TR[1].filter(r => r[2]).length;
   // 2026-12-18 시안 J: 신호마다 따로 상자(위 큰 그래프 상자와 같은 모양) — [제목, pill, 큰 숫자, 설명, 색, 줄들, 아래 설명]
   const W2 = (c) => ({ good: '안정', warn: '주의', bad: '경고' })[c];
@@ -940,7 +943,7 @@ function signals() {
       [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'], ...outer], ''],
     [TR[0], `<span class="pill ${trC}">${trW}</span><small>${rnm}</small>`, `${trOn}/3`, '3개 중 켜진 수', trOn ? (falling ? 'acc' : trOn >= 2 ? 'bad' : 'warn') : 'good',
       [...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']), ...(TR[2] ? [TR[2]] : [])],
-      (zsel ? '생활권은 주간 지수가 없어 서울 기준 · ' : '') + (falling ? `${rnm} 3개월 ${pc(c13, 2)}로 내리는 중이라 반등을 봐요 · 오름세 3주째부터 켜짐` : `${rnm} 3개월 ${pc(c13, 2)}로 오르는 중이라 꺾임을 봐요 · 내림세 3주째부터, 매수심리 100 아래면 켜짐`) + (reg === 'seoul' ? '' : ' · 급매 비중은 거래가 적어 서울 값') + (falling ? '' : ` · 금리 트리거 ${trig ? '켜짐' : '꺼짐'}(거시지표)`)],
+      (zsel ? '생활권은 주간 지수가 없어 서울 기준 · ' : '') + (falling ? `${rnm} 3개월 ${pc(c13, 2)}로 내리는 중이라 반등을 봐요 · 오름세 3주째부터 켜짐` : `${rnm} 3개월 ${pc(c13, 2)}로 오르는 중이라 꺾임을 봐요 · 내림세 3주째부터, KB 매수심리는 4주 전보다 낮으면 켜짐`) + (reg === 'seoul' ? '' : ' · 급매 비중은 거래가 적어 서울 값') + (falling ? '' : ` · 금리 트리거 ${trig ? '켜짐' : '꺼짐'}(거시지표)`)],
     ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span><small>전국</small>`, rate == null ? '–' : rate.toFixed(2) + '%', '주담대 금리 · 5% 넘으면 부담', rateC === 'ref' ? '' : rateC,
       [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'],
        ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good'],
