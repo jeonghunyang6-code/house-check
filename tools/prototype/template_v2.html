@@ -906,7 +906,10 @@ $('#mkReg').addEventListener('click', (e) => { const b = e.target.closest('butto
   const runOf = (sg) => { let n = 0; for (let i = c4.length - 1; i >= 4 && Math.sign(c4[i]) === sg; i--) n++; return n; };
   const WV = (D.weekly || {}).v || {}, med = (a) => { a = a.filter(x => x != null).sort((p, q) => p - q); return a.length ? (a.length % 2 ? a[a.length >> 1] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
   const supL = ((D.v2_supply || {})['서울'] || []).slice(-1)[0], sup = supL ? supL[1] : null, a4s = st('a4_quick_sale'), a4v = v('a4_quick_sale');
-  const falling = ['하락장', '일시 조정'].includes(st('b1_seoul'));
+  // 어느 칸을 보일지: 월간 국면(5~14개월 늦음) 대신 서울 13주(3개월) 변동 부호 🔧 — 2026-12-18 사용자 '한계가 너무 큼'.
+  // 백테스트 2012~2026: 2022-01 고점 → 2022-03 반등 칸으로, 2023-05 바닥 → 2023-07 하락 칸으로(약 2개월). 13주 부호가 바뀐 건 15번
+  const c13 = sw.length > 13 ? (sw[sw.length - 1] / sw[sw.length - 14] - 1) * 100 : null;
+  const falling = c13 != null ? c13 < 0 : ['하락장', '일시 조정'].includes(st('b1_seoul'));
   const TR = falling ? (() => { const up = med(['11680', '11650', '11710'].map(rc => (WV[rc] || {}).mt)), n = runOf(1);
       return ['반등 전환', [['상급지 4주', pc(up, 2), up > 0], ['서울 오름세', n ? `${n}주째` : '없음', n >= 3], ['급매 비중', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '감소']],
         ['대세 하락', `${met}/3`, met >= 2 ? 'bad' : 'good']]; })()
@@ -924,7 +927,7 @@ $('#mkReg').addEventListener('click', (e) => { const b = e.target.closest('butto
       [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'], ...outer], ''],
     [TR[0], `<span class="pill ${trC}">${trW}</span>`, `${trOn}/3`, '3개 중 켜진 수', trOn ? (falling ? 'acc' : trOn >= 2 ? 'bad' : 'warn') : 'good',
       [...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']), ...(TR[2] ? [TR[2]] : [])],
-      falling ? '오름세 3주째부터 켜짐 · 대세 하락은 참고' : '내림세 3주째부터, 매수심리 100 아래면 켜짐'],
+      falling ? `서울 3개월 ${pc(c13, 2)}로 내리는 중이라 반등을 봐요 · 오름세 3주째부터 켜짐` : `서울 3개월 ${pc(c13, 2)}로 오르는 중이라 꺾임을 봐요 · 내림세 3주째부터, 매수심리 100 아래면 켜짐`],
     ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span>`, rate == null ? '–' : rate.toFixed(2) + '%', '주담대 금리 · 5% 넘으면 부담', rateC === 'ref' ? '' : rateC,
       [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'],
        ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']], ''],
