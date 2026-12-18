@@ -68,13 +68,19 @@ p { margin: 0; }
 .sig .hd { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .sig .hd b { font-size: 15px; }
 .sig .s.wide { grid-column: 1 / -1; } .sig .s.wide .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; row-gap: 8px; }
+.sghd { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 2px 0; } .sghd b { font-size: 17px; } .sghd small { font-size: 12px; color: var(--ink-3); }
+.sgs { display: grid; gap: 14px; }
+.sgc .mk-big.warn { color: var(--warn); } .sgc .mk-big.bad { color: var(--bad); } .sgc .mk-big.acc { color: var(--accent); }
+.sgc .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; row-gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sgc .rows.one { grid-template-columns: 1fr; }
+.sgc .ft { font-size: 11.5px; color: var(--ink-3); margin: 0; }
 .mk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .mk-top b { font-size: 16px; }
 .mk-num { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
 .mk-num .mk-big { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .mk-num .mk-per { font-size: 13px; color: var(--ink-3); } .mk-num .mk-run { font-size: 14px; font-weight: 700; }
 #mkChart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.sig .mr { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
-.sig .mr span:last-child { font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sig .mr, .sgc .mr { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.sig .mr span:last-child, .sgc .mr span:last-child { font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .seg { display: inline-flex; background: var(--sunk); border-radius: 10px; padding: 3px; gap: 2px; }
 .seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink-2); padding: 5px 12px; border-radius: 8px; cursor: pointer; }
 /* 2026-11-26 사용자: 90일↔6개월 누를 때 버튼이 아래 줄로 내려가며 자리가 바뀜 → 한 줄 고정, 글이 길면 글 쪽이 줄바꿈 */
@@ -239,13 +245,13 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .steps b { color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .detail { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(16px); opacity: .6; } to { transform: none; opacity: 1; } } }
 .tabbar { grid-template-columns: repeat(5, 1fr); }
-.sig .mr .lb { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sig .mr .lb, .sgc .mr .lb { display: flex; align-items: center; gap: 6px; min-width: 0; }
 @media (max-width: 400px) { #mSeg button { white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 13px; } }   /* 2026-11-28 '흐름' 칸 추가로 5개 → 360px 줄바꿈 */
-.sig .mr .lb i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c3); }
-.sig .mr .lb i.good { background: var(--good); } .sig .mr .lb i.warn { background: var(--warn); } .sig .mr .lb i.bad { background: var(--bad); } .sig .mr .lb i.ref { background: transparent; border: 1.5px solid var(--c3); box-sizing: border-box; }
-@media (max-width: 380px) { .sig { gap: 8px; } .sig .s { padding: 10px; } .sig .mr { font-size: 12px; gap: 4px; } .sig .mr span:last-child { font-size: 14px; } .sig .mr .lb { white-space: nowrap; gap: 4px; } }   /* 360px에서 '하위 신고가' 줄바꿈 막기 */
+.sig .mr .lb i, .sgc .mr .lb i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c3); }
+.sgc .mr .lb i.good, .sig .mr .lb i.good { background: var(--good); } .sgc .mr .lb i.warn, .sig .mr .lb i.warn { background: var(--warn); } .sgc .mr .lb i.bad, .sig .mr .lb i.bad { background: var(--bad); } .sgc .mr .lb i.ref, .sig .mr .lb i.ref { background: transparent; border: 1.5px solid var(--c3); box-sizing: border-box; }
+@media (max-width: 380px) { .sgc .rows { column-gap: 12px; } .sgc .mr { font-size: 12px; } .sgc .mr span:last-child { font-size: 14px; } .sig { gap: 8px; } .sig .s { padding: 10px; } .sig .mr { font-size: 12px; gap: 4px; } .sig .mr span:last-child { font-size: 14px; } .sig .mr .lb { white-space: nowrap; gap: 4px; } }   /* 360px에서 '하위 신고가' 줄바꿈 막기 */
 .irow .kline { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; } .irow .kline .dot { width: 8px; height: 8px; margin-top: 0; } .irow .kline > span:last-child { margin-left: 4px; }
-.sig .mr span.good { color: var(--good); } .sig .mr span.warn { color: var(--warn); } .sig .mr span.bad { color: var(--bad); }
+.sig .mr span.good, .sgc .mr span.good { color: var(--good); } .sig .mr span.warn, .sgc .mr span.warn { color: var(--warn); } .sig .mr span.bad, .sgc .mr span.bad { color: var(--bad); }
 .dotlegend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--ink-3); }
 .dotlegend span { display: inline-flex; gap: 4px; align-items: center; }
 .dotlegend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -368,12 +374,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
     <div class="tab wrap">
       <div class="card" id="mkHero"><div class="mk-top"><b id="mkTitle">서울 아파트값</b><span id="mkPill"></span></div><div class="seg sm" id="mkReg" hidden></div><p class="mk-num" id="headline"></p><div id="mkChart"></div><div class="seg sm" id="mkRng" style="justify-self:start"><button type="button" data-v="m3" aria-pressed="false">3개월</button><button type="button" data-v="y1" aria-pressed="true">1년</button><button type="button" data-v="y3" aria-pressed="false">3년</button></div><p class="src" style="margin:0" id="mkSrc"></p></div>
       <div class="card" id="todayCard" hidden><h2>오늘 볼 것 <small id="todayDate"></small></h2><div class="list" id="todayList"></div></div>
-      <div class="card">
-        <h2>핵심 신호 <small>바뀌면 알림</small></h2>
-        <div class="sig" id="sigs"></div>
-        <div class="dotlegend"><span><i style="background:var(--good)"></i>안정</span><span><i style="background:var(--warn)"></i>주의</span><span><i style="background:var(--bad)"></i>경고</span><span><i style="border:1.5px solid var(--c3);box-sizing:border-box"></i>참고(기준 없음)</span></div>
-        <p class="src" style="margin:4px 0 0">상승장엔 하락 전환, 하락장엔 반등 전환 칸이 보임 · 내림세·오름세 3주째부터 켜짐 · 매수심리 = 부동산원 매매수급(100 아래 켜짐)</p>
-      </div>
+      <div class="sghd"><b>핵심 신호</b><small>바뀌면 알림</small></div>
+      <div class="sgs" id="sigs"></div>
       <div class="card" id="mBox">
         <h2>시장 자세히</h2>
         <div class="seg" id="mSeg"><button type="button" data-v="p" aria-pressed="true">가격</button><button type="button" data-v="f" aria-pressed="false">흐름</button><button type="button" data-v="s" aria-pressed="false">심리·거래</button><button type="button" data-v="m" aria-pressed="false">내 거래</button><button type="button" data-v="g" aria-pressed="false">정책</button></div>
@@ -903,21 +905,25 @@ $('#mkReg').addEventListener('click', (e) => { const b = e.target.closest('butto
     : (() => { const n = runOf(-1);
       return ['하락 전환', [['서울 내림세', n ? `${n}주째` : '없음', n >= 3], ['매수심리', sup == null ? '–' : sup.toFixed(1), sup != null && sup < 100], ['급매 비중', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '증가']], null]; })();
   const trOn = TR[1].filter(r => r[2]).length;
-  // [제목, 결과 pill, [[이름, 값, 색]]] — 색: good 안정 / warn 주의 / bad 경고 / ref 기준 없는 참고
+  // 2026-12-18 시안 J: 신호마다 따로 상자(위 큰 그래프 상자와 같은 모양) — [제목, pill, 큰 숫자, 설명, 색, 줄들, 아래 설명]
+  const W2 = (c) => ({ good: '안정', warn: '주의', bad: '경고' })[c];
+  const trC = falling ? (trOn >= 2 ? 'acc' : trOn ? 'warn' : 'none') : trOn >= 2 ? 'bad' : trOn === 1 ? 'warn' : 'good';
+  const trW = falling ? (trOn >= 2 ? '반등 신호' : trOn ? '조짐' : '아직') : trOn >= 2 ? '경고' : trOn === 1 ? '주의' : '조용';
+  const outer = v('c11_outer') != null ? [['외곽 신고가', v('c11_outer').toFixed(1) + '%', st('c11_outer') === '끝물' ? 'bad' : st('c11_outer') === '주의' ? 'warn' : st('c11_outer') === '보통' ? 'good' : 'ref']] : [];   // C11: 🔧 5% 주의·25% 끝물(2026-11-17 백테스트)
+  const lowC = low >= 25 ? 'bad' : low >= 10 ? 'warn' : 'good';
   const cards = [
-    ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span>`,
-      [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['하위 신고가', (low ?? 0).toFixed(1) + '%', low >= 25 ? 'bad' : low >= 10 ? 'warn' : 'good'],
-       ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'],
-       ...(v('c11_outer') != null ? [['외곽 신고가', v('c11_outer').toFixed(1) + '%', st('c11_outer') === '끝물' ? 'bad' : st('c11_outer') === '주의' ? 'warn' : st('c11_outer') === '보통' ? 'good' : 'ref']] : [])]],   // C11: 🔧 5% 주의·25% 끝물(2026-11-17 백테스트)
-    [TR[0], `<span class="pill ${falling ? (trOn >= 2 ? 'acc' : trOn ? 'warn' : 'none') : trOn >= 2 ? 'bad' : trOn === 1 ? 'warn' : 'good'}">${trOn}/3</span>`,   // 반등 켜짐은 경고(빨강)가 아니라 강조색
-      [...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']), ...(TR[2] ? [TR[2]] : [])]],
-    ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span>`,
-      [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['주담대', rate == null ? '–' : rate.toFixed(2) + '%', rateC],
-       ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'], ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']], 1],
+    ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span>`, (low ?? 0).toFixed(1) + '%', '하위 지역 신고가 비중 · 10%부터 주의', lowC,
+      [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'], ...outer], ''],
+    [TR[0], `<span class="pill ${trC}">${trW}</span>`, `${trOn}/3`, '켜짐', trOn ? (falling ? 'acc' : trOn >= 2 ? 'bad' : 'warn') : 'good',
+      [...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']), ...(TR[2] ? [TR[2]] : [])],
+      falling ? '오름세 3주째부터 켜짐 · 대세 하락은 참고' : '내림세 3주째부터, 매수심리 100 아래면 켜짐'],
+    ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span>`, rate == null ? '–' : rate.toFixed(2) + '%', '주담대 금리 · 5% 넘으면 부담', rateC === 'ref' ? '' : rateC,
+      [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'],
+       ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']], ''],
   ];
-  // 2026-12-18: 시장국면 칸은 위 큰 그래프로 옮김 → 과열·전환 나란히, 거시는 한 줄 전체(wide)
   const mr = (rows) => rows.map(([k, x, c]) => `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('');
-  $('#sigs').innerHTML = cards.map(([t, pill, rows, wide]) => `<div class="s${wide ? ' wide' : ''}"><div class="hd"><b>${t}</b>${pill}</div>${wide ? `<div class="rows">${mr(rows)}</div>` : mr(rows)}</div>`).join('');
+  $('#sigs').innerHTML = cards.map(([t, pill, big, per, c, rows, ft]) => `<div class="card sgc"><div class="mk-top"><b>${t}</b>${pill}</div>`
+    + `<p class="mk-num"><span class="mk-big ${c}">${big}</span><span class="mk-per">${per}</span></p><div class="rows">${mr(rows)}</div>${ft ? `<p class="ft">${ft}</p>` : ''}</div>`).join('');
 })();
 
 /* 지도 글씨 위치: 무게중심 대신 경계에서 가장 먼 안쪽 점(경계·바깥에 글씨가 걸리지 않게) */
