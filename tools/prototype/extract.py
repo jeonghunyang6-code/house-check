@@ -346,6 +346,31 @@ out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f
 # 매수심리 카드 'KB 매수우위' 보기(2026-12-18 사용자, jobs/kb.py → kb_weekly 0097). 강남11개구 = 한강 이남(강동 포함)
 out['v2_kbbuy'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM kb_weekly WHERE series = 'buyer' AND region = {lit(nm)} ORDER BY 1")]
                    for nm in ('서울', '강남11개구', '강북14개구')}
+# 시장 탭 큰 그래프 지역 선택(2026-12-18 사용자). 어느 지역을 보일지는 화면 기록(v2-mkregs, 비공개)이 정함 → 여기선 전부 싣는다
+# v2_wkr = {'d': [주], 'v': {시군구: [지수]}} 부동산원 주간 매매지수(2023-06~)
+def _wkr():
+    rows = select(db, """SELECT g.region_code rc, w.week_date::text d, w.value v FROM rone_weekly w JOIN rone_regions g USING (cls_id)
+      WHERE w.stat = 'sale' AND g.region_code IS NOT NULL AND w.week_date >= '2023-06-01' ORDER BY 2""")
+    ds = sorted({r['d'] for r in rows}); ix = {d: i for i, d in enumerate(ds)}; v = {}
+    for r in rows:
+        v.setdefault(r['rc'], [None] * len(ds))[ix[r['d']]] = round(float(r['v']), 3)
+    return {'d': ds, 'v': v}
+out['v2_wkr'] = _wkr()
+# v2_lzm = {생활권: [이름, [[월, 값]]]} 실거래로 만든 월간 흐름(공식 지수가 없는 신도시 등). 값 = 단지·면적별 전체 기간 중앙값 대비 가격 비율의
+# 3개월 이동 중앙값 × 100(중개·비해제·1층 제외, 단지·면적 3건+, 창 안 20건+). 최근 달은 신고 기한(30일) 전이라 바뀔 수 있음 🔧
+def _lzm():
+    nm = {r['zone_id']: r['name'] for r in select(db, "SELECT zone_id, name FROM lifezone")}
+    o = {}
+    for r in select(db, """WITH d AS (SELECT c.lifezone_id z, d.apt_seq, d.area_group g, to_date(d.contract_month, 'YYYYMM') m, d.price_10k::float p
+        FROM deals d JOIN complexes c USING (apt_seq) WHERE d.deal_type = '중개' AND NOT d.is_cancelled AND d.floor IS DISTINCT FROM 1 AND c.lifezone_id IS NOT NULL),
+      b AS (SELECT apt_seq, g, percentile_cont(0.5) WITHIN GROUP (ORDER BY p) bp FROM d GROUP BY 1, 2 HAVING count(*) >= 3),
+      r AS (SELECT d.z, d.m, d.p / b.bp ratio FROM d JOIN b USING (apt_seq, g)),
+      ms AS (SELECT DISTINCT m FROM r)
+      SELECT r.z, to_char(ms.m, 'YYYY-MM-DD') m, percentile_cont(0.5) WITHIN GROUP (ORDER BY r.ratio) * 100 v
+      FROM ms JOIN r ON r.m BETWEEN ms.m - interval '2 months' AND ms.m GROUP BY 1, 2 HAVING count(*) >= 20 ORDER BY 1, 2"""):
+        o.setdefault(r['z'], [nm.get(r['z'], r['z']), []])[1].append([r['m'], round(float(r['v']), 1)])
+    return {z: x for z, x in o.items() if len(x[1]) >= 6}
+out['v2_lzm'] = _lzm()
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],
