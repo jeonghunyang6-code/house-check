@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / 'tools/prototype/out'; OUT.mkdir(exist_ok=True)
-from collector.db import connect, select
+from collector.db import connect, lit, select
 from collector.regions import REGIONS
 from collector.volume import not_bulk
 db = connect(keep=True)   # HC_DB_BACKEND(기본 api). Actions(site.yml)는 psql — 하나를 열어 두고 계속(2026-12-05, 질문 88번 × 새 접속)
@@ -343,6 +343,9 @@ from zoneinfo import ZoneInfo as _Zr
 out['v2_race'] = _race.rows_to_map(select(db, _race.sql(_dtr.now(_Zr('Asia/Seoul')).date())))
 out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM rone_weekly WHERE stat = 'sale_supply' AND cls_id = {cid} ORDER BY 1")]
                     for nm, cid in (('서울', 50008), ('수도권', 50002), ('동남권', 50015))}
+# 매수심리 카드 'KB 매수우위' 보기(2026-12-18 사용자, jobs/kb.py → kb_weekly 0097). 강남11개구 = 한강 이남(강동 포함)
+out['v2_kbbuy'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM kb_weekly WHERE series = 'buyer' AND region = {lit(nm)} ORDER BY 1")]
+                   for nm in ('서울', '강남11개구', '강북14개구')}
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],

@@ -54,5 +54,6 @@ jobs:
           python -m jobs.rone buyer || rc=$?   # 매입자 거주지별 아파트 매매 (월간, 최근 3개월 다시)
           python -m jobs.balloon || rc=$?  # 풍선효과 (balloon, market_signals.g2_balloon)
           python -m jobs.region_stats || rc=$?   # 지역 전세가율·소비심리(R-ONE 월간)·연령별 인구(KOSIS) → region_monthly
+          python -m jobs.kb || rc=$?   # KB 매수우위지수 주간(kb_weekly, 0097). 비공식 주소라 1회 호출, 막히면 멈춤
           python -m jobs.gap --archive gh || rc=$?   # E6 갈아타기 목표 후보 (e6_targets)
           exit $rc
