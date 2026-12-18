@@ -345,7 +345,78 @@ out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f
                     for nm, cid in (('서울', 50008), ('수도권', 50002), ('동남권', 50015))}
 # 매수심리 카드 'KB 매수우위' 보기(2026-12-18 사용자, jobs/kb.py → kb_weekly 0097). 강남11개구 = 한강 이남(강동 포함)
 out['v2_kbbuy'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM kb_weekly WHERE series = 'buyer' AND region = {lit(nm)} ORDER BY 1")]
-                   for nm in ('서울', '강남11개구', '강북14개구')}
+                   for nm in ('서울', '강남11개구', '강북14개구', '경기')}   # 경기 = 시장 탭 전환 칸(경기 시·생활권)
+# 시장 탭 큰 그래프 지역 선택(2026-12-18 사용자). 어느 지역을 보일지는 화면 기록(v2-mkregs, 비공개)이 정함 → 여기선 전부 싣는다
+# v2_wkr = {'d': [주], 'v': {시군구: [지수]}} 부동산원 주간 매매지수(2023-06~)
+def _wkr():
+    rows = select(db, """SELECT g.region_code rc, w.week_date::text d, w.value v FROM rone_weekly w JOIN rone_regions g USING (cls_id)
+      WHERE w.stat = 'sale' AND g.region_code IS NOT NULL AND w.week_date >= '2023-06-01' ORDER BY 2""")
+    ds = sorted({r['d'] for r in rows}); ix = {d: i for i, d in enumerate(ds)}; v = {}
+    for r in rows:
+        v.setdefault(r['rc'], [None] * len(ds))[ix[r['d']]] = round(float(r['v']), 3)
+    return {'d': ds, 'v': v}
+out['v2_wkr'] = _wkr()
+# v2_wkj = {'d': [최근 30주], 'v': {시군구 | 'seoul': [전세 지수]}} 부동산원 주간 전세지수. 하락 전환 칸 '전세 내림세'(C5 대세 하락은 전세도 함께 무너짐,
+# 2026-12-18 백테스트: 매매 내림세 + 전세 내림세 26/42 맞음, 매매·KB·전세 3개 = 27/37 — indicators.md B1 줄)
+def _wkj():
+    rows = select(db, """SELECT CASE WHEN w.cls_id = 50008 THEN 'seoul' ELSE g.region_code END rc, w.week_date::text d, w.value v
+      FROM rone_weekly w JOIN rone_regions g USING (cls_id)
+      WHERE w.stat = 'jeonse' AND (g.region_code IS NOT NULL OR w.cls_id = 50008)
+        AND w.week_date >= (SELECT max(week_date) FROM rone_weekly WHERE stat = 'jeonse') - 7 * 29 ORDER BY 2""")
+    ds = sorted({r['d'] for r in rows}); ix = {d: i for i, d in enumerate(ds)}; v = {}
+    for r in rows:
+        v.setdefault(r['rc'], [None] * len(ds))[ix[r['d']]] = round(float(r['v']), 3)
+    return {'d': ds, 'v': v}
+out['v2_wkj'] = _wkj()
+# v2_lzm = {생활권: [이름, [[월, 값]]]} 실거래로 만든 월간 흐름(공식 지수가 없는 신도시 등). 값 = 단지·면적별 전체 기간 중앙값 대비 가격 비율의
+# 3개월 이동 중앙값 × 100(중개·비해제·1층 제외, 단지·면적 3건+, 창 안 20건+). 최근 달은 신고 기한(30일) 전이라 바뀔 수 있음 🔧
+def _lzm():
+    nm = {r['zone_id']: r['name'] for r in select(db, "SELECT zone_id, name FROM lifezone")}
+    o = {}
+    for r in select(db, """WITH d AS (SELECT c.lifezone_id z, d.apt_seq, d.area_group g, to_date(d.contract_month, 'YYYYMM') m, d.price_10k::float p
+        FROM deals d JOIN complexes c USING (apt_seq) WHERE d.deal_type = '중개' AND NOT d.is_cancelled AND d.floor IS DISTINCT FROM 1 AND c.lifezone_id IS NOT NULL),
+      b AS (SELECT apt_seq, g, percentile_cont(0.5) WITHIN GROUP (ORDER BY p) bp FROM d GROUP BY 1, 2 HAVING count(*) >= 3),
+      r AS (SELECT d.z, d.m, d.p / b.bp ratio FROM d JOIN b USING (apt_seq, g)),
+      ms AS (SELECT DISTINCT m FROM r)
+      SELECT r.z, to_char(ms.m, 'YYYY-MM-DD') m, percentile_cont(0.5) WITHIN GROUP (ORDER BY r.ratio) * 100 v
+      FROM ms JOIN r ON r.m BETWEEN ms.m - interval '2 months' AND ms.m GROUP BY 1, 2 HAVING count(*) >= 20 ORDER BY 1, 2"""):
+        o.setdefault(r['z'], [nm.get(r['z'], r['z']), []])[1].append([r['m'], round(float(r['v']), 1)])
+    return {z: x for z, x in o.items() if len(x[1]) >= 6}
+out['v2_lzm'] = _lzm()
+# v2_lzp = {생활권: [[시군구, 단지 수]]} 전환 칸 대체 지수(2026-12-18 사용자: 위례는 지수 뭘로). 생활권 단지가 그 시군구 단지의 5% 이상인 곳만 🔧
+# (위례: 성남 수정 15.8%·하남 9.2% 넣고 송파 2.7% 뺌 — 송파 지수는 잠실 등이 대부분). 화면에서 단지 수 가중 평균
+def _lzp():
+    o = {}
+    for r in select(db, """WITH t AS (SELECT region_code rc, count(*) n FROM complexes GROUP BY 1)
+      SELECT c.lifezone_id z, c.region_code rc, count(*) nz FROM complexes c JOIN t ON t.rc = c.region_code
+      WHERE c.lifezone_id IS NOT NULL GROUP BY 1, 2, t.n HAVING count(*) * 100.0 / t.n >= 5 ORDER BY 1, 3 DESC"""):
+        o.setdefault(r['z'], []).append([r['rc'], int(r['nz'])])
+    return o
+out['v2_lzp'] = _lzp()
+# v2_a4g = {묶음: [최근 4주 %, 그 전 4주 %, 최근 4주 건수]} 급매 비중 A4(jobs/market.py 와 같은 정의)를 한강 이남 11개 구 / 강북 14개 구로.
+# 구 하나는 4주 26~30건이라 1건에 4%p 흔들림 → KB 매수우위와 같은 묶음(2026-12-18 사용자)
+_GN11 = ('11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '11470')
+def _a4g():
+    from datetime import datetime as _dt4
+    from zoneinfo import ZoneInfo as _Z4
+    t = _dt4.now(_Z4('Asia/Seoul')).date().isoformat()
+    gn = ', '.join(f"'{x}'" for x in _GN11)
+    rows = select(db, f"""WITH r AS (
+        SELECT CASE WHEN d.region_code IN ({gn}) THEN '강남11' ELSE '강북14' END g, d.apt_seq, d.area_group, d.contract_date, d.price_10k FROM deals d
+        WHERE d.region_code LIKE '11%' AND NOT d.is_cancelled AND d.deal_type = '중개' AND d.floor IS DISTINCT FROM 1 AND d.contract_date > '{t}'::date - 56),
+      p AS (SELECT r.g, r.contract_date, r.price_10k, x.ref, x.n FROM r CROSS JOIN LATERAL (
+        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY b.price_10k) AS ref, count(*) AS n FROM deals b
+        WHERE b.apt_seq = r.apt_seq AND b.area_group = r.area_group AND NOT b.is_cancelled AND b.deal_type = '중개' AND b.floor IS DISTINCT FROM 1
+          AND b.contract_date < r.contract_date AND b.contract_date >= r.contract_date - 90) x)
+      SELECT g, (contract_date > '{t}'::date - 28) AS cur, count(*) FILTER (WHERE n >= 3) AS total,
+             count(*) FILTER (WHERE n >= 3 AND price_10k <= ref * 0.95) AS gm FROM p GROUP BY 1, 2""")
+    o = {}
+    for g in ('강남11', '강북14'):
+        c = next((r for r in rows if r['g'] == g and r['cur']), None); p = next((r for r in rows if r['g'] == g and not r['cur']), None)
+        if c and c['total'] and p and p['total']:
+            o[g] = [round(c['gm'] * 100.0 / c['total'], 1), round(p['gm'] * 100.0 / p['total'], 1), int(c['total'])]
+    return o
+out['v2_a4g'] = _a4g()
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],
