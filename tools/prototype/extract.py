@@ -356,6 +356,18 @@ def _wkr():
         v.setdefault(r['rc'], [None] * len(ds))[ix[r['d']]] = round(float(r['v']), 3)
     return {'d': ds, 'v': v}
 out['v2_wkr'] = _wkr()
+# v2_wkj = {'d': [최근 30주], 'v': {시군구 | 'seoul': [전세 지수]}} 부동산원 주간 전세지수. 하락 전환 칸 '전세 내림세'(C5 대세 하락은 전세도 함께 무너짐,
+# 2026-12-18 백테스트: 매매 내림세 + 전세 내림세 26/42 맞음, 매매·KB·전세 3개 = 27/37 — indicators.md B1 줄)
+def _wkj():
+    rows = select(db, """SELECT CASE WHEN w.cls_id = 50008 THEN 'seoul' ELSE g.region_code END rc, w.week_date::text d, w.value v
+      FROM rone_weekly w JOIN rone_regions g USING (cls_id)
+      WHERE w.stat = 'jeonse' AND (g.region_code IS NOT NULL OR w.cls_id = 50008)
+        AND w.week_date >= (SELECT max(week_date) FROM rone_weekly WHERE stat = 'jeonse') - 7 * 29 ORDER BY 2""")
+    ds = sorted({r['d'] for r in rows}); ix = {d: i for i, d in enumerate(ds)}; v = {}
+    for r in rows:
+        v.setdefault(r['rc'], [None] * len(ds))[ix[r['d']]] = round(float(r['v']), 3)
+    return {'d': ds, 'v': v}
+out['v2_wkj'] = _wkj()
 # v2_lzm = {생활권: [이름, [[월, 값]]]} 실거래로 만든 월간 흐름(공식 지수가 없는 신도시 등). 값 = 단지·면적별 전체 기간 중앙값 대비 가격 비율의
 # 3개월 이동 중앙값 × 100(중개·비해제·1층 제외, 단지·면적 3건+, 창 안 20건+). 최근 달은 신고 기한(30일) 전이라 바뀔 수 있음 🔧
 def _lzm():
