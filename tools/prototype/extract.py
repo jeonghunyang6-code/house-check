@@ -346,6 +346,11 @@ out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f
 # 매수심리 카드 'KB 매수우위' 보기(2026-12-18 사용자, jobs/kb.py → kb_weekly 0097). 강남11개구 = 한강 이남(강동 포함)
 out['v2_kbbuy'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM kb_weekly WHERE series = 'buyer' AND region = {lit(nm)} ORDER BY 1")]
                    for nm in ('서울', '강남11개구', '강북14개구')}
+# 하락 점검 카드(2026-12-18 사용자): 시군구별 B3 낙폭 = 최근 24개월 최고 대비 현재(%), 고점 주. {시군구 코드: [낙폭, 'YYYY-MM-DD']}
+out['v2_dd'] = {r['rc']: [round(float(r['dd']), 1), r['pk']] for r in select(db, """WITH w AS (SELECT g.region_code rc, r.week_date, r.value
+   FROM rone_weekly r JOIN rone_regions g USING (cls_id) WHERE r.stat = 'sale' AND g.region_code IS NOT NULL
+    AND r.week_date > (SELECT max(week_date) FROM rone_weekly WHERE stat = 'sale') - interval '24 months')
+ SELECT rc, (1 - (array_agg(value ORDER BY week_date DESC))[1] / max(value)) * 100 dd, (array_agg(week_date::text ORDER BY value DESC))[1] pk FROM w GROUP BY rc""")}
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],
