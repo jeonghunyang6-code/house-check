@@ -240,8 +240,6 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 @media (max-width: 380px) { .sig { gap: 8px; } .sig .s { padding: 10px; } .sig .mr { font-size: 12px; gap: 4px; } .sig .mr span:last-child { font-size: 14px; } .sig .mr .lb { white-space: nowrap; gap: 4px; } }   /* 360px에서 '하위 신고가' 줄바꿈 막기 */
 .irow .kline { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; } .irow .kline .dot { width: 8px; height: 8px; margin-top: 0; } .irow .kline > span:last-child { margin-left: 4px; }
 .sig .mr span.good { color: var(--good); } .sig .mr span.warn { color: var(--warn); } .sig .mr span.bad { color: var(--bad); }
-.sig .mr span.up { color: var(--up2); } .sig .mr span.dn { color: var(--dn2); }   /* 시장국면·조정 진행 = 방향(오름 빨강·내림 파랑) */
-
 .dotlegend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--ink-3); }
 .dotlegend span { display: inline-flex; gap: 4px; align-items: center; }
 .dotlegend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -368,7 +366,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>핵심 신호 <small>바뀌면 알림</small></h2>
         <div class="sig" id="sigs"></div>
         <div class="dotlegend"><span><i style="background:var(--good)"></i>안정</span><span><i style="background:var(--warn)"></i>주의</span><span><i style="background:var(--bad)"></i>경고</span><span><i style="border:1.5px solid var(--c3);box-sizing:border-box"></i>참고(기준 없음)</span></div>
-        <p class="src" style="margin:4px 0 0">주간 지수 · 국면 판정은 월간 12개월 · 낙폭 = 2년 안 고점 대비(5%↑ 주의)</p>
+        <p class="src" style="margin:4px 0 0">1년 = 주간 지수 · 국면 판정은 월간 12개월 · 상승장엔 하락 전환, 하락장엔 반등 전환 칸이 보임 · 내림세·오름세 3주째부터 켜짐 · 매수심리 = 부동산원 매매수급(100 아래 켜짐)</p>
       </div>
       <div class="card" id="mBox">
         <h2>시장 자세히</h2>
@@ -843,29 +841,36 @@ $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // �
   const rateC = rate == null ? 'ref' : rate >= 7 ? 'bad' : rate >= 5 ? 'warn' : rate >= 3 ? 'good' : 'good';
   const hotC = st('b5_low_highs') === '과열' ? 'bad' : st('b5_low_highs') === '주의' ? 'warn' : 'good';
   const yes = (k) => st(k) === '충족' ? 'bad' : st(k) ? 'good' : 'ref';
-  const AG = ((D.weekly || {}).agg || {}).seoul || {}, dirC = (x) => x > 0 ? 'up' : x < 0 ? 'dn' : '';
-    const DDtop = Object.entries(D.v2_dd || {}).filter(([rc]) => rc.startsWith('11')).map(([rc, x]) => [rc, x[0]]).sort((p, q) => q[1] - p[1])[0];   // 서울에서 고점 대비 가장 많이 빠진 구
+  /* 전환 신호(2026-12-18 사용자: '상승장에서 하락 시작, 하락장에서 반등을 잡을 수 있나'). 국면에 따라 한 칸만 보임.
+     상승·보합 → '하락 전환': 서울 4주 변동 3주 연속 마이너스 🔧 · 매매수급지수 100 아래 🔧 · 급매 비중 증가(📖 p.245~247)
+     하락장·일시 조정 → '반등 전환': 상급지(강남3구 🔧) 4주 플러스(▶ U_ZpiuyXNdY 5:15 반등은 고가부터) · 서울 4주 3주 연속 플러스 🔧 · 급매 비중 감소(📖 p.245~247) + 대세 하락(B4)
+     백테스트 2012~2026(docs/insights/indicators.md B1 줄). 판정·알림에는 안 씀 */
+  const sw = (D.v2_wk || []).filter(r => r.cls_id === 50008).map(r => +r.v), c4 = sw.map((x, i) => i >= 4 ? (x / sw[i - 4] - 1) * 100 : null);
+  const runOf = (sg) => { let n = 0; for (let i = c4.length - 1; i >= 4 && Math.sign(c4[i]) === sg; i--) n++; return n; };
+  const WV = (D.weekly || {}).v || {}, med = (a) => { a = a.filter(x => x != null).sort((p, q) => p - q); return a.length ? (a.length % 2 ? a[a.length >> 1] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
+  const supL = ((D.v2_supply || {})['서울'] || []).slice(-1)[0], sup = supL ? supL[1] : null, a4s = st('a4_quick_sale'), a4v = v('a4_quick_sale');
+  const falling = ['하락장', '일시 조정'].includes(st('b1_seoul'));
+  const TR = falling ? (() => { const up = med(['11680', '11650', '11710'].map(rc => (WV[rc] || {}).mt)), n = runOf(1);
+      return ['반등 전환', [['상급지 4주', pc(up, 2), up > 0], ['서울 오름세', n ? `${n}주째` : '없음', n >= 3], ['급매 비중', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '감소']],
+        ['대세 하락', `${met}/3`, met >= 2 ? 'bad' : 'good']]; })()
+    : (() => { const n = runOf(-1);
+      return ['하락 전환', [['서울 내림세', n ? `${n}주째` : '없음', n >= 3], ['매수심리', sup == null ? '–' : sup.toFixed(1), sup != null && sup < 100], ['급매 비중', a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '증가']], null]; })();
+  const trOn = TR[1].filter(r => r[2]).length;
   // [제목, 결과 pill, [[이름, 값, 색]]] — 색: good 안정 / warn 주의 / bad 경고 / ref 기준 없는 참고
   const cards = [
-    // 2026-12-18 사용자('1년으론 상승장인데 최근엔 조정', 신호등 양식·4줄 유지): 판정 1년(📖 p.136) + 서울 4주(○ 참고), 관심 지역도 4주.
-    // 숫자 색은 방향(오름 빨강·내림 파랑)
     ['시장국면', `<span class="pill ${PH[st('b1_seoul')] || 'none'}">${st('b1_seoul') || '–'}</span>`,
-      [['서울 1년', pc(wy('seoul') ?? v('b1_seoul'), 2), PH[st('b1_seoul')] || 'ref', dirC(wy('seoul') ?? v('b1_seoul'))], ['서울 4주', pc(AG.mt, 2), 'ref', dirC(AG.mt)]]],
+      [['서울', pc(wy('seoul') ?? v('b1_seoul'), 2), PH[st('b1_seoul')] || 'ref'], ['수도권', pc(wy('sudo') ?? v('b1_sudo'), 2), PH[st('b1_sudo')] || 'ref']]],
     ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span>`,
       [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['하위 신고가', (low ?? 0).toFixed(1) + '%', low >= 25 ? 'bad' : low >= 10 ? 'warn' : 'good'],
        ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'],
        ...(v('c11_outer') != null ? [['외곽 신고가', v('c11_outer').toFixed(1) + '%', st('c11_outer') === '끝물' ? 'bad' : st('c11_outer') === '주의' ? 'warn' : st('c11_outer') === '보통' ? 'good' : 'ref']] : [])]],   // C11: 🔧 5% 주의·25% 끝물(2026-11-17 백테스트)
-    // 2026-12-18 사용자('상급지만 빠져서 하락신호가 안 와닿는다'): 대세 하락 조건 3줄(B4, pill) + 서울에서 가장 깊은 구의 B3 낙폭(📖 5% 주의 p.434, 20% 경고 p.444)
-    ['하락신호', `<span class="pill ${met >= 2 ? 'bad' : met === 1 ? 'warn' : 'good'}">${met}/3</span>`,
-      [['하락 지역', (v('b4_down_ratio') ?? 0).toFixed(1) + '%', yes('b4_down_ratio')], ['전세 하락', (v('b4_jeonse_8w') ?? 0) + '주', yes('b4_jeonse_8w')],
-       ['실업률', (v('b4_unemployment') ?? 0).toFixed(1) + '%', yes('b4_unemployment')],
-       ...(DDtop ? [[`${rn(DDtop[0])} 낙폭`, '−' + DDtop[1].toFixed(1) + '%', DDtop[1] >= 20 ? 'bad' : DDtop[1] >= 5 ? 'warn' : 'good']] : [])]],
+    [TR[0], `<span class="pill ${falling ? (trOn >= 2 ? 'acc' : trOn ? 'warn' : 'none') : trOn >= 2 ? 'bad' : trOn === 1 ? 'warn' : 'good'}">${trOn}/3</span>`,   // 반등 켜짐은 경고(빨강)가 아니라 강조색
+      [...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']), ...(TR[2] ? [TR[2]] : [])]],
     ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span>`,
       [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['주담대', rate == null ? '–' : rate.toFixed(2) + '%', rateC],
        ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'], ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']]],
   ];
-  // 줄 = [이름, 값, 점 색, 숫자 색(없으면 점 색)]
-  $('#sigs').innerHTML = cards.map(([t, pill, rows]) => `<div class="s"><div class="hd"><b>${t}</b>${pill}</div>${rows.map(r => `<div class="mr"><span class="lb"><i class="${r[2]}"></i>${r[0]}</span><span class="${r[3] != null ? r[3] : r[2] === 'ref' ? '' : r[2]}">${r[1]}</span></div>`).join('')}</div>`).join('');
+  $('#sigs').innerHTML = cards.map(([t, pill, rows]) => `<div class="s"><div class="hd"><b>${t}</b>${pill}</div>${rows.map(([k, x, c]) => `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('')}</div>`).join('');
 })();
 
 /* 지도 글씨 위치: 무게중심 대신 경계에서 가장 먼 안쪽 점(경계·바깥에 글씨가 걸리지 않게) */
@@ -3249,7 +3254,7 @@ function drawSigMine() {
   let el = $('#sigMine'); if (!el) { box.insertAdjacentHTML('beforeend', '<div id="sigMine" style="display:contents"></div>'); el = $('#sigMine'); }
   const cnt = {}; [...watch].forEach(s => { const rc = infoOf(s)[1] || (main(s) || {}).rc; if (rc && W.v[rc] && W.v[rc].yt != null) cnt[rc] = (cnt[rc] || 0) + 1; });
   const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2);
-  el.innerHTML = top.map(rc => { const m = W.v[rc].mt; return `<div class="mr"><span class="lb"><i class="ref"></i>${rn(rc)} 4주</span><span class="${m > 0 ? 'up' : m < 0 ? 'dn' : ''}">${sgn(m, 2)}</span></div>`; }).join('');   // 2026-12-18: 1년 → 최근 4주(조정이 보이게)
+  el.innerHTML = top.map(rc => { const y = W.v[rc].yt; return `<div class="mr"><span class="lb"><i class="ref"></i>${rn(rc)}</span><span>${sgn(y, 2)}</span></div>`; }).join('');
 }
 /* 시장 자세히 '흐름'(2026-11-28 사용자 시안). FLOW = {top: [[이름, [1년 전, 건수], [3개월 전, 건수], [최근 3개월, 건수]]],
    gap: [[단지, [비교 단지], 3년 전, 1년 전, 지금]], cap: [[단지, 84㎡ 기준 시세, 천장]], buy: [[단지, seq, 고점, 지금]]}. 판정은 작가 숫자(③ 84 = 59)만 */
