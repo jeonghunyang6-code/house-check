@@ -99,3 +99,19 @@ def test_calculator_covers_and_numbers():
     if m:   # DSR 계산이 화면에 있을 때만(2026-12-12 보류 중)
         d = LOAN_RULES["dsr"]
         assert tuple(float(x) for x in m.groups()) == (d["limit"], d["stress"], d["ratio"]["var"], d["ratio"]["mix"], d["ratio"]["cyc"], d["other_stress"])
+
+
+def test_policy_titles_short():
+    """정책 목록 제목은 짧은 이름(PSHORT)이나 첫 쉼표·괄호·쌍점 앞까지(24자 넘으면 자름) — 2026-12-18 한 건만 본문처럼 길었음.
+    화면 pShort 와 같은 규칙으로, 짧은 이름이 없는데 잘려서 '…'로 끝나는 사건이 생기면 PSHORT 에 이름을 넣으라고 실패."""
+    import re
+    from pathlib import Path
+    from collector.policy import EVENTS
+    html = Path(__file__).resolve().parents[1].joinpath("tools/prototype/template_v2.html").read_text(encoding="utf-8")
+    block = html[html.index("const PSHORT = {"):html.index("};", html.index("const PSHORT = {"))]
+    short = dict(re.findall(r"'(\d{4}-\d\d-\d\d\|[^']+)': '([^']+)'", block))
+    assert "const pShort" in html and "${pShort(p)}" in html
+    for d, k, title, _ in EVENTS:
+        key = f"{d}|{k}"
+        t = short.get(key) or re.split(r"[:(,]", title)[0].strip()
+        assert len(t) <= 24, (key, t)
