@@ -1095,7 +1095,10 @@ const PSHORT = { '2026-10-01|세금': '조정지역 일시적 2주택 처분 3�
     $('#polMore').hidden = shown >= P.length;
   }
   const PN = D.v2_pnews || [];   // 뉴스 감지 후보(확인 전): 정책 이력에 넣기 전까지 따로
-  const UP = (D.v2_upcoming || []).map(([d, k, t]) => `<div class="pol" style="border-left-color:${KC[k] || 'var(--c3)'};border-left-style:dotted"><div class="pt"><b>${t}</b><span class="muted num">${dt(d)} · D-${Math.round((new Date(d) - new Date(D.asof)) / 864e5)}</span></div></div>`).join('');
+  const UPL = D.v2_upcoming || [], dday = (d) => Math.round((new Date(d) - new Date(D.asof)) / 864e5);
+  // 예정 일정은 접어 둠(2026-12-18 사용자 '정책에서 예정인 건 접어줘'): 제목 줄에 건수·가장 가까운 날만
+  const UP = UPL.length ? `<details class="more-f" style="margin:6px 0 8px"><summary>예정 일정 ${UPL.length}건 · 가장 가까운 D-${dday(UPL[0][0])}</summary>`
+    + UPL.map(([d, k, t]) => `<div class="pol" style="border-left-color:${KC[k] || 'var(--c3)'};border-left-style:dotted"><div class="pt"><b>${t}</b><span class="muted num">${dt(d)} · D-${dday(d)}</span></div></div>`).join('') + '</details>' : '';
   $('#polNew').innerHTML = UP + (PN.length ? PN.map(n => `<div class="pol" style="border-left-color:${KC[n.kind] || 'var(--c3)'};border-left-style:dashed"><div class="pt"><b>${n.kind} 새 발표? <span class="pill warn">확인 전</span></b><span class="muted num">${dt(n.d)} · 언론사 ${n.n}곳</span></div>${n.a ? `<div class="pn"><a href="${n.a.u}" target="_blank" rel="noopener">${n.a.t.slice(0, 60)}</a></div>` : ''}</div>`).join('')
     : '<p class="muted" style="margin:0 0 4px">뉴스 감지(하루 두 번): 최근 30일 새 정책 후보 없음</p>');
   $('#polMore').addEventListener('click', () => { shown = P.length; draw(); });
