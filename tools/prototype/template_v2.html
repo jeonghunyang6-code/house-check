@@ -1046,13 +1046,13 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
   $('#sigRbBody').innerHTML = parts.join(''); $('#sigRbDate').textContent = dt(a4.asof || d5.asof); $('#sigRb').hidden = false;
 })();
 /* 매수심리(2026-11-21 사용자): R-ONE 주간 매매수급지수 서울·수도권·동남권. 100 = 사려는 사람과 팔려는 사람이 비슷. 작가 기준 없음 → 숫자·흐름만
-   2026-12-18 사용자: KB 매수우위지수(아실이 보여주는 값) 보기 추가. 커뮤니티의 '20 이하 = 매수 기회'는 책 근거가 없어 선을 긋지 않고 과거 사실만 적는다 */
+   2026-12-18 사용자: KB 매수우위지수(아실이 보여주는 값) 보기 추가. 커뮤니티의 '20 이하 = 매수 기회'는 책 근거가 없어 판정에 쓰지 않는다. 사용자 요청으로 점선만(참고선) + 과거 사실 */
 (function supply() {
   const SRCS = {
     r: { data: D.v2_supply || {}, col: { '서울': 'var(--c1)', '수도권': 'var(--c3)', '동남권': 'var(--c2)' }, order: ['수도권', '동남권', '서울'], name: (k) => k, lbl: '매매수급지수', all: '2012~',
          note: '한국부동산원 매매수급지수. 동남권 = 강동·송파·강남·서초.' },
-    k: { data: D.v2_kbbuy || {}, col: { '서울': 'var(--c1)', '강북14개구': 'var(--c3)', '강남11개구': 'var(--c2)' }, order: ['강북14개구', '강남11개구', '서울'], name: (k) => k.replace('개구', '구'), short: (k) => k.replace(/\d+개구/, ''), lbl: 'KB 매수우위지수', all: '2003~',
-         note: 'KB부동산 매수우위지수(중개업소 설문, 100 + 매수자 많음 % − 매도자 많음 %). 강남11구 = 한강 이남(강동 포함). 서울이 20 아래였던 때: 2004 하반기, 2008-11~09-01, 2010~2013, 2022-10~23-01.' } };
+    k: { data: D.v2_kbbuy || {}, col: { '서울': 'var(--c1)', '강북14개구': 'var(--c3)', '강남11개구': 'var(--c2)' }, order: ['강북14개구', '강남11개구', '서울'], name: (k) => k.replace('개구', '구'), short: (k) => k.replace(/\d+개구/, ''), lbl: 'KB 매수우위지수', all: '2003~', ref: 20,
+         note: 'KB부동산 매수우위지수(중개업소 설문, 100 + 매수자 많음 % − 매도자 많음 %). 강남11구 = 한강 이남(강동 포함). 점선 20 = 커뮤니티 글의 매수 기준(책 근거 없음). 서울이 20 아래로 처음 간 때(2004-08, 2008-11, 2010-04, 2022-10) 4번 중 3번은 그 뒤 KB 시세가 8~10% 더 내렸어요.' } };
   const has = (o) => Object.keys(o.data).some(k => (o.data[k] || []).length);
   if (!has(SRCS.r) && !has(SRCS.k)) { $('#supCard').hidden = true; return; }
   if (!has(SRCS.k)) $('#supSrc').hidden = true;
@@ -1069,13 +1069,15 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
         <span class="d">${v >= 100 ? '<b style="color:var(--up2)">사려는 쪽 많음</b>' : '<b style="color:var(--dn2)">팔려는 쪽 많음</b>'}${n ? `<br>${n}주째 ${dir > 0 ? '오름' : '내림'}` : ''}</span></div>`; }).join('');
     const svg = $('#supChart'); svg.innerHTML = '';
     const S = Object.fromEntries(ks.map(k => [k, wk ? SUP[k].slice(-wk) : SUP[k]])), base = S['서울'] || S[ks[0]], n = base.length, d0 = base[0][0];
-    const vals = ks.flatMap(k => S[k].filter(r => r[0] >= d0).map(r => r[1])), lo = Math.min(60, Math.floor(Math.min(...vals) / 20) * 20), hi = Math.max(120, Math.ceil(Math.max(...vals) / 20) * 20);
+    const vals = ks.flatMap(k => S[k].filter(r => r[0] >= d0).map(r => r[1])), lo = Math.min(O.ref ? 0 : 60, Math.floor(Math.min(...vals) / 20) * 20), hi = Math.max(120, Math.ceil(Math.max(...vals) / 20) * 20);
     const L = 30, R = 46, T = 8, B = 18, W = 340, H = 170, t0 = new Date(d0).getTime(), t1 = new Date(base[n - 1][0]).getTime(), x = (d) => L + (W - L - R) * (new Date(d).getTime() - t0) / ((t1 - t0) || 1), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
     el('rect', { x: L, y: y(hi), width: W - L - R, height: y(100) - y(hi), fill: 'var(--up2)', opacity: 0.06 }, svg);
     el('rect', { x: L, y: y(100), width: W - L - R, height: y(lo) - y(100), fill: 'var(--dn2)', opacity: 0.06 }, svg);
     const gs = hi - lo > 120 ? 40 : 20;
     for (let v = lo; v <= hi; v += gs) { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 100 ? 'var(--ink-2)' : 'var(--line)', ...(v === 100 ? { 'stroke-dasharray': '3 3' } : {}) }, svg); txt(svg, L - 4, y(v) + 3, v, 'end', { style: `font-size:9px;fill:var(--ink-3)${v === 100 ? ';font-weight:700' : ''}` }); }
     if ((100 - lo) % gs) el('line', { x1: L, x2: W - R, y1: y(100), y2: y(100), stroke: 'var(--ink-2)', 'stroke-dasharray': '3 3' }, svg);
+    if (O.ref) { el('line', { x1: L, x2: W - R, y1: y(O.ref), y2: y(O.ref), stroke: 'var(--warn)', 'stroke-dasharray': '4 3', 'stroke-width': 1.3 }, svg);   // 2026-12-18 사용자: 커뮤니티 기준선(판정 아님)
+      txt(svg, W - R - 2, y(O.ref) + 10, '20 커뮤니티 기준', 'end', { style: 'font-size:8.5px;font-weight:700;fill:var(--warn);paint-order:stroke;stroke:var(--surface);stroke-width:3px' }); }
     const y0 = +d0.slice(0, 4), y1 = +base[n - 1][0].slice(0, 4), step = y1 - y0 > 12 ? 4 : y1 - y0 > 6 ? 2 : 1;
     for (let yy = y0 + 1; yy <= y1; yy += step) txt(svg, x(`${yy}-01-01`), H - 4, `${String(yy).slice(2)}년`, 'middle', { style: 'font-size:9px;fill:var(--ink-3)' });
     [['2025-06-28', '6·27'], ['2025-10-16', '10·15']].forEach(([d, t]) => { if (d < d0) return; el('line', { x1: x(d), x2: x(d), y1: T, y2: H - B, stroke: 'var(--ink-3)', 'stroke-dasharray': '1 3' }, svg);
