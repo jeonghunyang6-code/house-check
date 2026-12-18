@@ -49,7 +49,7 @@ def test_upcoming():
     from collector.policy import UPCOMING, upcoming
     assert all(u[3].startswith("https://") for u in UPCOMING)
     got = upcoming(date(2026, 10, 25))
-    assert [u[0] for u in got] == [date(2026, 12, 31)] * 3 + [date(2027, 1, 1)]   # 120일 안만(토허 2 + 스트레스 DSR 기한 + DSR 소득 산정)
+    assert [u[0] for u in got] == [date(2026, 12, 31)] * 2 + [date(2027, 1, 1)]   # 120일 안만(강남3구 토허 + 스트레스 DSR 기한 + DSR 소득 산정). 서울 전역 토허는 2026-12-18 에 2027-06-30 으로 연장
     assert [u[0] for u in upcoming(date(2027, 1, 2))] == []
 
 

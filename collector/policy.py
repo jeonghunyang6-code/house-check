@@ -70,7 +70,7 @@ ZONES: tuple[Zone, ...] = (
     Zone("토허", ("11200",), ("성수동1가", "성수동2가"), date(2021, 4, 27), None, "part", "성수 전략정비구역(걸친 동은 확인 필요)", S_2021_FOUR),
     Zone("토허", GANGNAM4, None, date(2025, 3, 24), None, "sgg", "강남3구·용산 아파트 전체(약 2,200단지). 2026-12-31 까지로 연장 보도", S_2025_03),
     Zone("토허", SEOUL + GG12, None, date(2025, 10, 20), None, "sgg",
-         "10·15 대책, 서울 전역·경기 12곳 아파트. 고시 기간 2026-12-31(연장 여부 미정, 2026-09 보도)", S_2025_10_TOH),
+         "10·15 대책, 서울 전역·경기 12곳 아파트. 고시 기간 2026-12-31 → 2027-06-30 까지 6개월 연장(2026-12-18 국토부 발표)", S_2025_10_TOH),
     Zone("규제지역", SEOUL21, None, None, date(2023, 1, 4), "sgg", "조정대상지역·투기과열지구. 2023-01-05 해제", S_2023_01),
     Zone("규제지역", GANGNAM4, None, None, None, "sgg", "2023-01-05 해제 때도 남음", S_2023_01),
     Zone("규제지역", GG_KEPT, None, None, date(2023, 1, 4), "sgg",
@@ -95,6 +95,7 @@ S_2026_06_DSR = "https://www.fnnews.com/news/202606301437527182"          # 하�
 S_2026_07_FSC = "https://www.korea.kr/news/policyNewsView.do?newsId=148970085"   # 금융위 하반기 업무보고(7-15)
 S_2026_08_LOAN = "https://www.dailian.co.kr/news/view/1677858"            # 8·13 금융 대책
 S_2026_12_RW = "https://www.fnnews.com/news/202612101826114261"           # 고위험 주담대 위험가중치(12-10)
+S_2026_12_TOH = "https://www.fnnews.com/news/202612181412196080"          # 서울 전역·경기 12곳 토허 6개월 연장(12-18 국토부)
 S_2025_12_FIRST = "https://www.geumcheon.go.kr/portal/contents.do?key=4561"      # 생애최초 취득세 감면(지특법 36조의3) 구청 안내
 S_2026_08_LTAX = "https://www.mt.co.kr/policy/2026/08/26/2026082609464888048"    # 2026 지방세제 개편안(8-26)
 S_DSR_RATIO = "https://www.newsis.com/view/NISX20251017_0003367170"      # 스트레스 금리 금리 방식별 반영 비율
@@ -159,6 +160,8 @@ EVENTS: tuple[tuple[date, str, str, str], ...] = (
     # 2026-12-04 추가: 정책 감지가 '국회 통과' 기사를 못 잡아 빠짐(이슈 #206). 감지 규칙에 통과·가결·공포 추가
     (date(2026, 12, 2), "세금", "종부세법 개정안 국회 통과(12-02 본회의): 실거주 1세대 1주택 기본공제 12억 → 14억, 비거주 1주택 12억 유지(8월 정부안 9억에서 후퇴), "
                               "공정시장가액비율 법정 하한 60 → 70%. 적용 시점은 기사마다 '내년부터' — 법 본문·국세청 공지 미확인", S_2026_12_TAX),
+    # 2026-12-18 사용자 '정책 목록 고쳐줘': 오늘 국토부 발표(언론사 4곳 확인). 강남3구·용산 서울시 지정분(12-31 끝)은 연장 발표 못 찾음
+    (date(2026, 12, 18), "토허", "서울 전역·경기 12곳 아파트 토허 2027-06-30 까지 6개월 연장(12-17 주정심·중도위), 규제지역 유지. 용산정비창 일대는 2027년 말까지", S_2026_12_TOH),
 )
 
 
@@ -191,6 +194,8 @@ EVENT_MORE: dict[tuple[date, str], tuple[tuple[str, ...], date]] = {
     (date(2026, 8, 13), "대출"): (("https://www.korea.kr/news/policyNewsView.do?newsId=148970396", "https://www.hankyung.com/article/2026081387076"),
                                   date(2026, 12, 12)),
     (date(2026, 12, 10), "대출"): (("https://www.etoday.co.kr/news/view/2659510", "https://www.mk.co.kr/article/12231111"), date(2026, 12, 12)),
+    (date(2026, 12, 18), "토허"): (("https://www.segye.com/newsView/20261218512579", "https://www.businesspost.co.kr/BP?command=article_view&num=454865",
+                                  "https://www.senmoney.co.kr/news/articleView.html?idxno=39479"), date(2026, 12, 18)),
     (date(2025, 12, 30), "세금"): (("https://view.asiae.co.kr/article/2026010111292517317", "https://www.lawtimes.co.kr/news/articleView.html?idxno=216496"),
                                   date(2026, 12, 12)),
     (date(2026, 8, 26), "세금"): (("https://www.ebn.co.kr/news/articleView.html?idxno=1721787", "https://view.asiae.co.kr/article/2026082615560654640"),
@@ -202,6 +207,8 @@ EVENT_MORE: dict[tuple[date, str], tuple[tuple[str, ...], date]] = {
 # 2026-12-11 사용자 '교차검증 강화': 지금 효력 있는 구역(ZONES)·대출 한도(LOAN_RULES)·다가오는 일정(UPCOMING)은 계산기·LTV·실거주 표시에
 # 바로 쓰이므로 날짜와 관계없이 B·C 이상이어야 한다(tests/test_provenance.py). 원래 출처 주소 → (더한 출처들, 확인한 날). 2026-12-11 웹 검색으로 확인
 SRC_MORE: dict[str, tuple[tuple[str, ...], date]] = {
+    S_2026_12_TOH: (("https://www.segye.com/newsView/20261218512579", "https://www.businesspost.co.kr/BP?command=article_view&num=454865",
+                     "https://www.senmoney.co.kr/news/articleView.html?idxno=39479"), date(2026, 12, 18)),
     S_2021_FOUR: (("https://news.seoul.go.kr/citybuild/archives/512421", "https://seoul.co.kr/news/economy/2021/04/21/20210421500159",
                    "https://www.newsis.com/view/NISX20210421_0001415230"), date(2026, 12, 11)),   # 서울시 21일 심의·27일 발효
     S_2025_03: (("https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95090779", "https://www.newsis.com/view/NISX20250319_0003104423",
@@ -255,8 +262,8 @@ def sources_of(src: str) -> tuple[str, ...]:
 
 # 다가오는 정책 일정(만료·마감). 텔레그램 주간 요약·화면 정책 목록에 D-day 로. 발표가 나면 ZONES·EVENTS 를 고치고 여기서 뺀다(2026-10-25 추가)
 UPCOMING: tuple[tuple[date, str, str, str], ...] = (
-    (date(2026, 12, 31), "토허", "서울 전역·경기 12곳 아파트 토허 고시 기간 끝(연장·해제 발표 대기)", S_2025_10_TOH),
-    (date(2026, 12, 31), "토허", "강남3구·용산 아파트 토허 기간 끝(2025-09 연장분)", S_2025_09_GN),
+    (date(2027, 6, 30), "토허", "서울 전역·경기 12곳 아파트 토허 연장분 끝(2026-12-18 발표)", S_2026_12_TOH),
+    (date(2026, 12, 31), "토허", "강남3구·용산 아파트 토허(서울시 지정) 기간 끝 — 서울 전역 토허가 2027-06-30 까지 덮음", S_2025_09_GN),
     (date(2027, 12, 31), "토허", "토허 실거주 의무 유예(세입자 있는 주택) 신청 마감", S_2026_09_TOH),
     (date(2027, 12, 31), "토허", "용인 기흥·화성 동탄·구리 토허 기간 끝", S_2026_06_DTN),
     # 2026-12-12: 매수 계획(2027~28)에 바로 걸리는 대출·세금 날짜
