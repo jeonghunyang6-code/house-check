@@ -240,6 +240,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 @media (max-width: 380px) { .sig { gap: 8px; } .sig .s { padding: 10px; } .sig .mr { font-size: 12px; gap: 4px; } .sig .mr span:last-child { font-size: 14px; } .sig .mr .lb { white-space: nowrap; gap: 4px; } }   /* 360px에서 '하위 신고가' 줄바꿈 막기 */
 .irow .kline { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; } .irow .kline .dot { width: 8px; height: 8px; margin-top: 0; } .irow .kline > span:last-child { margin-left: 4px; }
 .sig .mr span.good { color: var(--good); } .sig .mr span.warn { color: var(--warn); } .sig .mr span.bad { color: var(--bad); }
+.sig .mr span.up { color: var(--up2); } .sig .mr span.dn { color: var(--dn2); }
+#phChart { height: 58px; margin: 2px 0 0; } #phChart svg { display: block; overflow: visible; }   /* 시장국면 칸 서울 1년 미니 그래프(2026-12-18 사용자) */
 .dotlegend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--ink-3); }
 .dotlegend span { display: inline-flex; gap: 4px; align-items: center; }
 .dotlegend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -366,7 +368,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>핵심 신호 <small>바뀌면 알림</small></h2>
         <div class="sig" id="sigs"></div>
         <div class="dotlegend"><span><i style="background:var(--good)"></i>안정</span><span><i style="background:var(--warn)"></i>주의</span><span><i style="background:var(--bad)"></i>경고</span><span><i style="border:1.5px solid var(--c3);box-sizing:border-box"></i>참고(기준 없음)</span></div>
-        <p class="src" style="margin:4px 0 0">1년 = 주간 지수 · 국면 판정은 월간 12개월 · 상승장엔 하락 전환, 하락장엔 반등 전환 칸이 보임 · 내림세·오름세 3주째부터 켜짐 · 매수심리 = 부동산원 매매수급(100 아래 켜짐)</p>
+        <p class="src" style="margin:4px 0 0">그래프 = 서울 주간 매매지수 1년(색칠 = 내림세·오름세 구간) · 국면 판정은 월간 12개월 · 상승장엔 하락 전환, 하락장엔 반등 전환 칸이 보임 · 내림세·오름세 3주째부터 켜짐 · 매수심리 = 부동산원 매매수급(100 아래 켜짐)</p>
       </div>
       <div class="card" id="mBox">
         <h2>시장 자세히</h2>
@@ -830,6 +832,23 @@ $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // �
   $('#headline').innerHTML = `서울은 <b>${b1.state || '–'}</b>(1년 ${sgn(y1 != null ? y1 : +b1.value)}), ${hotTxt}.`;
 })();
 
+function drawPhChart() {
+  const el = $('#phChart'); if (!el) return;
+  const P = (D.v2_wk || []).filter(r => r.cls_id === 50008).slice(-53), vs = P.map(r => +r.v), L = vs.length - 1; if (L < 4) return;
+  // 색칠·글자 = 아래 '하락 전환' 칸과 같은 기준: 4주 변동이 몇 주째 같은 쪽인지
+  const c4 = vs.map((v, i) => i >= 4 ? Math.sign(v / vs[i - 4] - 1) : 0), dir = c4[L]; let n = 0; for (let i = L; i >= 4 && dir && c4[i] === dir; i--) n++;
+  const W = el.clientWidth || 140, H = 58, lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo) * 0.08 || 0.2;
+  const x = (i) => 3 + i / L * (W - 6), y = (v) => 4 + (hi + pad - v) / (hi - lo + 2 * pad) * (H - 16);
+  const pts = (a, b) => vs.slice(a, b + 1).map((v, k) => `${x(a + k).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const k0 = n >= 1 ? L - n : L, col = dir < 0 ? 'var(--dn2)' : 'var(--up2)', md = (d) => d.slice(2, 7).replace('-', '.');
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="서울 주간 매매지수 1년">
+    <polygon points="${x(0)},${H - 12} ${pts(0, L)} ${x(L)},${H - 12}" fill="var(--surface)"/>
+    <polyline points="${pts(0, k0)}" fill="none" stroke="var(--ink-2)" stroke-width="1.6" stroke-linejoin="round"/>
+    ${n >= 1 ? `<polyline points="${pts(k0, L)}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+    <circle cx="${x(L)}" cy="${y(vs[L])}" r="3" fill="${n >= 1 ? col : 'var(--ink-2)'}"/>
+    <text x="0" y="${H - 1}" font-size="10" fill="var(--ink-3)">${md(P[0].d)}</text>
+    ${n >= 1 ? `<text x="${W}" y="${H - 1}" text-anchor="end" font-size="10" font-weight="700" fill="${col}">${dir < 0 ? '내림세' : '오름세'} ${n}주째</text>` : `<text x="${W}" y="${H - 1}" text-anchor="end" font-size="10" fill="var(--ink-3)">${md(P[L].d)}</text>`}</svg>`;
+}
 (function signals() {
   const v = (k) => S[k] && S[k].value != null ? +S[k].value : null;
   const wy = (a) => { const o = ((D.weekly || {}).agg || {})[a]; return o && o.yt != null ? +o.yt : null; };   // ② 1년 = 주간 지수(기간별 변동·강동구 줄과 같은 기준)
@@ -859,7 +878,9 @@ $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // �
   // [제목, 결과 pill, [[이름, 값, 색]]] — 색: good 안정 / warn 주의 / bad 경고 / ref 기준 없는 참고
   const cards = [
     ['시장국면', `<span class="pill ${PH[st('b1_seoul')] || 'none'}">${st('b1_seoul') || '–'}</span>`,
-      [['서울', pc(wy('seoul') ?? v('b1_seoul'), 2), PH[st('b1_seoul')] || 'ref'], ['수도권', pc(wy('sudo') ?? v('b1_sudo'), 2), PH[st('b1_sudo')] || 'ref']]],
+      // 2026-12-18 사용자('시장국면이 제일 애매, 그래프로'): 서울 주간 지수 1년 선 + 끝에서 같은 쪽으로 이어진 주 색칠, 아래 1년·4주 두 줄
+      [`<div id="phChart"></div>`, ['서울 1년', pc(wy('seoul') ?? v('b1_seoul'), 2), PH[st('b1_seoul')] || 'ref'],
+       ['서울 4주', pc((((D.weekly || {}).agg || {}).seoul || {}).mt, 2), 'ref', (((D.weekly || {}).agg || {}).seoul || {}).mt < 0 ? 'dn' : 'up']]],
     ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span>`,
       [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['하위 신고가', (low ?? 0).toFixed(1) + '%', low >= 25 ? 'bad' : low >= 10 ? 'warn' : 'good'],
        ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'],
@@ -870,7 +891,9 @@ $('#hAsof').textContent = `${D.asof.slice(5).replace('-', '.')} 기준`;   // �
       [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['주담대', rate == null ? '–' : rate.toFixed(2) + '%', rateC],
        ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'], ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good']]],
   ];
-  $('#sigs').innerHTML = cards.map(([t, pill, rows]) => `<div class="s"><div class="hd"><b>${t}</b>${pill}</div>${rows.map(([k, x, c]) => `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('')}</div>`).join('');
+  // 줄 = [이름, 값, 점 색, 숫자 색(없으면 점 색)] 또는 HTML 조각(그래프)
+  $('#sigs').innerHTML = cards.map(([t, pill, rows]) => `<div class="s"><div class="hd"><b>${t}</b>${pill}</div>${rows.map(r => typeof r === 'string' ? r : `<div class="mr"><span class="lb"><i class="${r[2]}"></i>${r[0]}</span><span class="${r[3] != null ? r[3] : r[2] === 'ref' ? '' : r[2]}">${r[1]}</span></div>`).join('')}</div>`).join('');
+  drawPhChart();
 })();
 
 /* 지도 글씨 위치: 무게중심 대신 경계에서 가장 먼 안쪽 점(경계·바깥에 글씨가 걸리지 않게) */
@@ -3250,7 +3273,7 @@ function drawRentP() {
     + `</table><p class="muted" style="margin:4px 0 0;font-size:12px">압력 = 새 전세↓·전세값↑ · 순위: 수도권 ${yr.length}곳 중 · ←1년 전</p></div>`;
 }
 function drawSigMine() {
-  const box = $('#sigs .s'), W = D.weekly; if (!box || !W || !W.v) return;
+  const box = $('#sigs .s'), W = D.weekly; if (!box || !W || !W.v || $('#phChart')) return;   // 2026-12-18: 시장국면이 그래프 칸이면 관심 지역 줄 안 붙임
   let el = $('#sigMine'); if (!el) { box.insertAdjacentHTML('beforeend', '<div id="sigMine" style="display:contents"></div>'); el = $('#sigMine'); }
   const cnt = {}; [...watch].forEach(s => { const rc = infoOf(s)[1] || (main(s) || {}).rc; if (rc && W.v[rc] && W.v[rc].yt != null) cnt[rc] = (cnt[rc] || 0) + 1; });
   const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2);
