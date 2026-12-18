@@ -345,7 +345,7 @@ out['v2_supply'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f
                     for nm, cid in (('서울', 50008), ('수도권', 50002), ('동남권', 50015))}
 # 매수심리 카드 'KB 매수우위' 보기(2026-12-18 사용자, jobs/kb.py → kb_weekly 0097). 강남11개구 = 한강 이남(강동 포함)
 out['v2_kbbuy'] = {nm: [[r['d'], round(float(r['v']), 1)] for r in select(db, f"SELECT week_date::text d, value v FROM kb_weekly WHERE series = 'buyer' AND region = {lit(nm)} ORDER BY 1")]
-                   for nm in ('서울', '강남11개구', '강북14개구')}
+                   for nm in ('서울', '강남11개구', '강북14개구', '경기')}   # 경기 = 시장 탭 전환 칸(경기 시·생활권)
 # 시장 탭 큰 그래프 지역 선택(2026-12-18 사용자). 어느 지역을 보일지는 화면 기록(v2-mkregs, 비공개)이 정함 → 여기선 전부 싣는다
 # v2_wkr = {'d': [주], 'v': {시군구: [지수]}} 부동산원 주간 매매지수(2023-06~)
 def _wkr():
@@ -371,6 +371,40 @@ def _lzm():
         o.setdefault(r['z'], [nm.get(r['z'], r['z']), []])[1].append([r['m'], round(float(r['v']), 1)])
     return {z: x for z, x in o.items() if len(x[1]) >= 6}
 out['v2_lzm'] = _lzm()
+# v2_lzp = {생활권: [[시군구, 단지 수]]} 전환 칸 대체 지수(2026-12-18 사용자: 위례는 지수 뭘로). 생활권 단지가 그 시군구 단지의 5% 이상인 곳만 🔧
+# (위례: 성남 수정 15.8%·하남 9.2% 넣고 송파 2.7% 뺌 — 송파 지수는 잠실 등이 대부분). 화면에서 단지 수 가중 평균
+def _lzp():
+    o = {}
+    for r in select(db, """WITH t AS (SELECT region_code rc, count(*) n FROM complexes GROUP BY 1)
+      SELECT c.lifezone_id z, c.region_code rc, count(*) nz FROM complexes c JOIN t ON t.rc = c.region_code
+      WHERE c.lifezone_id IS NOT NULL GROUP BY 1, 2, t.n HAVING count(*) * 100.0 / t.n >= 5 ORDER BY 1, 3 DESC"""):
+        o.setdefault(r['z'], []).append([r['rc'], int(r['nz'])])
+    return o
+out['v2_lzp'] = _lzp()
+# v2_a4g = {묶음: [최근 4주 %, 그 전 4주 %, 최근 4주 건수]} 급매 비중 A4(jobs/market.py 와 같은 정의)를 한강 이남 11개 구 / 강북 14개 구로.
+# 구 하나는 4주 26~30건이라 1건에 4%p 흔들림 → KB 매수우위와 같은 묶음(2026-12-18 사용자)
+_GN11 = ('11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '11470')
+def _a4g():
+    from datetime import datetime as _dt4
+    from zoneinfo import ZoneInfo as _Z4
+    t = _dt4.now(_Z4('Asia/Seoul')).date().isoformat()
+    gn = ', '.join(f"'{x}'" for x in _GN11)
+    rows = select(db, f"""WITH r AS (
+        SELECT CASE WHEN d.region_code IN ({gn}) THEN '강남11' ELSE '강북14' END g, d.apt_seq, d.area_group, d.contract_date, d.price_10k FROM deals d
+        WHERE d.region_code LIKE '11%' AND NOT d.is_cancelled AND d.deal_type = '중개' AND d.floor IS DISTINCT FROM 1 AND d.contract_date > '{t}'::date - 56),
+      p AS (SELECT r.g, r.contract_date, r.price_10k, x.ref, x.n FROM r CROSS JOIN LATERAL (
+        SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY b.price_10k) AS ref, count(*) AS n FROM deals b
+        WHERE b.apt_seq = r.apt_seq AND b.area_group = r.area_group AND NOT b.is_cancelled AND b.deal_type = '중개' AND b.floor IS DISTINCT FROM 1
+          AND b.contract_date < r.contract_date AND b.contract_date >= r.contract_date - 90) x)
+      SELECT g, (contract_date > '{t}'::date - 28) AS cur, count(*) FILTER (WHERE n >= 3) AS total,
+             count(*) FILTER (WHERE n >= 3 AND price_10k <= ref * 0.95) AS gm FROM p GROUP BY 1, 2""")
+    o = {}
+    for g in ('강남11', '강북14'):
+        c = next((r for r in rows if r['g'] == g and r['cur']), None); p = next((r for r in rows if r['g'] == g and not r['cur']), None)
+        if c and c['total'] and p and p['total']:
+            o[g] = [round(c['gm'] * 100.0 / c['total'], 1), round(p['gm'] * 100.0 / p['total'], 1), int(c['total'])]
+    return o
+out['v2_a4g'] = _a4g()
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],
