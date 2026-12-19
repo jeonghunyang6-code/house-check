@@ -970,9 +970,10 @@ function signals() {
     [TR[0], `<span class="pill ${trC}">${trW}</span><small>${rnm}</small>`, `${trOn}/3`, '3개 중 켜진 수', trOn ? (falling ? 'acc' : dWarn ? 'bad' : 'warn') : 'good',
       /* 2026-12-19 사용자 '지표가 3개인 이유?': 세는 3개와 참고(세지 않음)를 나눠 보임 */
       [['§', '켜진 수에 세는 3개'], ...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']),
-       ['§', falling ? '참고 · 세지 않음' : '참고 · 세지 않음 (금리 트리거가 켜지면 2개도 경고)'],
-       ...(falling ? [] : [['금리 트리거', trig ? '켜짐' : '꺼짐', trig ? 'warn' : 'good']]), ...TR[2]],
-      [`${rnm} 3개월 ${pc(c13, 2)}`, zsel ? (reg === 'seoul' ? '생활권은 서울 기준' : `${rnm} = ${lzp.map(([rc]) => rn(rc).replace(/^(.+)시 (.+구)$/, '$1 $2')).join('·')} 평균`) : '', falling ? '오름세 3주째부터 켜짐' : '내림세·전세 3주째, KB 4주 하락이면 켜짐 · 금리 트리거 = 주담대 1년 +0.5%p 🔧', a4G ? `급매 = ${a4K === '강남11' ? '한강 이남 11개 구' : '강북 14개 구'}${zsel ? `(${rnm} 서울 쪽)` : ''}` : reg === 'seoul' ? '' : '급매 = 서울'].filter(Boolean).join(' · ')],
+       ['§', falling ? '참고 · 세지 않음' : '참고 · 세지 않음 (주담대 1년 +0.5%p 넘으면 2개도 경고)'],
+       ...(falling ? [] : [['주담대 1년', r1y == null ? '–' : (r1y > 0 ? '+' : '') + r1y.toFixed(1) + '%p', trig ? 'warn' : 'good']]), ...TR[2]],
+      /* 2026-12-19 사용자 '주석이 너무 길다': 3개월 변동(위 그래프와 겹침)·급매 범위(줄 이름에 있음)·금리 기준(줄에 숫자로) 뺌 */
+      [zsel && reg !== 'seoul' ? `${rnm} = ${lzp.map(([rc]) => rn(rc).split(' ').pop().replace(/[시구군]$/, '')).join('·')} 지수` : zsel ? '생활권은 서울 기준' : '', falling ? '오름세 3주째면 켜짐 🔧' : '내림세·전세 3주째, KB 4주 하락이면 켜짐 🔧'].filter(Boolean).join(' · ')],
     /* 2026-12-19 사용자: 미분양 빼고 주담대 금리를 이름 붙여 표기(상자 큰 숫자가 무엇인지 안 보였음) */
     ['주담대 금리', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span><small>전국</small>`, rate == null ? '–' : rate.toFixed(2) + '%', '5% 넘으면 부담 · 은행 신규 평균', rateC === 'ref' ? '' : rateC,
       [['주담대 금리', rate == null ? '–' : rate.toFixed(2) + '%', rateC === 'ref' ? 'ref' : rateC], ['1년 새', r1y == null ? '–' : (r1y > 0 ? '+' : '') + r1y.toFixed(2) + '%p', trig ? 'warn' : 'good'],
