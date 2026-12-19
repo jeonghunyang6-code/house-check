@@ -173,3 +173,61 @@ def test_server_error_retried_then_ok(monkeypatch):
     with pytest.raises(molit.ApiError):
         molit._get("https://example.invalid", {})
     assert slept == []
+
+
+def test_down_file_skips_pauses_in_later_step(tmp_path, monkeypatch):
+    """앞 단계가 접속 못 하고 멈추면 표시를 남기고, 뒤 단계는 쉬지 않고 한 번만 확인한 뒤 멈춘다 (2026-12-19).
+    다시 접속되면 표시를 지운다."""
+    import socket
+    import urllib.error
+    import urllib.request
+    from collector.sources import molit
+
+    down = tmp_path / "down"
+    monkeypatch.setenv(molit.DOWN_ENV, str(down))
+    slept = []
+    ok = {"on": False}
+
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"<ok/>"
+
+    def net(*a, **k):
+        if ok["on"]:
+            return Resp()
+        raise urllib.error.URLError(socket.timeout("timed out"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", net)
+    monkeypatch.setattr(molit.time, "sleep", slept.append)
+    molit.note_ok()
+    try:
+        errs = []
+        for _ in range(molit.UNREACHABLE_AFTER):   # 앞 단계: 평소대로 쉬고 나서 멈춤
+            try:
+                molit._get("https://example.invalid", {})
+            except molit.ApiError as e:
+                errs.append(e)
+        assert isinstance(errs[-1], molit.Unreachable) and down.exists()
+        assert "TimeoutError" in str(errs[0]) and molit.stop_why(errs[-1]) == "공공데이터포털 접속 불가"
+        assert molit.stop_why(molit.QuotaExceeded("HTTP 429")) == "호출 한도 초과"
+        assert [s for s in slept if s >= 60] == list(molit.CONN_PAUSES)
+
+        molit._conn_fails = molit._pause_i = 0     # 뒤 단계(새 프로세스)
+        slept.clear()
+        try:
+            molit._get("https://example.invalid", {})
+            raise AssertionError("멈춰야 함")
+        except molit.Unreachable:
+            pass
+        assert not [s for s in slept if s >= 60]   # 긴 휴식 없음
+
+        ok["on"] = True                           # 살아나면 표시를 지우고 평소대로
+        assert molit._get("https://example.invalid", {}) == "<ok/>" and not down.exists()
+    finally:
+        molit.note_ok()
