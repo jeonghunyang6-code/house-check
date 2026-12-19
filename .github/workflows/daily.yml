@@ -12,7 +12,9 @@ on:
   schedule:
     - cron: "47 20 * * *"
     # 2026-12-18: 공공데이터포털이 아침 수집 때 끊기면(12-08·12-18) 그날 거래가 하루 늦게 들어왔다.
-    # 같은 날 다시 받기: 오늘(KST) 실패한 수집이 있고 성공한 수집이 없을 때만 돌고, 아니면 스스로 취소(→ site·notify 안 돎)
+    # 다시 받기: 마지막으로 끝난 수집이 실패일 때만 돌고, 아니면 스스로 취소(→ site·notify 안 돎)
+    # 2026-12-19: GitHub 예약이 몇 시간씩 늦어(12-18 20:17 예약 → 실제 01:45 KST) 처음 판단식("오늘 KST 실패만 있음")은
+    # 자정을 넘기면 실패를 못 보고 취소됐다 → 날짜 대신 '마지막으로 끝난 실행'으로 본다
     - cron: "17 5 * * *"
     - cron: "17 11 * * *"
   workflow_dispatch:
@@ -32,6 +34,10 @@ permissions:
   contents: write  # 릴리스 자산(원본 보관 파일) 업로드
   actions: write   # 다시 받기 예약이 할 일 없으면 자기 실행을 취소
 
+env:
+  # 앞 단계가 공공데이터포털에 접속 못 하고 멈췄다는 표시. 뒤 단계는 같은 22분을 또 기다리지 않는다(collector/sources/molit.py)
+  HC_DOWN_FILE: /tmp/hc_datagokr_down
+
 concurrency:
   group: daily-snapshot
   cancel-in-progress: false
@@ -47,18 +53,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          since=$(date -u -d "$(TZ=Asia/Seoul date +%F) 00:00 +0900" +%FT%TZ)
-          st=$(gh api "repos/$REPO/actions/workflows/daily.yml/runs?created=>=$since&per_page=50" \
-            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .conclusion] | join(\" \")")
-          echo "오늘(KST, $since 부터) 수집 결과: ${st:-없음}"
-          case " $st " in *" success "*) need=0 ;; *" failure "*) need=1 ;; *) need=0 ;; esac
+          last=$(gh api "repos/$REPO/actions/workflows/daily.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status == \"completed\" and .conclusion != \"cancelled\" and .conclusion != \"skipped\")][0] | \"\(.conclusion) \(.created_at)\"")
+          echo "마지막으로 끝난 수집: ${last:-없음}"
+          case "$last" in failure*|timed_out*) need=1 ;; *) need=0 ;; esac
           if [ "$need" = 0 ]; then
             echo "다시 받을 필요 없음 → 이 실행 취소"
             gh run cancel "$GITHUB_RUN_ID" -R "$REPO"
             sleep 120
             exit 1
           fi
-          echo "오늘 수집이 실패만 있음 → 다시 받음"
+          echo "마지막 수집이 실패 → 다시 받음"
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:

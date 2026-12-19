@@ -36,7 +36,7 @@ from collector.db import Db, DbError, connect, lit, select
 from collector.regions import REGIONS, select_regions
 from collector.rent_stats import rent_to_row, summarize
 from collector.snapshot import keyed
-from collector.sources.molit import ApiError, QuotaExceeded, fetch_rents
+from collector.sources.molit import ApiError, QuotaExceeded, fetch_rents, stop_why
 from jobs.daily import default_months, parse_months, recheck_month
 
 KST = ZoneInfo("Asia/Seoul")
@@ -198,7 +198,7 @@ def _backfill(db: Db, store: Store, regions: list[str], months: list[str], today
             try:
                 got = fetch(code, month)
             except QuotaExceeded as e:
-                print(f"  전월세 {code} {REGIONS[code]} {month}: 호출 한도 초과로 중단: {e}", file=sys.stderr)
+                print(f"  전월세 {code} {REGIONS[code]} {month}: {stop_why(e)}로 중단: {e}", file=sys.stderr)
                 stop = True
                 break
             except ApiError as e:
@@ -312,7 +312,7 @@ def recheck(db: Db, store: Store, today: date, fetch=fetch_rents, wait=time.slee
         try:
             got = fetch_retry(fetch, code, month, wait)
         except QuotaExceeded as e:
-            print(f"  전월세 재확인 {code} {month}: 호출 한도 초과로 중단: {e}", file=sys.stderr)
+            print(f"  전월세 재확인 {code} {month}: {stop_why(e)}로 중단: {e}", file=sys.stderr)
             return 2
         except ApiError as e:
             failures += 1

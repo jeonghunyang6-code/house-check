@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 from collector.db import DbError, connect
 from collector.pg_store import KINDS, BootState, apply_snapshot_pg, complexes_sql, done_cells
 from collector.regions import REGIONS, select_regions
-from collector.sources.molit import ApiError, QuotaExceeded, fetch_rents, fetch_trades
+from collector.sources.molit import ApiError, QuotaExceeded, fetch_rents, fetch_trades, stop_why
 
 FETCH = {"trade": fetch_trades, "rent": fetch_rents}
 LABEL = {"trade": "매매", "rent": "전월세"}
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{tag} {len(rows)}건 신규{c['registered']} 해제{c['cancelled']} "
                       f"사라짐{c['disappeared']}{' [bootstrap]' if boot else ''}")
             except QuotaExceeded as e:
-                print(f"{tag} 호출 한도 초과로 중단: {e}", file=sys.stderr)
+                print(f"{tag} {stop_why(e)}로 중단: {e}", file=sys.stderr)
                 print(f"[daily] stopped in {time.monotonic() - t0:.0f}s totals={totals} failures={failures}")
                 return 2
             except (ApiError, DbError) as e:
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
                 totals[k] += v
             print(f"{tag} {len(rows)}건 신규{c['registered']} 해제{c['cancelled']} 사라짐{c['disappeared']}")
         except QuotaExceeded as e:
-            print(f"{tag} 호출 한도 초과로 중단: {e}", file=sys.stderr)
+            print(f"{tag} {stop_why(e)}로 중단: {e}", file=sys.stderr)
             return 2
         except (ApiError, DbError) as e:
             failures += 1
