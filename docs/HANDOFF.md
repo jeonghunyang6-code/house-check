@@ -1,4 +1,4 @@
-# 진행 현황과 인수인계 (최종 갱신 2026-12-18)
+# 진행 현황과 인수인계 (최종 갱신 2026-12-19)
 
 새 세션은 이 문서부터 읽고, **그다음 `docs/PRODUCT_PLAN.md`(사용자 상황·합의 결정·Supabase 설정·진행 트랙)를 읽는다.**
 작업 브랜치는 세션 시스템이 지정한 것을 따른다. **세션마다 브랜치가 달라 작업이 흩어진 적이 있다** (`inspiring-bell`, `vigilant-fermi`, `festive-heisenberg`, `brave-lamport`).
@@ -6,6 +6,11 @@
 2026-10-11 `brave-lamport` 세션에서 앞의 세 브랜치를 모두 합쳤다.
 
 ## ★ 최신 상태 (2026-11-21, busy-meitner 세션) — 새 세션은 여기부터
+
+**12-19 (Supabase 보안 경고·전송량 초과 대응, PR)**
+- 보안: Supabase 가 11-03부터 매주 `rls_disabled_in_public` 경고. 0017·0018·0019·0075·0077 이 만든 표 6개(dong_grade, b5_history, deal_anchor, deal_region_month, elem_school, redev_stage_hist)에 RLS 가 빠져 있었음 → `0098_rls_missing.sql`(정책 없음, 수집기·웹은 postgres 권한이라 영향 없음). **운영 DB 적용은 사용자가 SQL 편집기에서.** `tests/test_rls.py` 가 RLS 없는 새 표를 막음.
+- 전송량: 12-06 메일 — org 플랜 할당량 초과(egress, '5.5GB 아래로'), 2027-01-06 부터 Fair Use Policy. 무엇이 가장 큰지는 Supabase Usage 화면에서 아직 확인 못 함. 후보: 사이트를 열 때마다 `/api/state` 가 개인 기록 전부(호가 v2-naver 약 1.8MB)를 받던 것, site.yml 의 extract.py(매일 질문 약 88개).
+- `/api/state` GET 에 `?d=1&since=<수정시각>` → 키별 updated_at 만 먼저 보고 바뀐 키만 값(`{ver, all, keys}`). d 없으면 예전처럼 전부. `web/sync.js` 가 받은 수정 시각을 localStorage `hc-state-ver` 에 두고 다음에 보냄(받기 실패면 지워져 다음에 전부, 이 기기에 없는 키가 있으면 한 번 전부). `tests/test_state_api.py`. 이 기기에서 올린 키는 다음 열 때 한 번 다시 받음(updated_at 이 바뀌므로).
 
 **12-18 저녁 (시장 탭 개편 배포)**
 - 맨 위 큰 그래프 `#mkHero`: 3개월·1년·3년 + 지역 선택(서울 + 비공개 `user_state.v2-mkregs` 의 구·생활권, 최대 4곳 — 지역 이름은 코드·로그에 안 적음). 구 = `v2_wkr`(부동산원 주간), 생활권 = `v2_lzm`(실거래 월간 🔧).
