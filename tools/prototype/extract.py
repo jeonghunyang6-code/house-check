@@ -417,6 +417,17 @@ def _a4g():
             o[g] = [round(c['gm'] * 100.0 / c['total'], 1), round(p['gm'] * 100.0 / p['total'], 1), int(c['total'])]
     return o
 out['v2_a4g'] = _a4g()
+# v2_lza = {생활권: '강남11'|'강북14'} 서울 쪽 단지가 생활권 단지의 20% 이상이면 그 생활권 급매 칸에 쓸 묶음(가장 많은 서울 구 기준) 🔧
+# 2026-12-19 사용자 '위례 급매가 왜 서울?': 위례 39단지 중 송파 12 → 이남. 위례만 따로는 4주 12건이라 1건에 8%p 흔들림
+def _lza():
+    o = {}
+    for r in select(db, """WITH z AS (SELECT lifezone_id z, region_code rc, count(*) n FROM complexes WHERE lifezone_id IS NOT NULL GROUP BY 1, 2),
+      t AS (SELECT z, sum(n) tot, sum(n) FILTER (WHERE rc LIKE '11%') seoul FROM z GROUP BY 1)
+      SELECT DISTINCT ON (z.z) z.z, z.rc FROM z JOIN t USING (z) WHERE z.rc LIKE '11%' AND t.seoul * 100.0 / t.tot >= 20
+      ORDER BY z.z, z.n DESC"""):
+        o[r['z']] = '강남11' if r['rc'] in _GN11 else '강북14'
+    return o
+out['v2_lza'] = _lza()
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],
