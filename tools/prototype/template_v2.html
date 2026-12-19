@@ -888,7 +888,8 @@ function drawMkHero() {
     <circle cx="${x(L)}" cy="${y(vs[L])}" r="3.6" fill="${down ? 'var(--dn2)' : 'var(--ink-2)'}"/>
     <text x="0" y="${H - 3}" font-size="10.5" fill="var(--ink-3)">${P[0][0].slice(2, 7).replace('-', '.')}</text>
     <text x="${W}" y="${H - 3}" text-anchor="end" font-size="10.5" fill="var(--ink-3)">${md(P[L][0])}</text></svg>`;
-  $('#mkSrc').textContent = mon ? '실거래로 만든 월간 흐름(단지·면적별 중앙값 대비 가격, 3개월 이동 · 2024-12부터) · 최근 달은 신고 기한(30일) 전이라 바뀔 수 있음 🔧'
+  /* 2026-12-19 사용자: 한 줄로. 정의는 extract.py v2_lzm(단지·면적별 중앙값 대비 가격, 3개월 이동, 2024-12부터, 최근 달은 신고 기한 30일 전) */
+  $('#mkSrc').textContent = mon ? '실거래 월간 흐름 · 최근 달은 바뀔 수 있음 🔧'
     : `부동산원 주간 매매지수${reg === 'seoul' ? ' · 국면은 월간 12개월로 판정' : ''}`;
 }
 drawMkHero();
