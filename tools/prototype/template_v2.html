@@ -970,7 +970,7 @@ function signals() {
   const cards = [
     ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span><small>수도권</small>`, (low ?? 0).toFixed(1) + '%', '하위 지역 신고가 비중 · 10%부터 주의', lowC,
       [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'], ...outer],
-      '과열 = 25% 이상 + 상위 대비 0.6배 이상 🔧'],   // 2026-12-19 사용자: 다른 상자처럼 아래 한 줄(B5 경고선 2026-10-14)
+      '과열 = 하위 신고가 25%·상위 대비 0.6배 이상 🔧'],   // 2026-12-19 사용자: 다른 상자처럼 아래 한 줄(B5 경고선 2026-10-14)
     [TR[0], `<span class="pill ${trC}">${trW}</span><small>${rnm}</small>`, `${trOn}/3`, '3개 중 켜진 수', trOn ? (falling ? 'acc' : dWarn ? 'bad' : 'warn') : 'good',
       /* 2026-12-19 사용자 '지표가 3개인 이유?': 세는 3개와 참고(세지 않음)를 나눠 보임 */
       [['§', '켜진 수에 세는 3개'], ...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']),
