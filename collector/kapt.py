@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from datetime import date
 
-from collector.sources.molit import ApiError, QuotaExceeded, conn_failed, conn_pause, note_ok
+from collector.sources.molit import ApiError, QuotaExceeded, conn_failed, conn_pause, conn_why, note_ok
 
 LIST_URL = "https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4"
 INFO_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5"
@@ -38,6 +38,7 @@ DETAIL_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusDtlI
 def _get_json(url: str, params: dict, retries: int = 5) -> dict:
     key = os.environ["DATA_GO_KR_SERVICE_KEY"]
     full = url + "?" + urllib.parse.urlencode({"serviceKey": key, **params})
+    why = ""
     while True:
         body = None
         for attempt in range(retries):
@@ -49,13 +50,14 @@ def _get_json(url: str, params: dict, retries: int = 5) -> dict:
                 if e.code == 429:
                     raise QuotaExceeded("HTTP 429") from None
                 raise ApiError(f"HTTP {e.code}") from None
-            except (urllib.error.URLError, ConnectionError, TimeoutError):
+            except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+                why = conn_why(e)
                 if attempt < retries - 1:
                     time.sleep(2 * 2**attempt)
         if body is not None:
             break
         if not conn_pause():
-            raise conn_failed()
+            raise conn_failed(why)
     note_ok()
     if body.lstrip().startswith("<"):  # 게이트웨이 오류는 XML 로 온다
         if "LIMITED_NUMBER_OF_SERVICE_REQUESTS" in body:

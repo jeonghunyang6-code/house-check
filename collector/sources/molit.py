@@ -165,23 +165,51 @@ class Unreachable(QuotaExceeded):
     다음 실행이 이어서 하므로 멈추는 편이 낫다. 우회(다른 IP 등)는 하지 않는다."""
 
 
+def stop_why(e: BaseException) -> str:
+    """멈춘 이유 (로그 문구용, 뒤에 '로 중단'이 붙는다). 접속 못 한 것을 한도 초과로 적지 않는다."""
+    return "공공데이터포털 접속 불가" if isinstance(e, Unreachable) else "호출 한도 초과"
+
+
 UNREACHABLE_AFTER = int(os.environ.get("HC_UNREACHABLE_AFTER", "3"))
 # 2026-10-14: 끊김은 대개 짧게 몰려 온다(같은 API 를 번갈아 부르면 끊김 2~5번 뒤 다시 정상). 바로 멈추지 않고
 # 1분 → 5분 → 15분 쉬고 같은 호출을 다시 한다. 그래도 안 되면 Unreachable 로 멈춘다(다음 실행이 이어서). 우회는 하지 않는다
 CONN_PAUSES = (60, 300, 900)
 _conn_fails = 0
 _pause_i = 0
+# 2026-12-19: 12-18 아침 apis.data.go.kr 가 80분 넘게 응답 없음(08:56~10:18 KST 내내 시간 초과). 수집 단계가 22분 쉬고 멈춘 뒤
+# 다음 단계(전월세 재확인)가 같은 22분을 또 기다렸다. 같은 작업에서 앞 단계가 접속 못 하고 멈췄으면 이 파일을 남기고,
+# 뒤 단계는 쉬지 않고 한 번만 확인한 뒤 멈춘다(그사이 살아났으면 지우고 평소대로). 경로는 워크플로가 HC_DOWN_FILE 로 준다
+DOWN_ENV = "HC_DOWN_FILE"
+
+
+def _down_file() -> str:
+    return os.environ.get(DOWN_ENV, "")
+
+
+def _down_before() -> bool:
+    f = _down_file()
+    return bool(f) and os.path.exists(f)
 
 
 def note_ok() -> None:
     global _conn_fails, _pause_i
     _conn_fails = 0
     _pause_i = 0
+    if _down_before():
+        os.remove(_down_file())
+
+
+def conn_why(e: BaseException) -> str:
+    """연결 실패 종류(시간 초과·거부·주소 못 찾음 등). 원인을 가리려고 남긴다. URL(키 포함)은 싣지 않는다."""
+    r = getattr(e, "reason", None)
+    return type(r if isinstance(r, BaseException) else e).__name__
 
 
 def conn_pause() -> bool:
     """재시도를 다 쓴 연결 실패가 이번으로 UNREACHABLE_AFTER 번째면, 남은 휴식이 있을 때 쉬고 True(같은 호출을 다시 하라)."""
     global _conn_fails, _pause_i
+    if _down_before():
+        return False
     if _conn_fails + 1 >= UNREACHABLE_AFTER and _pause_i < len(CONN_PAUSES):
         print(f"  공공데이터포털 연결 실패 {_conn_fails + 1}번 연속 → {CONN_PAUSES[_pause_i]}초 쉬고 다시", file=sys.stderr, flush=True)
         time.sleep(CONN_PAUSES[_pause_i])
@@ -191,13 +219,19 @@ def conn_pause() -> bool:
     return False
 
 
-def conn_failed() -> ApiError:
+def conn_failed(why: str = "") -> ApiError:
     """재시도를 다 쓴 연결 실패 1회를 세고, 연달아 UNREACHABLE_AFTER 번이면 Unreachable 을 돌려준다 (호출한 쪽이 raise)."""
     global _conn_fails
     _conn_fails += 1
+    w = f" ({why})" if why else ""
+    if _down_before():
+        return Unreachable(f"connection failed{w}, 앞 단계도 접속 못 함")
     if _conn_fails >= UNREACHABLE_AFTER:
-        return Unreachable(f"connection failed {_conn_fails} calls in a row")
-    return ApiError("connection failed")
+        if _down_file():
+            with open(_down_file(), "w") as fh:
+                fh.write(why or "connection failed")
+        return Unreachable(f"connection failed {_conn_fails} calls in a row{w}")
+    return ApiError(f"connection failed{w}")
 
 
 def _t(item: ET.Element, tag: str) -> str:
@@ -317,6 +351,7 @@ def _get(url: str, params: dict[str, str | int], retries: int = 5) -> str:
     """429·403 은 재시도하지 않고 멈춘다. 연결 오류는 짧게, 서버 오류(5xx)는 두 번까지 쉬었다 다시."""
     full = url + "?" + urllib.parse.urlencode(params)
     srv = 0
+    why = ""
     while True:
         for attempt in range(retries):
             try:
@@ -332,11 +367,12 @@ def _get(url: str, params: dict[str, str | int], retries: int = 5) -> str:
                     srv += 1
                     continue
                 raise ApiError(f"HTTP {e.code}") from None  # URL(키 포함)을 예외에 싣지 않는다
-            except (urllib.error.URLError, ConnectionError, TimeoutError):
+            except (urllib.error.URLError, ConnectionError, TimeoutError) as e:
+                why = conn_why(e)
                 if attempt < retries - 1:
                     time.sleep(2 * 2**attempt)
         if not conn_pause():
-            raise conn_failed()
+            raise conn_failed(why)
 
 
 def _fetch_all(url: str, parse, lawd_cd: str, deal_ymd: str, service_key: str | None) -> list:

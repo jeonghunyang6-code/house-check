@@ -39,7 +39,7 @@ ORDER BY c.build_year, c.apt_seq LIMIT {int(limit)}""")
             r = fetch(t["bjd_code"], t["jibun"])
             streak = 0
         except QuotaExceeded as e:
-            print(f"  호출 한도 초과로 중단: {e}", file=sys.stderr)
+            print(f"  {stop_why(e)}로 중단: {e}", file=sys.stderr)
             rc = 2
             break
         except ApiError as e:
@@ -81,7 +81,7 @@ ORDER BY (coalesce(b.plat_area, 0) > 0), c.build_year, c.apt_seq LIMIT {int(limi
             ps = fetch_atch(t["bjd_code"], t["jibun"])
             streak = 0
         except QuotaExceeded as e:
-            print(f"  호출 한도 초과로 중단: {e}", file=sys.stderr)
+            print(f"  {stop_why(e)}로 중단: {e}", file=sys.stderr)
             rc = 2
             break
         except ApiError as e:
@@ -135,7 +135,7 @@ ORDER BY ({first}) DESC, coalesce(d.n, 0) DESC, c.apt_seq LIMIT {int(limit)}""")
             ds = fetch_dongs(t["bjd_code"], t["jibun"])
             streak = 0
         except QuotaExceeded as e:
-            print(f"  호출 한도 초과로 중단: {e}", file=sys.stderr)
+            print(f"  {stop_why(e)}로 중단: {e}", file=sys.stderr)
             rc = 2
             break
         except ApiError as e:
