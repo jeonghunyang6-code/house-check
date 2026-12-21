@@ -7,10 +7,18 @@ name: morning
 on:
   schedule:
     - cron: "17 19 * * *"   # 04:17 KST
+    # 2026-12-21: 공공데이터포털이 새벽에 끊기면(12-12·12-18) 다음 날까지 비었다 → 저녁에 한 번 더.
+    # 마지막으로 끝난 실행이 실패일 때만 돌고, 아니면 스스로 취소(daily.yml 과 같은 방식)
+    - cron: "41 8 * * *"    # 17:41 KST
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: write   # 할 일 없는 다시 받기가 자기 실행을 취소 + 다시 받은 뒤 site.yml 실행
+
+env:
+  # 앞 단계가 공공데이터포털에 접속 못 하고 멈췄다는 표시. 뒤 단계는 같은 22분을 또 기다리지 않는다(collector/sources/molit.py)
+  HC_DOWN_FILE: /tmp/hc_datagokr_down
 
 concurrency:
   group: morning
@@ -26,6 +34,23 @@ jobs:
       HC_DB_BACKEND: psql
       PYTHONUNBUFFERED: "1"
     steps:
+      - name: 다시 받기 필요한지 (저녁 예약만)
+        if: ${{ github.event_name == 'schedule' && github.event.schedule == '41 8 * * *' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          last=$(gh api "repos/$REPO/actions/workflows/morning.yml/runs?per_page=30" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status == \"completed\" and .conclusion != \"cancelled\" and .conclusion != \"skipped\")][0] | \"\(.conclusion) \(.created_at)\"")
+          echo "마지막으로 끝난 수집: ${last:-없음}"
+          case "$last" in failure*|timed_out*) need=1 ;; *) need=0 ;; esac
+          if [ "$need" = 0 ]; then
+            echo "다시 받을 필요 없음 → 이 실행 취소"
+            gh run cancel "$GITHUB_RUN_ID" -R "$REPO"
+            sleep 120
+            exit 1
+          fi
+          echo "마지막 수집이 실패 → 다시 받음"
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
@@ -58,3 +83,8 @@ jobs:
             [ "$rc" -eq 2 ] && break   # 호출 한도 초과·연속 접속 실패 → 다음 날 이어서
           done
           exit $rc
+      - name: 화면에 반영 (저녁에 다시 받았을 때만)
+        if: ${{ success() && github.event_name == 'schedule' && github.event.schedule == '41 8 * * *' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/site.yml/dispatches" -f ref="${{ github.ref_name }}"

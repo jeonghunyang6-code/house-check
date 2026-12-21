@@ -27,6 +27,10 @@ class SgisError(Exception):
     pass
 
 
+class SgisUnreachable(SgisError):
+    """서버에 아예 접속이 안 됨(시간 초과·끊김). 주소 탓이 아니므로 '못 찾음'으로 적으면 안 된다(2026-12-21)."""
+
+
 class Sgis:
     def __init__(self, key: str | None = None, secret: str | None = None, sleep=time.sleep):
         self.key = key or os.environ["SGIS_CONSUMER_KEY"]
@@ -42,7 +46,8 @@ class Sgis:
                     return json.loads(r.read().decode("utf-8"))
             except (urllib.error.URLError, ConnectionError, TimeoutError, json.JSONDecodeError) as e:
                 if attempt == 3:
-                    raise SgisError(type(e).__name__) from None   # 메시지에 URL(토큰) 이 들어갈 수 있어 이름만
+                    err = SgisError if isinstance(e, (urllib.error.HTTPError, json.JSONDecodeError)) else SgisUnreachable
+                    raise err(type(e).__name__) from None   # 메시지에 URL(토큰) 이 들어갈 수 있어 이름만
                 self.sleep(2 * 2 ** attempt)
         raise AssertionError
 

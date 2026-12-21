@@ -1,11 +1,18 @@
-# 진행 현황과 인수인계 (최종 갱신 2026-12-18)
+# 진행 현황과 인수인계 (최종 갱신 2026-12-22)
 
 새 세션은 이 문서부터 읽고, **그다음 `docs/PRODUCT_PLAN.md`(사용자 상황·합의 결정·Supabase 설정·진행 트랙)를 읽는다.**
 작업 브랜치는 세션 시스템이 지정한 것을 따른다. **세션마다 브랜치가 달라 작업이 흩어진 적이 있다** (`inspiring-bell`, `vigilant-fermi`, `festive-heisenberg`, `brave-lamport`).
 새 세션은 시작할 때 `git fetch origin` 후 `git branch -r`로 다른 `claude/*` 브랜치에 더 새 커밋이 있는지 먼저 확인하고, 있으면 합친다.
 2026-10-11 `brave-lamport` 세션에서 앞의 세 브랜치를 모두 합쳤다.
 
-## ★ 최신 상태 (2026-11-21, busy-meitner 세션) — 새 세션은 여기부터
+## ★ 최신 상태 (2026-12-22) — 새 세션은 여기부터
+
+**12-22 (전체 점검 → DB 잠금·수집 보완, 사용자 '잠금과 수집부터 올려줘')**
+- DB 잠금(0098, 적용 완료): RLS 빠진 표 6개 켬, 뷰 4개 `security_invoker`. anon 으로 읽으면 0행, postgres 는 그대로. 새 표·뷰는 `tests/test_db_lock.py` 가 막음
+- morning.yml: 저녁(17:41 KST 예약) 다시 받기 — 마지막 실행이 실패일 때만, 성공하면 site.yml 실행. `HC_DOWN_FILE` 로 뒤 단계가 같은 22분을 또 안 기다림
+- 분양권 수집은 접속 불가여도 '성공'으로 끝났음 → 실패(2)로. 청약 좌표(SGIS)는 끊기면 바로 멈추고 비워 둠(전엔 30분 기다리다 취소 + '없음'으로 굳음, 12-21 7건 되돌림)
+- 12-18·12-21 포털 접속 실패는 **포털 전체 장애라고 단정 못 함**: 12-19 08:56~09:22 KST 에 daily 는 되고 morning 은 계속 실패(러너마다 다름)
+- 점검에서 나온 남은 일: ① 계획 탭 '지금 살 수 있어요'가 DSR 을 안 봄(아래 보류 항목, 사내대출 실제 조건 필요) ② 시장 탭 '바뀌면 알림' 문구인데 신호 알림 기능이 없음 ③ ARCHITECTURE.md 가 실제와 다름(Next.js·ECharts 등)
 
 **12-19 (시장 탭 다듬기 배포)**
 - 오늘 볼 것을 맨 위로. 위례(월간 12점) 그래프를 점 없는 단조 곡선으로
@@ -429,7 +436,7 @@ curl -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
 | `0007_rent_archive.sql` | **적용 완료** — `rent_monthly`(전월세 요약), `archive_cells`(파일 목록) (+RLS) |
 
 마이그레이션 적용 기록 표(`schema_migrations` 등)는 아직 없다. 새 마이그레이션을 추가하면 이 표를 갱신할 것.
-**새 표를 만들면 RLS도 같이 켠다.**
+**새 표를 만들면 RLS도 같이 켠다. 뷰는 `WITH (security_invoker = true)`.** (`tests/test_db_lock.py`)
 
 ### 다음 할 일
 

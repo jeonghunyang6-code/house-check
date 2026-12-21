@@ -128,7 +128,7 @@ def match_presale(db: Db) -> int:
 
 def run(db: Db, regions: list[str], months: int, backfill: bool = False) -> int:
     yms = months_back(date.today(), months)
-    total = 0
+    total = rcode = 0
     try:
         for rc in regions:
             for ym in yms:
@@ -137,7 +137,8 @@ def run(db: Db, regions: list[str], months: int, backfill: bool = False) -> int:
                     save(db, rows, backfill)
                     total += len(rows)
     except M.QuotaExceeded as e:
-        print(f"  하루 한도: {e} → 여기까지 저장", file=sys.stderr)
+        print(f"  {M.stop_why(e)}: {e} → 여기까지 저장", file=sys.stderr)
+        rcode = 2 if isinstance(e, M.Unreachable) else 0   # 접속 불가는 실패로 끝내야 저녁 다시 받기(morning.yml)가 돈다(2026-12-21)
     except M.ApiError as e:
         print(f"  멈춤: {e}", file=sys.stderr)
         link(db)
@@ -146,7 +147,7 @@ def run(db: Db, regions: list[str], months: int, backfill: bool = False) -> int:
     print(f"  분양 단지 ↔ 청약홈: 새로 {match_presale(db)}곳")
     s = select(db, "SELECT count(*) n, count(apt_seq) linked, count(*) FILTER (WHERE kind = '입주권') ip FROM right_deals")[0]
     print(f"  분양권·입주권: 이번 {total:,}건(시군구 {len(regions)} × {len(yms)}달), 전체 {s['n']:,}건 · 단지 연결 {s['linked']:,} · 입주권 {s['ip']:,}")
-    return 0
+    return rcode
 
 
 def main(argv: list[str] | None = None) -> int:
