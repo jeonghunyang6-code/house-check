@@ -1,0 +1,87 @@
+"""바깥 서버가 끊겼을 때(2026-12-21): 성공으로 끝나거나 '못 찾음'으로 굳지 않아야 한다."""
+
+import io
+import urllib.error
+
+import pytest
+
+from collector import sgis
+from collector.sources import molit as M
+from jobs import presale, right_deals
+
+
+@pytest.mark.parametrize("err,cls", [
+    (TimeoutError(), sgis.SgisUnreachable), (urllib.error.URLError("refused"), sgis.SgisUnreachable), (ConnectionResetError(), sgis.SgisUnreachable),
+    (urllib.error.HTTPError("u", 500, "x", {}, io.BytesIO()), sgis.SgisError)])
+def test_sgis_tells_outage_from_bad_address(monkeypatch, err, cls):
+    def boom(*a, **k):
+        raise err
+    monkeypatch.setattr(sgis.urllib.request, "urlopen", boom)
+    s = sgis.Sgis("k", "s", sleep=lambda n: None)
+    s.token = "t"
+    with pytest.raises(sgis.SgisError) as e:
+        s.geocode("서울특별시 송파구 가락동 1")
+    assert type(e.value) is cls
+
+
+class FakeDb:
+    def __init__(self):
+        self.sql = []
+
+    def query(self, s):
+        self.sql.append(s)
+        return []
+
+
+def _presale(monkeypatch, geocode):
+    db, calls = FakeDb(), []
+
+    class Sg:
+        def geocode(self, addr):
+            calls.append(addr)
+            return geocode(len(calls))
+
+    def sel(_db, q):
+        if "SELECT house_no, address" in q:
+            return [{"house_no": str(i), "address": f"서울특별시 송파구 가락동 {i}번지"} for i in range(1, 6)]
+        return [{"n": 0}] if "count(*)" in q else []
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "k")
+    monkeypatch.setattr(presale, "fetch", lambda *a, **k: [])
+    monkeypatch.setattr(presale, "select", sel)
+    monkeypatch.setattr(presale, "Sgis", Sg)
+    after = []
+    for f in ("link_totals", "react", "load_plan", "prices", "price_ratio", "recent"):
+        monkeypatch.setattr(presale, f, lambda *a, _f=f, **k: after.append(_f) or 0)
+    assert presale.run(db, 100) == 0
+    return [s for s in db.sql if "UPDATE presale SET lat" in s], calls, after
+
+
+def test_presale_stops_geocoding_on_outage_and_keeps_going(monkeypatch):
+    def geo(n):
+        if n == 1:
+            return {"x": "127.1", "y": "37.5"}
+        raise sgis.SgisUnreachable("TimeoutError")
+    ups, calls, after = _presale(monkeypatch, geo)
+    text = "\n".join(ups)
+    assert len(calls) == 2                                   # 첫 끊김에서 멈춤
+    assert "house_no = '1'" in text and "'none'" not in text   # 받은 것은 저장, 나머지는 비워 둠
+    assert after == ["link_totals", "react", "load_plan", "prices", "price_ratio", "recent"]   # 뒤 단계는 그대로
+
+
+def test_presale_bad_address_is_still_none(monkeypatch):
+    def geo(n):
+        raise sgis.SgisError("errCd=-200")
+    ups, _, _ = _presale(monkeypatch, geo)
+    assert "\n".join(ups).count("geo_method = 'none'") == 5
+
+
+@pytest.mark.parametrize("err,rc", [(M.Unreachable("connection failed"), 2), (M.QuotaExceeded("429"), 0)])
+def test_right_deals_outage_is_failure(monkeypatch, err, rc):
+    def boom(*a):
+        raise err
+    linked = []
+    monkeypatch.setattr(right_deals.M, "fetch_rights", boom)
+    monkeypatch.setattr(right_deals, "link", lambda db: linked.append(1))
+    monkeypatch.setattr(right_deals, "match_presale", lambda db: 0)
+    monkeypatch.setattr(right_deals, "select", lambda *a: [{"n": 0, "linked": 0, "ip": 0}])
+    assert right_deals.run(FakeDb(), ["11710"], 1) == rc and linked == [1]

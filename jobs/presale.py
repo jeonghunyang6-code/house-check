@@ -23,7 +23,7 @@ from collector.presale import (AREAS, PLAN_FILE, SCHED, _date, address_candidate
                               parse_models, parse_plan, parse_schedule, total_households)
 from collector.datagokr_file import CaptchaRequired, DownloadError, download
 from collector.regions import REGIONS
-from collector.sgis import Sgis, SgisError
+from collector.sgis import Sgis, SgisError, SgisUnreachable
 
 URL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 URL_MDL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancMdl"   # 주택형별 (분양가)
@@ -81,17 +81,30 @@ def run(db: Db, geo_limit: int) -> int:
           for c in select(db, "SELECT lat, lng, region_code, lifezone_id FROM complexes WHERE lat IS NOT NULL")]
     geo_n = {"jibun": 0, "dong": 0, "none": 0}
     batch = []
+
+    def save_batch() -> None:
+        if batch:
+            db.query("BEGIN;\n" + "\n".join(batch) + "\nCOMMIT;")
+            batch.clear()
+
     for i, p in enumerate(todo, 1):
         lat = lng = rc = z = None
         method = "none"
+        down = False
         for m, addr in address_candidates(p["address"]):
             try:
                 hit = sg.geocode(addr)
+            except SgisUnreachable as e:
+                print(f"  SGIS 접속 불가({e}) → 좌표는 다음 실행에서 ({i - 1}/{len(todo)}까지)", file=sys.stderr, flush=True)
+                down = True
+                break
             except SgisError:
                 hit = None
             if hit and hit.get("x") and hit.get("y"):
                 lat, lng, method = float(hit["y"]), float(hit["x"]), m
                 break
+        if down:   # 2026-12-21: 끊긴 채 7건을 30분 기다리다 작업이 취소되고, '없음'으로 굳었다 → geo_method 를 비워 둔다
+            break
         if lat is not None:
             near = [c for c in cx if abs(c[0] - lat) < 0.03 and abs(c[1] - lng) < 0.04]
             if near:
@@ -102,9 +115,9 @@ def run(db: Db, geo_limit: int) -> int:
         batch.append(f"UPDATE presale SET lat = {lit(lat)}, lng = {lit(lng)}, geo_method = {lit(method)}, region_code = {lit(rc)}, "
                      f"lifezone_id = {lit(z)} WHERE house_no = {lit(p['house_no'])};")
         if len(batch) >= 100 or i == len(todo):
-            db.query("BEGIN;\n" + "\n".join(batch) + "\nCOMMIT;")
-            batch.clear()
+            save_batch()
             print(f"  좌표 {i}/{len(todo)} {geo_n}", flush=True)
+    save_batch()
     left = select(db, "SELECT count(*) AS n FROM presale WHERE geo_method IS NULL")[0]["n"]
     print(f"  공고 {len(rows)}건 저장, 이번에 좌표 {geo_n}, 남은 {left}건")
     return link_totals(db) or react(db) or load_plan(db, None) or prices(db, key) or price_ratio(db) or recent(db, key)
