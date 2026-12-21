@@ -46,7 +46,10 @@ def _presale(monkeypatch, geocode):
             return [{"house_no": str(i), "address": f"서울특별시 송파구 가락동 {i}번지"} for i in range(1, 6)]
         return [{"n": 0}] if "count(*)" in q else []
     monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "k")
-    monkeypatch.setattr(presale, "fetch", lambda *a, **k: [])
+    item = {"house_no": "9", "name": "n", "address": "a", "area": "서울", "households": 1, "move_in_ym": "202801",
+            "notice_date": "2026-12-01", "house_type": "h", "imprmn": "N"}
+    monkeypatch.setattr(presale, "fetch", lambda *a, **k: [item])
+    monkeypatch.setattr(presale, "parse_item", lambda it: it)
     monkeypatch.setattr(presale, "select", sel)
     monkeypatch.setattr(presale, "Sgis", Sg)
     after = []
@@ -85,3 +88,17 @@ def test_right_deals_outage_is_failure(monkeypatch, err, rc):
     monkeypatch.setattr(right_deals, "match_presale", lambda db: 0)
     monkeypatch.setattr(right_deals, "select", lambda *a: [{"n": 0, "linked": 0, "ip": 0}])
     assert right_deals.run(FakeDb(), ["11710"], 1) == rc and linked == [1]
+
+
+def test_empty_presale_answer_is_failure_and_writes_nothing(monkeypatch):
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "k")
+    monkeypatch.setattr(presale, "fetch", lambda *a, **k: [])
+    db = FakeDb()
+    assert presale.run(db, 10) == presale.recent(db, "k") == presale.prices(db, "k") == 2 and db.sql == []
+
+
+def test_presale_error_body_raises_without_key(monkeypatch):
+    monkeypatch.setattr(presale.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b'{"code": -4, "msg": "x"}'))
+    with pytest.raises(OSError) as e:
+        presale.fetch("서울", "SECRETKEY")
+    assert "code=-4" in str(e.value) and "SECRETKEY" not in str(e.value)
