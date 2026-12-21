@@ -51,10 +51,18 @@ def fetch(area: str | None, key: str, url: str = URL, cond: dict | None = None) 
                 time.sleep(2 ** i)
         else:
             raise OSError(f"{area} page {page} 실패")
-        out += d.get("data", [])
+        if not isinstance(d.get("data"), list):   # 오류 안내만 온 응답(칸 이름과 코드만 찍는다. 주소에 키가 있어 싣지 않음)
+            raise OSError(f"{area or '전국'} page {page}: data 칸 없음 {sorted(d)} code={d.get('code')}")
+        out += d["data"]
         if page * 500 >= int(d.get("matchCount") or 0):
             return out
         page += 1
+
+
+def empty(what: str) -> int:
+    """청약홈이 빈 답(0건)을 주면 실패로 끝낸다. 2026-12-22 07:51 KST: 세 지역·전국 모두 0건인데 '성공'으로 끝나 알 수 없었다. 저장된 자료는 그대로 둔다."""
+    print(f"  청약홈이 {what} 0건을 줌 → 빈 응답으로 보고 멈춤(저장된 자료는 그대로)", file=sys.stderr, flush=True)
+    return 2
 
 
 def run(db: Db, geo_limit: int) -> int:
@@ -64,6 +72,8 @@ def run(db: Db, geo_limit: int) -> int:
         got = [p for p in (parse_item(it) for it in fetch(area, key)) if p]
         rows.update({p["house_no"]: p for p in got})
         print(f"  {area}: 공고 {len(got)}건", flush=True)
+    if not rows:
+        return empty("공고")
     today = time.strftime("%Y-%m-%d")
     vals = [f"({lit(p['house_no'])}, {lit(p['name'])}, {lit(p['address'])}, {lit(p['area'])}, {p['households']}, {lit(p['move_in_ym'])}, "
             f"{lit(p['notice_date'])}, {lit(p['house_type'])}, {lit(p['imprmn'])}, {lit(today)})" for p in rows.values()]
@@ -143,6 +153,8 @@ def recent(db: Db, key: str, today: str | None = None) -> int:
                 rows[p["house_no"]] = {**p, **parse_schedule(it)}
     print(f"  최근 {RECENT_DAYS}일 공고 {len(rows)}건 · 특공 날짜 있음 {sum(1 for r in rows.values() if r['sp_start'])} · "
           f"1순위 날짜 {sum(1 for r in rows.values() if r['r1_start'])} · 링크 {sum(1 for r in rows.values() if r['url'])}", flush=True)
+    if not shown:   # 받은 공고 자체가 0건(기간 밖이라 없는 것과 다름)
+        return empty("공고")
     if not rows:
         return 0
     mshown, ext, mdl = False, {}, []
@@ -176,6 +188,8 @@ def recent(db: Db, key: str, today: str | None = None) -> int:
 def prices(db: Db, key: str) -> int:
     """청약홈 주택형별 → presale 분양가 (0042). 전국 전체를 받아 우리 공고만 쓴다(지역 조건이 없는 API)."""
     items = fetch(None, key, URL_MDL)
+    if not items:
+        return empty("주택형")
     if items and not {"HOUSE_MANAGE_NO", "HOUSE_TY", "LTTOT_TOP_AMOUNT"} <= set(items[0]):
         print(f"  주택형별 응답 칸이 예상과 다름: {sorted(items[0])}", file=sys.stderr)
         return 2
