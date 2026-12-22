@@ -500,7 +500,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <p class="fsec">은행 소득 심사 <span class="muted" style="font-size:var(--fs-note)">DSR</span></p>
           <label for="b_ainc">세전 연소득 (만원)<input id="b_ainc" inputmode="numeric" value="" placeholder="비우면 어림"></label>
           <label for="b_rtype">주담대 금리 방식<select id="b_rtype"><option value="mix">혼합형</option><option value="cyc">주기형</option><option value="var">변동형</option></select></label>
-          <label for="b_odsr" style="grid-column:1/-1">그 밖의 대출을 심사에<select id="b_odsr"><option value="1">넣음 (은행 대출·협약 대출)</option><option value="0">안 넣음 (회사가 직접 빌려줌)</option></select></label>
+          <label for="b_odsr" style="grid-column:1/-1">받는 순서<select id="b_odsr"><option value="0">주담대 먼저, 그 밖의 대출은 나중</option><option value="1">그 밖의 대출 먼저 (심사에 들어감)</option></select></label>
         </form>
         <div class="kpis" id="bKpis"></div>
         <div class="stack" id="bStack" aria-hidden="true"></div>
@@ -821,12 +821,13 @@ const Calc = {
   costs(p) { return Calc.acqTax(p) + Calc.brokerFee(p) + Calc.legal(p) + 200; },   // 🔧 이사 200만
   /* DSR(2026-12-12 사용자, 리치고 대조 §6 A): 1년 원리금 ÷ 세전 연소득 ≤ 40%(은행권). 수도권·규제지역 주담대는 스트레스 금리 3.0%p를 더해 계산하되
      금리 방식별로 변동 100%·혼합 80%·주기 40%만 반영(10·15 대책, 금융위 2025-10-15 · 뉴시스 2025-10-17 · 파이낸셜뉴스 2026-06-30 '연말까지 유지').
-     그 밖 대출은 만기 일시면 원금을 5년에 나눠 갚는다고 보고, 1억 넘는 신용대출엔 스트레스 1.5%p(3단계). 세전 연소득이 비면 세후 월소득 × 12 ÷ 🔧0.82 로 어림 */
-  DSR: { LIMIT: 0.4, STRESS: 3.0, RATIO: { var: 1, mix: 0.8, cyc: 0.4 }, OTHER_STRESS: 1.5, NET: 0.82 },
+     그 밖 대출은 만기 일시면 원금을 5년에 나눠 갚는다고 보고, 1억 넘는 신용대출엔 스트레스 1.5%p(3단계). 세전 연소득이 비면 세후 월소득 × 12 ÷ 🔧0.82 로 어림.
+     OTHER_YR 🔧 = 실제 금리가 낮아도 심사에선 최소 1억당 1년 1,600만(10년·6% 원금균등, 동료 경험담)으로 봄 */
+  DSR: { LIMIT: 0.4, STRESS: 3.0, RATIO: { var: 1, mix: 0.8, cyc: 0.4 }, OTHER_STRESS: 1.5, NET: 0.82, OTHER_YR: 0.16 },
   dsr(f) {
     const D_ = Calc.DSR, est = !(f.ainc > 0), ainc = est ? Math.round(f.inc * 12 / D_.NET / 100) * 100 : f.ainc;
     const add = D_.STRESS * (D_.RATIO[f.rtype] ?? D_.RATIO.mix), orate = f.orate + (f.other > 10000 ? D_.OTHER_STRESS : 0);
-    const otherYr = !f.other || f.out ? 0 : f.orep === 'bullet' ? f.other / 5 + f.other * orate / 100 : Calc.other(f.other, orate, Math.min(10, f.oyears || 10), f.orep)[0] * 12;
+    const otherYr = !f.other || f.out ? 0 : f.orep === 'bullet' ? f.other / 5 + f.other * orate / 100 : Math.max(f.other * D_.OTHER_YR, Calc.other(f.other, orate, Math.min(10, f.oyears || 10), f.orep)[0] * 12);
     const per = Calc.payment(10000 * 10000, f.rate + add, f.yrs) / 10000 * 12 / 10000;   // 주담대 1만원당 1년 원리금
     const room = D_.LIMIT * ainc - otherYr, max = ainc > 0 ? Math.max(0, room / per) : Infinity;
     return { ainc, est, add, otherYr, max: Math.floor(max / 100) * 100, rate: f.rate + add };
@@ -1427,7 +1428,7 @@ const budget = { price: 0 };
 /* 2026-12-12 사용자: '필요 현금이 안 맞는다' — 화면마다 예산 대비를 따로 셈(집값 차이 vs 현금)해서 15억 넘는 곳(주담대 한도 6억→4억)에서 크게 어긋났음.
    이제 한 식: 필요 현금 = 집값 − 대출(주담대 + 그 밖) + 부대비용, 예산 대비 = 가진 돈 − 필요 현금. 계획 탭 '언제 살 수 있나'와 같은 값 */
 const dsrIn = (num) => ({ inc: num('b_income'), ainc: num('b_ainc'), rtype: ($('#b_rtype') || {}).value || 'mix', rate: num('b_rate'), yrs: Math.max(1, num('b_years') || 30),
-  other: num('b_other'), orate: num('b_orate'), oyears: num('b_oyears'), orep: $('#b_orep').value, out: ($('#b_odsr') || {}).value === '0' });   // out = 사내 직접 대출이라 은행 심사에서 빠짐
+  other: num('b_other'), orate: num('b_orate'), oyears: num('b_oyears'), orep: $('#b_orep').value, out: ($('#b_odsr') || {}).value !== '1' });   // out = 주담대를 먼저 받아 그 밖의 대출이 주담대 심사에 안 잡힘(2026-12-22 사용자가 준 동료 경험담, 공식 확인 아님)
 function budgetIn() {
   const raw = (id) => String(($('#' + id) || {}).value || '').replace(/,/g, '').trim(), num = (id) => +raw(id) || 0;
   const seed = num('b_seed'), first = $('#b_type').value === 'first', reg = $('#b_reg').value === '1', want = raw('b_mort') === '' ? Infinity : num('b_mort');
@@ -1467,8 +1468,9 @@ const bfit = (p, long) => { if (!budget.price || !p) return ''; const B = budget
     const other = num('b_other'), [oPay, oInt] = Calc.other(other, num('b_orate'), num('b_oyears'), $('#b_orep').value);
     const ltv = first ? RULE.ltvFirst : RULE.ltv(reg), dsr = Calc.dsr(dsrIn(num));
     const why = (p, m) => m < Math.min(RULE.cap(p), p * ltv) ? 'DSR' : RULE.cap(p) <= p * ltv ? '한도' : 'LTV';
-    const find = (m) => { let b = null; for (let p = 1000; p <= 500000; p += 100) { const cap = Math.min(RULE.cap(p), p * ltv, m), nd = p + Calc.costs(p) - seed - other; if (nd <= Math.min(want, cap)) b = { p, mort: Math.max(0, nd), cap }; } return b; };
+    const find = (m, other = num('b_other')) => { let b = null; for (let p = 1000; p <= 500000; p += 100) { const cap = Math.min(RULE.cap(p), p * ltv, m), nd = p + Calc.costs(p) - seed - other; if (nd <= Math.min(want, cap)) b = { p, mort: Math.max(0, nd), cap }; } return b; };
     const best = find(dsr.max), alt = other ? find(Calc.dsr({ ...dsrIn(num), out: !dsrIn(num).out }).max) : null;
+    const late = other && dsrIn(num).out ? find(dsr.max, 0) : null;   // 사내대출이 잔금일 뒤에 나오면 그 돈 없이 치러야 함
     if (best) best.capWhy = why(best.p, dsr.max);
     budget.price = best ? best.p : 0;
     if (!best) { $('#bKpis').innerHTML = '<div class="kpi wide"><span class="k">볼 수 있는 집값</span><span class="v">–</span><span class="d">종잣돈을 넣어 주세요.</span></div>'; $('#bStack').innerHTML = ''; $('#bLegend').innerHTML = ''; drawCand(); return; }
@@ -1481,13 +1483,14 @@ const bfit = (p, long) => { if (!budget.price || !p) return ''; const B = budget
       <div class="kpi wide"><span class="k">볼 수 있는 집값</span><span class="v" style="font-size:28px">${eok(p)}</span><span class="d">종잣돈 ${man(seed)} + 주담대 ${man(mortV)}${other ? ` + 그 밖 대출 ${man(other)}` : ''} − 부대비용 ${man(cost)}</span></div>
       <div class="kpi wide"><span class="k">받을 수 있는 주담대 <span class="pill ${best.capWhy === 'DSR' && over ? 'bad' : over ? 'warn' : 'good'}">${best.capWhy === 'DSR' && over ? '소득 심사에 막힘' : over ? '희망액 초과' : '상한 안'}</span></span><span class="v">${man(best.cap)}</span>
         <span class="dsr3${best.capWhy === 'DSR' && over ? ' cut' : ''}">${[['한도', RULE.cap(p), '한도'], ['LTV', p * ltv, 'LTV'], ['DSR', dsr.max, 'DSR']].map(([k, v, w]) => `<span class="${w === best.capWhy ? 'on' : ''}">${k}<b>${v === Infinity ? '–' : man(Math.round(v / 100) * 100)}</b></span>`).join('')}</span>
-        <span class="d">심사 금리 ${dsr.rate.toFixed(2)}%${dsr.est ? ' · 연소득은 월급으로 어림 🔧' : ''}</span>${alt && Math.abs(alt.p - p) >= 500 ? `
-        <span class="d">${dsrIn(num).out ? '그 밖의 대출도 심사에 들어가면' : '그 밖의 대출이 심사에서 빠지면'} 집값 <b style="color:var(--ink)">${eok(alt.p)}</b></span>` : ''}</div>
+        <span class="d">심사 금리 ${dsr.rate.toFixed(2)}%${dsr.est ? ' · 연소득은 월급으로 어림 🔧' : ''}</span>${alt && best.p - alt.p >= 500 ? `
+        <span class="d">그 밖 대출 먼저면 <b style="color:var(--ink)">${eok(alt.p)}</b>${late ? ` · 잔금일보다 늦으면 <b style="color:var(--ink)">${eok(late.p)}</b>` : ''}</span>` : alt && alt.p - best.p >= 500 ? `
+        <span class="d">주담대를 먼저 받으면 <b style="color:var(--ink)">${eok(alt.p)}</b></span>` : ''}</div>
       <div class="kpi"><span class="k nw">월 상환 <span class="pill ${share > 40 ? 'bad' : share > 30 ? 'warn' : 'good'}">월급 ${share == null ? '–' : Math.round(share)}%</span></span><span class="v">${man(mPay + oPay)}</span><span class="d">주담대 ${man(mPay)}${other ? ` + 그 밖 ${man(oPay)}` : ''} (첫 달)</span></div>
       <div class="kpi"><span class="k">총 대출 이자</span><span class="v">${man(mInt + oInt)}</span><span class="d">주담대 ${yrs}년 ${man(mInt)}${other ? ` · 그 밖 ${oYrs}년 ${man(oInt)}` : ''}</span></div>
       <div class="kpi wide"><span class="k">부대비용</span><span class="v">${man(cost)}</span><span class="d"><span class="nw">취득세 ${man(Calc.acqTax(p))}${first && p <= Calc.FIRST_MAX ? ' (생애최초 −200만)' : ''}</span> · <span class="nw">중개 ${man(Calc.brokerFee(p))}</span> · <span class="nw">법무 ${man(Calc.legal(p))}</span> · <span class="nw">이사 200만</span></span></div>`;
     const tot = seed + mortV + other, parts = [['종잣돈', seed, 'var(--c1)'], ['주담대', mortV, 'var(--c2)'], ['그 밖 대출', other, 'var(--c3)']].filter(x => x[1] > 0);
-    $('#bStack').innerHTML = parts.map(([n, v, c]) => `<span style="width:${v / tot * 100}%;background:${c}">${v / tot > 0.2 ? n + ' ' + man(v) : ''}</span>`).join('');
+    $('#bStack').innerHTML = parts.map(([n, v, c]) => `<span style="width:${v / tot * 100}%;background:${c}">${v / tot > (innerWidth < 400 ? 0.27 : 0.2) ? n + ' ' + man(v) : ''}</span>`).join('');
     $('#bLegend').innerHTML = parts.map(([n, v, c]) => `<span><i style="background:${c};height:8px"></i>${n} ${man(v)}</span>`).join('');
     $('#bRule').innerHTML = `<details class="more-f" style="margin:0"><summary style="font-weight:400">${RULE.name} 한도·LTV·DSR 반영</summary><div class="body" style="display:block">한도 15억 이하 6억 · 25억 이하 4억 · 초과 2억<br>LTV 규제지역 40% · 그 밖 70% · 생애최초 70%<br>DSR: 1년에 갚는 돈이 세전 연소득의 40%까지. 금리에 최대 3%p를 더해 심사(5년 고정 혼합형 2.4 · 5년마다 바뀌는 주기형 1.2)<br>정확한 금액은 은행 가심사로 확인<br>생애최초 취득세 감면 반영: 12억 이하면 200만 덜 냄(2028년 말 취득분까지, 신청해야 받음)</div></details>`   // 2026-11-10 사용자 문구. 생애최초 70% = 6개월 안 전입, DSR = 그 밖 대출 합산(은행·세무 확인)
       + (p > 140000 && p <= 160000 ? '<br>15억 경계 근처라 은행 시세(KB) 기준 구간 확인 필요.' : '');
