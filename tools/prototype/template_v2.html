@@ -984,6 +984,10 @@ function signals() {
        ['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good']],
       '주담대가 1년 새 0.5%p 이상 오르면 하락 경고가 진짜였던 적이 많음(2022) 🔧'],
   ];
+  /* 텔레그램 신호 알림(2026-12-22)이 읽는 판정: tools/prototype/sig_read.js → jobs/signal_alert.py. 화면과 같은 값이 되게 여기서 내보냄.
+     week = 주간 자료의 마지막 주(급매는 날마다 바뀌어, 새 주간 자료가 올 때만 비교) */
+  window.HC_SIG = { reg, name: rnm, turn: TR[0], word: trW, on: trOn, rows: TR[1].map(([k, x, on]) => [k, x, !!on]), week: [(reg === 'seoul' ? mkSeries('seoul').pts : swPts).slice(-1).map(p => p[0])[0] || null, kbL ? kbL[0] : null],
+    trig, hot: { word: st('b5_low_highs') || null, v: low }, rate: { word: rate == null ? null : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통', v: rate } };
   const mr = (rows) => rows.map(([k, x, c]) => k === '§' ? `<p class="sub">${x}</p>` : `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('');
   // 2026-12-18 시안 K(사용자: 상자가 커서 페이지가 길어짐): 작은 상자 3개 한 줄 + 누르면 아래에 세부
   const box = $('#sigs');
