@@ -115,3 +115,21 @@ def test_policy_titles_short():
         key = f"{d}|{k}"
         t = short.get(key) or re.split(r"[:(,]", title)[0].strip()
         assert len(t) <= 24, (key, t)
+
+
+def test_dsr_income_average_rule():
+    """화면 Calc.incOk = 2027-01 시행 예정 소득 산정: 20% 초과 2년·30% 초과 3년 평균, 줄면 최근 1년. 숫자는 지어낸 것."""
+    import json
+    import re
+    import shutil
+    import subprocess
+
+    import pytest
+    if not shutil.which("node"):
+        pytest.skip("node 없음")
+    t = _tpl()
+    body = re.search(r"^  (incOk\(a, b, c\) \{.*\}),$", t, re.M).group(1)
+    cases = [[4500, 4000, 3900], [5000, 4000, 3000], [6500, 4500, 4000], [6500, 4500, 0], [3000, 6500, 4500], [5000, 0, 0]]
+    got = json.loads(subprocess.run(["node", "-e", f"const o={{{body}}};console.log(JSON.stringify({json.dumps(cases)}.map(c=>o.incOk(...c))))"],
+                                    capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert got == [[4500, 1], [4500, 2], [5000, 3], [5500, 2], [3000, 1], [5000, 1]]
