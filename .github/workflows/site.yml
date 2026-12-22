@@ -105,3 +105,13 @@ jobs:
               --data-urlencode 'allowed_updates=["message"]' | jq -c '{"웹훅": .ok, "설명": .description}' || true
             curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getWebhookInfo" | jq -c '{"대기": .result.pending_update_count, "마지막오류": .result.last_error_message}' || true
           fi
+      - name: 신호 알림 (시장 탭 핵심 신호가 바뀐 날만 텔레그램)
+        # 2026-12-22 사용자: '바뀌면 알림' 문구만 있고 기능이 없었음. 방금 배포한 화면에서 판정을 그대로 읽는다. 로그에는 개수만(지역은 비공개)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HC_DB_BACKEND: psql
+          PYTHONUNBUFFERED: "1"
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then echo "TELEGRAM_BOT_TOKEN 없음 → 건너뜀"; exit 0; fi
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" python -m jobs.signal_alert --dir house-check

@@ -7,6 +7,8 @@
     (daily 에는 새 청약 공고도: jobs/presale.py --recent 가 05:23 에 받은 공고 중 처음 보는 것, 2026-12-11 사용자)
     python -m jobs.notify flowask   # 토요일 오전: 흐름 칸 대장 단지 호가 저장할 때(마지막 저장 12일+ 곳이 있을 때만) — ask_remind.yml
 
+시장 탭 핵심 신호가 바뀐 알림은 여기가 아니라 jobs/signal_alert.py (site.yml 이 화면 배포 뒤에).
+
 관심 단지 = 웹 화면에서 ♡ 한 단지(user_state 'v2-watch2'). 급매 = 그 단지·평형 기준 시세보다 5% 이상 싸게(1층·직거래 제외),
 신고가 = 신고 당시 그 평형 최고가(prev_high_10k)보다 비싸게. 기준은 화면과 같다.
 """
