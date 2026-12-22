@@ -1,15 +1,28 @@
-# 진행 현황과 인수인계 (최종 갱신 2026-12-19)
+# 진행 현황과 인수인계 (최종 갱신 2026-12-22)
 
 새 세션은 이 문서부터 읽고, **그다음 `docs/PRODUCT_PLAN.md`(사용자 상황·합의 결정·Supabase 설정·진행 트랙)를 읽는다.**
 작업 브랜치는 세션 시스템이 지정한 것을 따른다. **세션마다 브랜치가 달라 작업이 흩어진 적이 있다** (`inspiring-bell`, `vigilant-fermi`, `festive-heisenberg`, `brave-lamport`).
 새 세션은 시작할 때 `git fetch origin` 후 `git branch -r`로 다른 `claude/*` 브랜치에 더 새 커밋이 있는지 먼저 확인하고, 있으면 합친다.
 2026-10-11 `brave-lamport` 세션에서 앞의 세 브랜치를 모두 합쳤다.
 
-## ★ 최신 상태 (2026-11-21, busy-meitner 세션) — 새 세션은 여기부터
+## ★ 최신 상태 (2026-12-22) — 새 세션은 여기부터
 
-**12-19 (Supabase 보안 경고·전송량 초과 대응, PR)**
-- 보안: Supabase 가 11-03부터 매주 `rls_disabled_in_public` 경고. 0017·0018·0019·0075·0077 이 만든 표 6개(dong_grade, b5_history, deal_anchor, deal_region_month, elem_school, redev_stage_hist)에 RLS 가 빠져 있었음 → `0098_rls_missing.sql`(정책 없음, 수집기·웹은 postgres 권한이라 영향 없음). **운영 DB 적용은 사용자가 SQL 편집기에서.** `tests/test_rls.py` 가 RLS 없는 새 표를 막음.
-- 전송량: 12-06 메일 — org 플랜 할당량 초과(egress, '5.5GB 아래로'), 2027-01-06 부터 Fair Use Policy. 무엇이 가장 큰지는 Supabase Usage 화면에서 아직 확인 못 함. 후보: 사이트를 열 때마다 `/api/state` 가 개인 기록 전부(호가 v2-naver 약 1.8MB)를 받던 것, site.yml 의 extract.py(매일 질문 약 88개).
+**12-22 (전체 점검 → DB 잠금·수집 보완, 사용자 '잠금과 수집부터 올려줘')**
+- DB 잠금(0098, 적용 완료): RLS 빠진 표 6개 켬, 뷰 4개 `security_invoker`. anon 으로 읽으면 0행, postgres 는 그대로. 새 표·뷰는 `tests/test_db_lock.py` 가 막음
+- morning.yml: 저녁(17:41 KST 예약) 다시 받기 — 마지막 실행이 실패일 때만, 성공하면 site.yml 실행. `HC_DOWN_FILE` 로 뒤 단계가 같은 22분을 또 안 기다림
+- 분양권 수집은 접속 불가여도 '성공'으로 끝났음 → 실패(2)로. 청약 좌표(SGIS)는 끊기면 바로 멈추고 비워 둠(전엔 30분 기다리다 취소 + '없음'으로 굳음, 12-21 7건 되돌림)
+- 청약홈이 12-22 07:51 KST 에 세 지역·전국 모두 0건을 줬는데 '성공'으로 끝났음(자료는 그대로) → 0건·오류 응답은 실패로 끝냄(`jobs/presale.empty`). 왜 0건이었는지는 모름
+- 12-18·12-21 포털 접속 실패는 **포털 전체 장애라고 단정 못 함**: 12-19 08:56~09:22 KST 에 daily 는 되고 morning 은 계속 실패(러너마다 다름)
+- 점검에서 나온 남은 일: ① 계획 탭 '지금 살 수 있어요'가 DSR 을 안 봄(아래 보류 항목, 사내대출 실제 조건 필요) ② 시장 탭 '바뀌면 알림' 문구인데 신호 알림 기능이 없음 ③ ARCHITECTURE.md 가 실제와 다름(Next.js·ECharts 등)
+
+**12-19 (시장 탭 다듬기 배포)**
+- 오늘 볼 것을 맨 위로. 위례(월간 12점) 그래프를 점 없는 단조 곡선으로
+- 전환 칸 세부: '켜진 수에 세는 3개' / '참고 · 세지 않음' 나눔. 금리 트리거 줄 → '주담대 1년 +x%p'. 주석 짧게
+- 급매 묶음: 서초·강남·송파·강동·위례 = 동남권 4개 구(`v2_a4g['동남4']`), 생활권은 `v2_lza`(서울 쪽 단지 20%+)
+- 거시 상자 → '주담대 금리'(미분양 뺌)
+
+**12-19 (Supabase 전송량 초과 대응, PR #281)**
+- 전송량: 12-06 메일 — org 플랜 할당량 초과(egress, '5.5GB 아래로'), 2027-01-06 부터 Fair Use Policy. 무엇이 가장 큰지는 Supabase Usage 화면에서 아직 확인 못 함. 후보: 사이트를 열 때마다 `/api/state` 가 개인 기록 전부(호가 v2-naver 약 1.8MB)를 받던 것, site.yml 의 extract.py(매일 질문 약 88개). (보안 경고 RLS 는 12-22 `0098_lock_public` 으로 처리됨)
 - `/api/state` GET 에 `?d=1&since=<수정시각>` → 키별 updated_at 만 먼저 보고 바뀐 키만 값(`{ver, all, keys}`). d 없으면 예전처럼 전부. `web/sync.js` 가 받은 수정 시각을 localStorage `hc-state-ver` 에 두고 다음에 보냄(받기 실패면 지워져 다음에 전부, 이 기기에 없는 키가 있으면 한 번 전부). `tests/test_state_api.py`. 이 기기에서 올린 키는 다음 열 때 한 번 다시 받음(updated_at 이 바뀌므로).
 
 **12-19 (일일 수집 실패 원인·재발 방지)**
@@ -428,7 +441,7 @@ curl -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
 | `0007_rent_archive.sql` | **적용 완료** — `rent_monthly`(전월세 요약), `archive_cells`(파일 목록) (+RLS) |
 
 마이그레이션 적용 기록 표(`schema_migrations` 등)는 아직 없다. 새 마이그레이션을 추가하면 이 표를 갱신할 것.
-**새 표를 만들면 RLS도 같이 켠다.**
+**새 표를 만들면 RLS도 같이 켠다. 뷰는 `WITH (security_invoker = true)`.** (`tests/test_db_lock.py`)
 
 ### 다음 할 일
 

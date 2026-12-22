@@ -396,13 +396,18 @@ out['v2_lzp'] = _lzp()
 # v2_a4g = {묶음: [최근 4주 %, 그 전 4주 %, 최근 4주 건수]} 급매 비중 A4(jobs/market.py 와 같은 정의)를 한강 이남 11개 구 / 강북 14개 구로.
 # 구 하나는 4주 26~30건이라 1건에 4%p 흔들림 → KB 매수우위와 같은 묶음(2026-12-18 사용자)
 _GN11 = ('11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '11470')
+# 2026-12-19 사용자: 위례를 동남권으로 보면 강동·송파도 같아야 → 서초·강남·송파·강동은 동남권 4개 구 묶음(4주 60~70건, 1건 1.5%p 🔧)
+_DN4 = ('11650', '11680', '11710', '11740')
 def _a4g():
     from datetime import datetime as _dt4
     from zoneinfo import ZoneInfo as _Z4
     t = _dt4.now(_Z4('Asia/Seoul')).date().isoformat()
     gn = ', '.join(f"'{x}'" for x in _GN11)
+    dn = ', '.join(f"'{x}'" for x in _DN4)
     rows = select(db, f"""WITH r AS (
-        SELECT CASE WHEN d.region_code IN ({gn}) THEN '강남11' ELSE '강북14' END g, d.apt_seq, d.area_group, d.contract_date, d.price_10k FROM deals d
+        SELECT g.g, d.apt_seq, d.area_group, d.contract_date, d.price_10k FROM deals d
+        CROSS JOIN LATERAL (SELECT CASE WHEN d.region_code IN ({gn}) THEN '강남11' ELSE '강북14' END g
+                            UNION ALL SELECT '동남4' WHERE d.region_code IN ({dn})) g
         WHERE d.region_code LIKE '11%' AND NOT d.is_cancelled AND d.deal_type = '중개' AND d.floor IS DISTINCT FROM 1 AND d.contract_date > '{t}'::date - 56),
       p AS (SELECT r.g, r.contract_date, r.price_10k, x.ref, x.n FROM r CROSS JOIN LATERAL (
         SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY b.price_10k) AS ref, count(*) AS n FROM deals b
@@ -411,12 +416,23 @@ def _a4g():
       SELECT g, (contract_date > '{t}'::date - 28) AS cur, count(*) FILTER (WHERE n >= 3) AS total,
              count(*) FILTER (WHERE n >= 3 AND price_10k <= ref * 0.95) AS gm FROM p GROUP BY 1, 2""")
     o = {}
-    for g in ('강남11', '강북14'):
+    for g in ('강남11', '강북14', '동남4'):
         c = next((r for r in rows if r['g'] == g and r['cur']), None); p = next((r for r in rows if r['g'] == g and not r['cur']), None)
         if c and c['total'] and p and p['total']:
             o[g] = [round(c['gm'] * 100.0 / c['total'], 1), round(p['gm'] * 100.0 / p['total'], 1), int(c['total'])]
     return o
 out['v2_a4g'] = _a4g()
+# v2_lza = {생활권: '강남11'|'강북14'} 서울 쪽 단지가 생활권 단지의 20% 이상이면 그 생활권 급매 칸에 쓸 묶음(가장 많은 서울 구 기준) 🔧
+# 2026-12-19 사용자 '위례 급매가 왜 서울?': 위례 39단지 중 송파 12 → 이남. 위례만 따로는 4주 12건이라 1건에 8%p 흔들림
+def _lza():
+    o = {}
+    for r in select(db, """WITH z AS (SELECT lifezone_id z, region_code rc, count(*) n FROM complexes WHERE lifezone_id IS NOT NULL GROUP BY 1, 2),
+      t AS (SELECT z, sum(n) tot, sum(n) FILTER (WHERE rc LIKE '11%') seoul FROM z GROUP BY 1)
+      SELECT DISTINCT ON (z.z) z.z, z.rc FROM z JOIN t USING (z) WHERE z.rc LIKE '11%' AND t.seoul * 100.0 / t.tot >= 20
+      ORDER BY z.z, z.n DESC"""):
+        o[r['z']] = '동남4' if r['rc'] in _DN4 else '강남11' if r['rc'] in _GN11 else '강북14'
+    return o
+out['v2_lza'] = _lza()
 PK = "CASE WHEN k.households > 0 AND (k.parking_ground IS NOT NULL OR k.parking_under IS NOT NULL) THEN (coalesce(k.parking_ground, 0) + coalesce(k.parking_under, 0))::numeric / k.households END"
 out['v2_info'] = {r['apt_seq']: [r['apt_name'], r['region_code'], r['umd_name'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
                    r['station_name'], r['station_m'], r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min'], r['mart_name'], r['mart_m'], r['hosp_name'], r['hosp_m'],

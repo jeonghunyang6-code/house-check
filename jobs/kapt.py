@@ -23,7 +23,7 @@ from collector.db import Db, DbError, connect, lit, select
 from collector.kapt import detail_row, fetch_detail, fetch_info, fetch_list, info_row, match_complexes
 from collector.pg_store import complexes_sql
 from collector.regions import REGIONS, select_regions
-from collector.sources.molit import ApiError, QuotaExceeded, fetch_trades
+from collector.sources.molit import ApiError, QuotaExceeded, fetch_trades, stop_why
 from jobs.daily import parse_months
 
 KST = ZoneInfo("Asia/Seoul")
@@ -47,7 +47,7 @@ def run_complexes(db: Db, regions: list[str], months: list[str], today: date) ->
             try:
                 rows = fetch_trades(code, ym)
             except QuotaExceeded as e:
-                print(f"  {code} {ym}: 호출 한도 초과로 중단: {e}", file=sys.stderr)
+                print(f"  {code} {ym}: {stop_why(e)}로 중단: {e}", file=sys.stderr)
                 return 2
             except ApiError as e:
                 print(f"  {code} {ym}: 실패 {e}", file=sys.stderr)
@@ -67,7 +67,7 @@ def run_list(db: Db, regions: list[str], today: date) -> int:
         try:
             items = fetch_list(code)
         except QuotaExceeded as e:
-            print(f"  {code}: 호출 한도 초과로 중단: {e}", file=sys.stderr)
+            print(f"  {code}: {stop_why(e)}로 중단: {e}", file=sys.stderr)
             return 2
         except ApiError as e:
             print(f"  {code} {REGIONS[code]}: 실패 {e}", file=sys.stderr)
@@ -119,7 +119,7 @@ def _run_calls(db: Db, todo: list[str], today: date, fetch, to_row, cols, at_col
             item = fetch(code)
         except QuotaExceeded as e:
             flush()
-            print(f"  {label} {done}개 받음, 중단(호출 한도 또는 연속 접속 실패): {e}", file=sys.stderr)
+            print(f"  {label} {done}개 받음, {stop_why(e)}로 중단: {e}", file=sys.stderr)
             return 2
         except ApiError as e:
             fail += 1

@@ -82,6 +82,7 @@ p { margin: 0; }
 .sgc .mk-big.warn { color: var(--warn); } .sgc .mk-big.bad { color: var(--bad); } .sgc .mk-big.acc { color: var(--accent); }
 .sgc .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; row-gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .sgc .rows.one { grid-template-columns: 1fr; }
+.sgc .rows .sub { grid-column: 1 / -1; margin: 4px 0 -2px; font-size: 11.5px; color: var(--ink-3); } .sgc .rows .sub:first-child { margin-top: 0; }
 .sgc .ft { font-size: 11.5px; color: var(--ink-3); margin: 0; }
 .mk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .mk-top b { font-size: 16px; }
 .mk-num { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
@@ -381,8 +382,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   <section class="tab-page" id="home" aria-label="시장">
     <div class="top wrap"><h1>지금 시장은</h1><span class="asof num" id="hAsof"></span></div>
     <div class="tab wrap">
-      <div class="card" id="mkHero"><div class="mk-top"><b id="mkTitle">서울 아파트값</b><span id="mkPill"></span></div><div class="seg sm" id="mkReg" hidden></div><p class="mk-num" id="headline"></p><div id="mkChart"></div><div class="seg sm" id="mkRng" style="justify-self:start"><button type="button" data-v="m3" aria-pressed="false">3개월</button><button type="button" data-v="y1" aria-pressed="true">1년</button><button type="button" data-v="y3" aria-pressed="false">3년</button></div><p class="src" style="margin:0" id="mkSrc"></p></div>
+      <!-- 2026-12-19 사용자: 오늘 볼 것을 맨 위로 -->
       <div class="card" id="todayCard" hidden><h2>오늘 볼 것 <small id="todayDate"></small></h2><div class="list" id="todayList"></div></div>
+      <div class="card" id="mkHero"><div class="mk-top"><b id="mkTitle">서울 아파트값</b><span id="mkPill"></span></div><div class="seg sm" id="mkReg" hidden></div><p class="mk-num" id="headline"></p><div id="mkChart"></div><div class="seg sm" id="mkRng" style="justify-self:start"><button type="button" data-v="m3" aria-pressed="false">3개월</button><button type="button" data-v="y1" aria-pressed="true">1년</button><button type="button" data-v="y3" aria-pressed="false">3년</button></div><p class="src" style="margin:0" id="mkSrc"></p></div>
       <div class="sghd"><b>핵심 신호</b><small>눌러서 자세히 · 바뀌면 알림</small></div>
       <div class="sgs" id="sigs"></div>
       <div class="card" id="mBox">
@@ -870,18 +872,24 @@ function drawMkHero() {
     + (down ? `<span class="mk-run" style="color:var(--dn2)">고점(${md(P[mi][0])}) 대비 ${sgn(drop, 2)}</span>` : '');
   const W = 320, H = 120, pt = 16, pb = 18, pad = (hi - lo) * 0.1 || 0.3;
   const x = (i) => 2 + i / L * (W - 4), y = (v) => pt + (hi + pad - v) / (hi - lo + 2 * pad) * (H - pt - pb);
-  const pl = (a, b) => vs.slice(a, b + 1).map((v, k) => `${x(a + k).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  /* 2026-12-19 사용자: 위례(월간 12점)도 다른 지역처럼 완만하게 → 점 없애고 단조 곡선(값을 넘치지 않음). 접선은 전체로 한 번 구해 구간을 이어 그림 */
+  const XY = vs.map((v, i) => [x(i), y(v)]), sl = XY.slice(1).map((p, i) => (p[1] - XY[i][1]) / (p[0] - XY[i][0]));
+  const TG = XY.map((_, i) => i === 0 ? sl[0] : i === L ? sl[L - 1] : sl[i - 1] * sl[i] <= 0 ? 0 : Math.sign(sl[i]) * Math.min(Math.abs(sl[i - 1]), Math.abs(sl[i]), Math.abs(sl[i - 1] + sl[i]) / 2));
+  const f = (n) => n.toFixed(1);
+  const pl = (a, b) => `M${f(XY[a][0])},${f(XY[a][1])}` + XY.slice(a + 1, b + 1).map((p, k) => { const q = XY[a + k], h = (p[0] - q[0]) / 3;
+    if (!mon) return ` L${f(p[0])},${f(p[1])}`;
+    return ` C${f(q[0] + h)},${f(q[1] + TG[a + k] * h)} ${f(p[0] - h)},${f(p[1] - TG[a + k + 1] * h)} ${f(p[0])},${f(p[1])}`; }).join('');
   const k0 = down ? mi : L, anc = (i) => x(i) > W - 40 ? 'end' : x(i) < 40 ? 'start' : 'middle';
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} ${mon ? '실거래 월간 흐름' : '주간 매매지수'} ${per}">
-    <polygon points="${x(0)},${H - pb} ${pl(0, L)} ${x(L)},${H - pb}" fill="var(--sunk)"/>
-    <polyline points="${pl(0, k0)}" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${down ? `<polyline points="${pl(k0, L)}" fill="none" stroke="var(--dn2)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${pl(0, L)} L${f(x(L))},${H - pb} L${f(x(0))},${H - pb} Z" fill="var(--sunk)"/>
+    <path d="${pl(0, k0)}" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${down ? `<path d="${pl(k0, L)}" fill="none" stroke="var(--dn2)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${x(mi)}" cy="${y(hi)}" r="3" fill="var(--surface)" stroke="var(--ink-2)" stroke-width="1.5"/><text x="${x(mi)}" y="${y(hi) - 7}" text-anchor="${anc(mi)}" font-size="10.5" fill="var(--ink-3)">고점 ${md(P[mi][0])}</text>` : ''}
-    ${mon ? vs.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="1.8" fill="var(--ink-2)"/>`).join('') : ''}
     <circle cx="${x(L)}" cy="${y(vs[L])}" r="3.6" fill="${down ? 'var(--dn2)' : 'var(--ink-2)'}"/>
     <text x="0" y="${H - 3}" font-size="10.5" fill="var(--ink-3)">${P[0][0].slice(2, 7).replace('-', '.')}</text>
     <text x="${W}" y="${H - 3}" text-anchor="end" font-size="10.5" fill="var(--ink-3)">${md(P[L][0])}</text></svg>`;
-  $('#mkSrc').textContent = mon ? '실거래로 만든 월간 흐름(단지·면적별 중앙값 대비 가격, 3개월 이동 · 2024-12부터) · 최근 달은 신고 기한(30일) 전이라 바뀔 수 있음 🔧'
+  /* 2026-12-19 사용자: 한 줄로. 정의는 extract.py v2_lzm(단지·면적별 중앙값 대비 가격, 3개월 이동, 2024-12부터, 최근 달은 신고 기한 30일 전) */
+  $('#mkSrc').textContent = mon ? '실거래 월간 흐름 · 최근 달은 바뀔 수 있음 🔧'
     : `부동산원 주간 매매지수${reg === 'seoul' ? ' · 국면은 월간 12개월로 판정' : ''}`;
 }
 drawMkHero();
@@ -922,9 +930,12 @@ function signals() {
   const GN11 = ['11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '11470'];
   const b0 = base[0], kbK = reg === 'seoul' ? '서울' : /^4[1-9]/.test(b0) ? '경기' : !/^11/.test(b0) ? '서울' : GN11.includes(b0) ? '강남11개구' : '강북14개구';
   const kbN = { '서울': 'KB 서울', '강남11개구': 'KB 강남', '강북14개구': 'KB 강북', '경기': 'KB 경기' }[kbK];
-  /* 급매 비중: 서울 구를 고르면 한강 이남 11개 구 / 강북 14개 구 묶음(D['v2_a4g'], 4주 230~280건). 경기·생활권은 서울 값 */
-  const a4K = reg === 'seoul' || !/^11/.test(b0) ? null : GN11.includes(b0) ? '강남11' : '강북14', a4G = a4K && (D['v2_a4g'] || {})[a4K];
-  const a4N = a4G ? (a4K === '강남11' ? '이남 급매' : '강북 급매') : reg === 'seoul' ? '급매 비중' : '서울 급매';
+  /* 급매 비중: 서울 구를 고르면 한강 이남 11개 구 / 강북 14개 구 묶음(D['v2_a4g'], 4주 230~280건). 경기는 서울 값.
+     생활권은 서울 쪽 단지가 20% 넘으면 그 묶음(D['v2_lza'], 2026-12-19 사용자: 위례 급매가 왜 서울? → 위례 송파 쪽 12/39 → 이남. 위례만은 4주 12건이라 못 씀) */
+  /* 2026-12-19 사용자 '강동·송파도 동남권이 맞지 않나': 서초·강남·송파·강동(과 위례)은 동남권 4개 구 묶음(4주 60~70건 🔧) */
+  const DN4 = ['11650', '11680', '11710', '11740'];
+  const a4K = reg === 'seoul' ? null : zsel ? (D['v2_lza'] || {})[reg] || null : !/^11/.test(b0) ? null : DN4.includes(b0) ? '동남4' : GN11.includes(b0) ? '강남11' : '강북14', a4G = a4K && (D['v2_a4g'] || {})[a4K];
+  const a4N = a4G ? ({ '동남4': '동남권 급매', '강남11': '이남 급매', '강북14': '강북 급매' })[a4K] : reg === 'seoul' ? '급매 비중' : '서울 급매';
   const sw = (reg === 'seoul' ? mkSeries('seoul').pts : swPts).map(p => +p[1]), c4 = sw.map((x, i) => i >= 4 ? (x / sw[i - 4] - 1) * 100 : null);
   const runOf = (sg) => { let n = 0; for (let i = c4.length - 1; i >= 4 && Math.sign(c4[i]) === sg; i--) n++; return n; };
   /* 전세 내림세(2026-12-18 사용자 '하락신호 보강'): 전세 4주 변동이 마이너스인 주가 이어진 수. C5 '대세 하락은 전세도 함께 무너짐'(📖 p.434~436).
@@ -939,9 +950,9 @@ function signals() {
   const falling = c13 != null ? c13 < 0 : ['하락장', '일시 조정'].includes(st('b1_seoul'));
   const TR = falling ? (() => { const up = med(['11680', '11650', '11710'].map(rc => (WV[rc] || {}).mt)), n = runOf(1);
       return ['반등 전환', [['상급지 4주', pc(up, 2), up > 0], [`${rnm} 오름세`, n ? `${n}주째` : '없음', n >= 3], [a4N, a4v == null ? '–' : a4v.toFixed(1) + '%', a4s === '감소']],
-        ['대세 하락', `${met}/3`, met >= 2 ? 'bad' : 'good']]; })()
+        [['대세 하락', `${met}/3`, met >= 2 ? 'bad' : 'good']]]; })()
     : (() => { const n = runOf(-1);
-      return ['하락 전환', [[`${rnm} 내림세`, n ? `${n}주째` : '없음', n >= 3], [kbN, kbL && kbP ? `${kbP[1].toFixed(0)}→${kbL[1].toFixed(0)}` : '–', kbDn], [`${rnm} 전세`, jrun == null ? '–' : jrun ? `${jrun}주째↓` : '내림 없음', jrun >= 3]], [a4N, a4v == null ? '–' : a4v.toFixed(1) + '%', 'ref']]; })();
+      return ['하락 전환', [[`${rnm} 내림세`, n ? `${n}주째` : '없음', n >= 3], [kbN, kbL && kbP ? `${kbP[1].toFixed(0)}→${kbL[1].toFixed(0)}` : '–', kbDn], [`${rnm} 전세`, jrun == null ? '–' : jrun ? `${jrun}주째↓` : '내림 없음', jrun >= 3]], [[a4N, a4v == null ? '–' : a4v.toFixed(1) + '%', 'ref']]]; })();
   /* 금리 트리거(2026-12-18 백테스트, indicators.md B1 줄): 하락 경고가 켜질 때 금리가 1년 사이 +0.5%p 이상 올랐으면 진짜 하락 27/29, 아니면 6/62.
      C3 '하락은 과열 위에 트리거(2021년엔 금리)'(▶ HWJULtSpT7w 3:03, 📖 p.48~49). 금리 인상기는 2022년 한 번뿐이라 +0.5%p 는 🔧 */
   const mrS = (D.macro || {}).mortgage_rate || [], mrL = mrS[mrS.length - 1];
@@ -958,17 +969,22 @@ function signals() {
   const lowC = low >= 25 ? 'bad' : low >= 10 ? 'warn' : 'good';
   const cards = [
     ['과열신호', `<span class="pill ${hotC}">${st('b5_low_highs') || '–'}</span><small>수도권</small>`, (low ?? 0).toFixed(1) + '%', '하위 지역 신고가 비중 · 10%부터 주의', lowC,
-      [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'], ...outer], ''],
+      [['상승 지역', (v('b5_up_cap') ?? 0).toFixed(1) + '%', 'ref'], ['상위 대비', (spread ?? 0).toFixed(2) + '배', spread >= 0.6 ? 'warn' : 'good'], ...outer],
+      '과열 = 하위 신고가 25%·상위 대비 0.6배 이상 🔧'],   // 2026-12-19 사용자: 다른 상자처럼 아래 한 줄(B5 경고선 2026-10-14)
     [TR[0], `<span class="pill ${trC}">${trW}</span><small>${rnm}</small>`, `${trOn}/3`, '3개 중 켜진 수', trOn ? (falling ? 'acc' : dWarn ? 'bad' : 'warn') : 'good',
-      [...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']), ...(TR[2] ? [TR[2]] : []), ...(falling ? [] : [['금리 트리거', trig ? '켜짐' : '꺼짐', trig ? 'warn' : 'good']])],
-      [`${rnm} 3개월 ${pc(c13, 2)}`, zsel ? (reg === 'seoul' ? '생활권은 서울 기준' : `${rnm} = ${lzp.map(([rc]) => rn(rc).replace(/^(.+)시 (.+구)$/, '$1 $2')).join('·')} 평균`) : '', falling ? '오름세 3주째부터 켜짐' : '내림세·전세 3주째, KB 4주 하락이면 켜짐 · 경고 = 3개 다 또는 2개 + 금리 트리거 🔧', a4G ? `급매 = ${a4K === '강남11' ? '한강 이남 11개 구' : '강북 14개 구'}` : reg === 'seoul' ? '' : '급매 = 서울', falling ? '' : '급매·금리는 세지 않음'].filter(Boolean).join(' · ')],
-    ['거시지표', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span><small>전국</small>`, rate == null ? '–' : rate.toFixed(2) + '%', '주담대 금리 · 5% 넘으면 부담', rateC === 'ref' ? '' : rateC,
-      [['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good'],
-       ['미분양', v('f3_unsold') == null ? '–' : v('f3_unsold').toLocaleString() + '호', st('f3_unsold') === '증가' ? 'warn' : 'good'],
-       ['주담대 1년', r1y == null ? '–' : (r1y > 0 ? '+' : '') + r1y.toFixed(2) + '%p', trig ? 'warn' : 'good']],
+      /* 2026-12-19 사용자 '지표가 3개인 이유?': 세는 3개와 참고(세지 않음)를 나눠 보임 */
+      [['§', '켜진 수에 세는 3개'], ...TR[1].map(([k, x, on]) => [k, x, on ? 'warn' : 'good']),
+       ['§', falling ? '참고 · 세지 않음' : '참고 · 세지 않음 (주담대 1년 +0.5%p 넘으면 2개도 경고)'],
+       ...(falling ? [] : [['주담대 1년', r1y == null ? '–' : (r1y > 0 ? '+' : '') + r1y.toFixed(1) + '%p', trig ? 'warn' : 'good']]), ...TR[2]],
+      /* 2026-12-19 사용자 '주석이 너무 길다': 3개월 변동(위 그래프와 겹침)·급매 범위(줄 이름에 있음)·금리 기준(줄에 숫자로) 뺌 */
+      [zsel && reg !== 'seoul' ? `${rnm} = ${lzp.map(([rc]) => rn(rc).split(' ').pop().replace(/[시구군]$/, '')).join('·')} 지수` : zsel ? '생활권은 서울 기준' : '', falling ? '오름세 3주째면 켜짐 🔧' : '내림세·전세 3주째, KB 4주 하락이면 켜짐 🔧'].filter(Boolean).join(' · ')],
+    /* 2026-12-19 사용자: 미분양 빼고 주담대 금리를 이름 붙여 표기(상자 큰 숫자가 무엇인지 안 보였음) */
+    ['주담대 금리', `<span class="pill ${rateC === 'ref' ? 'none' : rateC}">${rate == null ? '–' : rate >= 7 ? '위험' : rate >= 5 ? '부담' : '보통'}</span><small>전국</small>`, rate == null ? '–' : rate.toFixed(2) + '%', '5% 넘으면 부담 · 은행 신규 평균', rateC === 'ref' ? '' : rateC,
+      [['주담대 금리', rate == null ? '–' : rate.toFixed(2) + '%', rateC === 'ref' ? 'ref' : rateC], ['1년 새', r1y == null ? '–' : (r1y > 0 ? '+' : '') + r1y.toFixed(2) + '%p', trig ? 'warn' : 'good'],
+       ['기준금리', last('base_rate') == null ? '–' : last('base_rate').toFixed(2) + '%', 'ref'], ['가계대출', pc(v('g4_household_loans')), st('g4_household_loans') === '둔화' ? 'warn' : 'good']],
       '주담대가 1년 새 0.5%p 이상 오르면 하락 경고가 진짜였던 적이 많음(2022) 🔧'],
   ];
-  const mr = (rows) => rows.map(([k, x, c]) => `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('');
+  const mr = (rows) => rows.map(([k, x, c]) => k === '§' ? `<p class="sub">${x}</p>` : `<div class="mr"><span class="lb"><i class="${c}"></i>${k}</span><span class="${c === 'ref' ? '' : c}">${x}</span></div>`).join('');
   // 2026-12-18 시안 K(사용자: 상자가 커서 페이지가 길어짐): 작은 상자 3개 한 줄 + 누르면 아래에 세부
   const box = $('#sigs');
   const draw = (open) => {
