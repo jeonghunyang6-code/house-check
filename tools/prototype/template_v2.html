@@ -3347,7 +3347,7 @@ function drawTree() {
         <span class="muted">세금·중개 등 ${man(x.e.cost)}${x.e.tx ? ` (양도세 ${man(x.e.tx)})` : ''}</span>
         ${x.alt.length ? `<span class="muted" style="font-size:12.5px">다른 후보: ${x.alt.map(w => `${cxName(w.c[1])} ${ymTxt(w.t)}`).join(' · ')}</span>` : ''}</div>`).join('')}
   </div>`;
-  $('#treeSrc').textContent = `${TREE_MODE === 'bold' ? '공격적: 상환 소득 40%까지' : '보수적: 상환 소득 30%까지'} · DSR 반영(소득은 지금 그대로) · 시세 ${g ? `연 ${g * 100}% 상승 🔧` : '오늘 그대로'}`;   // 2026-12-06 사용자: 설명이 너무 길다 → 규칙은 위 주석에
+  $('#treeSrc').textContent = `상환 소득 ${TREE_MODE === 'bold' ? 40 : 30}%까지 · DSR 반영 · ${g ? `소득 그대로 · 시세 연 ${g * 100}% 🔧` : '소득·시세 그대로'}`;   // 2026-12-06 사용자: 설명이 너무 길다 → 규칙은 위 주석에
 }
 $('#treeForm').addEventListener('input', drawTree);
 $('#treeSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; TREE_MODE = b.dataset.v; store.set('v2-tree', TREE_MODE); drawTree(); });
