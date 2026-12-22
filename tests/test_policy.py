@@ -133,3 +133,19 @@ def test_dsr_income_average_rule():
     got = json.loads(subprocess.run(["node", "-e", f"const o={{{body}}};console.log(JSON.stringify({json.dumps(cases)}.map(c=>o.incOk(...c))))"],
                                     capture_output=True, text=True, check=True, timeout=30).stdout)
     assert got == [[4500, 1], [4500, 2], [5000, 3], [5500, 2], [3000, 1], [5000, 1]]
+
+
+def test_other_loan_left():
+    """갈아탈 때 남은 그 밖의 대출(Calc.left): 원리금 균등·원금 균등·만기 일시, 만기 뒤 0. 1억·5%·10년."""
+    import json
+    import re
+    import shutil
+    import subprocess
+
+    import pytest
+    if not shutil.which("node"):
+        pytest.skip("node 없음")
+    body = re.search(r"^  (left\(amt, rate, yrs, how, k\) \{.*?^  \}),$", _tpl(), re.M | re.S).group(1)
+    js = f"const o={{{body}}};console.log(JSON.stringify([['equal',0],['equal',36],['principal',36],['bullet',36],['equal',120],['bullet',120]].map(([h,k])=>Math.round(o.left(10000,5,10,h,k)))))"
+    got = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True, timeout=30).stdout)
+    assert got == [10000, 7504, 7000, 10000, 0, 0]
