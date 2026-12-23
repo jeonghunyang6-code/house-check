@@ -139,6 +139,8 @@ def test_flow_ask_due_only(monkeypatch):
             return [sent] if sent["v"] else []
         if "v2-naver" in sql:
             return [{"v": json.dumps(nv)}]
+        if "v2-ask" in sql:
+            return []
         if "site_url" in sql:
             return [{"v": "https://x"}]
         return [{"s": apg, "n": "현대1차(12,13동)"}, {"s": dc, "n": "은마"}]
@@ -151,6 +153,9 @@ def test_flow_ask_due_only(monkeypatch):
     del nv[dc]; sent["v"] = "2026-12-12"                # 토요일에 보냈으면 일요일엔 다시 안 보냄, 일주일 뒤엔 다시
     assert N.flow_ask(None, date(2026, 12, 13)) is None
     assert "대치 은마 · 처음" in N.flow_ask(None, date(2026, 12, 19))
+    auto = {"s": {x: {"2026-12-18": [[84, 84, 1, 1, 1]]} for x in reps}}   # 자동으로 받은 곳은 저장하라고 안 함(2026-12-23)
+    monkeypatch.setattr(N, "_auto_asks", lambda db: auto)
+    assert N.flow_ask(None, date(2026, 12, 19)) is None
 
 
 def _apt(**k):

@@ -31,6 +31,7 @@ from collector.policy import UPCOMING, upcoming
 from collector.projects import PROJECTS
 from collector.provenance import STALE_DAYS, grade, stale
 from collector.regions import REGIONS
+from jobs import richgo_ask
 
 KST = ZoneInfo("Asia/Seoul")
 SITE = os.environ.get("HC_SITE_URL", "")   # 없으면 site.yml 이 배포 때 저장한 user_state 'site_url'
@@ -368,6 +369,7 @@ def watch_info(db: Db, seqs: list[str], save: bool = False, ag: int = 84) -> dic
     asks = got[0]["v"] if got else {}
     asks = (json.loads(asks) if isinstance(asks, str) else asks) or {}
     week_ago = (datetime.now(KST).date() - timedelta(days=7)).isoformat()
+    auto = _auto_asks(db)
     out = {}
     for s in seqs:
         px_moved = False
@@ -395,7 +397,15 @@ def watch_info(db: Db, seqs: list[str], save: bool = False, ag: int = 84) -> dic
                 if ad["dn"] or ad["new"]:   # 2026-11-11 사용자 요청: 가격 내린 매물(지난 저장 대비)
                     ask += "\n   " + " · ".join(t for t in ((f"🔻 가격 내린 매물 {ad['dn']}건" if ad["dn"] else ""), (f"신규 {ad['new']}건" if ad["new"] else "")) if t)
                 moved = (diff != 0 or ad["dn"] > 0) and dates[-1] >= week_ago
-        out[s] = {"name": names.get(s, s), "px": px, "ask": ask, "ask_moved": moved, "px_moved": px_moved, "ask_last": dates[-1] if dates else None}
+        # 자동 호가(2026-12-23 jobs/richgo_ask.py)가 직접 저장보다 새것이면 그것: 매물 수·최저와 일주일 전쯤 대비
+        au = richgo_ask.series(auto, s, ag)
+        if au and (not dates or au[-1][0] > dates[-1]):
+            d, n, low, _ = au[-1]
+            p = next((x for x in reversed(au[:-1]) if x[0] <= (date.fromisoformat(d) - timedelta(days=6)).isoformat()), None)
+            dl, dn = (low - p[2], n - p[1]) if p else (0, 0)
+            ask = f"🏷️ {ag}㎡ 호가 {n}개 · 최저 {eok(low)}" + (f" ({'🔻' if dl < 0 else '+'}{eok(abs(dl))})" if dl else "") + (f" ({'+' if dn > 0 else ''}{dn}개)" if dn else "") + f" · {d[5:].replace('-', '/')} 자동"
+            moved = bool(dl or dn) and d >= week_ago
+        out[s] = {"name": names.get(s, s), "px": px, "ask": ask, "ask_moved": moved, "px_moved": px_moved, "ask_last": max((x for x in (dates[-1] if dates else None, au[-1][0] if au else None) if x), default=None)}
     return out
 
 
@@ -484,6 +494,12 @@ def ask_reminder(info: dict[str, dict], seqs: list[str], today) -> list[str]:
     return out
 
 
+def _auto_asks(db: Db) -> dict:
+    got = select(db, f"SELECT v FROM user_state WHERE k = {lit(richgo_ask.KEY)}")
+    v = got[0].get("v") if got else {}
+    return (json.loads(v) if isinstance(v, str) else v) or {}
+
+
 FLOWASK_SENT = "flowask_sent"   # user_state: 대장 호가 저장 알림을 마지막으로 보낸 날(KST, YYYY-MM-DD)
 FLOW_ASK_DAYS = 12   # 흐름 칸 대장 단지 호가는 2주마다 저장(2026-11-30 사용자). 12-04: 13일이면 토요일 저장 뒤 3주째에 와서 12일로. 토요일에 마지막 저장이 이보다 오래된 곳이 있으면 알림 🔧
 
@@ -502,10 +518,9 @@ def flow_ask(db: Db, today=None) -> str | None:
     v = got[0]["v"] if got else {}
     nv = (json.loads(v) if isinstance(v, str) else v) or {}
     names = {r["s"]: r["n"] for r in select(db, "SELECT apt_seq s, apt_name n FROM complexes WHERE apt_seq IN (" + ", ".join(lit(s) for _, s in reps) + ")")}
-    due = []
+    due, auto = [], _auto_asks(db)
     for dong, s in reps:
-        ds = sorted((nv.get(s) or {}).keys())
-        last = ds[-1] if ds else None
+        last = max((x for x in (*(nv.get(s) or {}), richgo_ask.last_auto(auto, s)) if x), default=None)   # 12-23: 자동으로 받은 곳은 저장하라고 안 함
         if not last or (today - date.fromisoformat(last)).days >= FLOW_ASK_DAYS:
             due.append((dong, s, last))
     if not due:

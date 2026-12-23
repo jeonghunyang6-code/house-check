@@ -537,9 +537,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <option value="def">담은 순</option><option value="ok">충족 많은 순</option><option value="ask">호가 싼 순</option><option value="st">역 가까운 순</option><option value="new">신축 순</option><option value="rise">10·15 뒤 오른 순</option></select></h2>
         <div class="list" id="wList"></div>
         <p class="src">초록 = 작가 기준 충족 · 하락기 = 22~23 하락기에도 거래</p></div>
-      <div class="card" id="wAskCard" hidden><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">호가 하단 변화</h2><span class="seg sm" id="wAskWin" style="flex:none"><button type="button" data-v="14" aria-pressed="false">2주</button><button type="button" data-v="28" aria-pressed="true">한 달</button></span></div>
+      <div class="card" id="wAskCard" hidden><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">최저 호가 변화</h2><span class="seg sm" id="wAskWin" style="flex:none"><button type="button" data-v="14" aria-pressed="false">2주</button><button type="button" data-v="28" aria-pressed="true">한 달</button></span></div>
         <p id="wAskHead" style="margin:6px 0 6px;font-size:14px;font-weight:700"></p><div id="wAsk"></div>
-        <p class="src">하단 = 싼 쪽 호가 3개 가운데 값 · 🔧 판정 없음</p></div><!-- 같은 집 한 번. 2주 = 12일 이상·한 달 = 26일 이상 앞선 저장 대비. 신저가 = 저장한 이래 가장 낮음. 내린 순 -->
+        <p class="src">매매 최저 호가 · 자동은 리치고(주 2회) · 🔧 판정 없음</p></div><!-- 같은 집 한 번. 2주 = 12일 이상·한 달 = 26일 이상 앞선 저장 대비. 신저가 = 저장한 이래 가장 낮음. 내린 순 -->
       <div class="card">
         <h2>임장 기록 <span class="pill ex" id="visitSave">이 기기에만 저장</span></h2>
         <div class="notes" id="vList"></div>
@@ -579,6 +579,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>호가 매물 <small id="askAsof"></small></h2>
         <div class="kpis" id="askSum"></div>
         <p style="margin:8px 0 0;text-align:right"><a id="askOpen" class="icon-btn" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;color:inherit;font-size:13px">네이버 부동산 ↗</a></p>
+        <div id="askMin"></div>
+        <details class="more-f" id="askOld" open><summary id="askOldSum" hidden></summary>
         <div id="askLadder" style="margin-top:10px"></div>
         <div id="askFloor"></div>
         <details class="more-f" id="askTrendWrap" hidden><summary>주마다 호가 흐름 (8주·6개월)</summary>
@@ -586,7 +588,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="row spanrow" style="justify-content:space-between;align-items:center;margin:8px 0 2px;gap:8px"><p id="askTrendTitle" style="font-size:13.5px;margin:0"></p>
             <div class="seg sm" id="askSpan" style="flex:none"><button type="button" data-v="8w" aria-pressed="true">8주</button><button type="button" data-v="6m" aria-pressed="false">6개월</button></div></div>
           <svg class="chart" id="askTrend" viewBox="0 0 340 168" role="img" aria-label="주마다 매매 호가"></svg><div id="askLegend" style="font-size:var(--fs-note);color:var(--ink-3);text-align:right;margin-top:2px"></div></div></details>
-        <div id="askList"></div>
+        <div id="askList"></div></details>
         <details class="more-f" id="askPasteBox"><summary>호가 넣기</summary><div class="body">
           <p class="fsec" style="margin:0">네이버에서 붙여넣기 <span class="muted" style="font-weight:400;font-size:12px">· 주 1회면 충분</span></p>
           <textarea id="askPaste" rows="3" placeholder="'호가 저장' 버튼으로 복사한 내용을 붙여넣기" style="font:inherit;font-size:14px;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--ink)"></textarea>
@@ -776,6 +778,21 @@ function asksOf(seq, ag) {
   prev.forEach(x => (pm[k(x)] = Math.min(pm[k(x)] || 1e9, x.p)));
   return { d: ds[ds.length - 1], xs: cur.map(x => ({ p: x.p, down: !!(pm[k(x)] && x.p < pm[k(x)]) })) };
 }
+/* 자동 호가(2026-12-23 사용자 '사이트에 자동으로', jobs/richgo_ask.py 가 주 2회 비공개 user_state 'v2-ask' 에 넣음): 매물 수·최저·최고만.
+   다른 면적과 섞인 칸이 걸리면 안 씀(jobs/richgo_ask.py pick 과 같은 규칙) → 그 단지는 직접 저장한 값 그대로 */
+const autoPick = (rs, ag) => { const on = rs.filter(r => Math.floor(r[1]) >= ag - 1 && Math.floor(r[0]) <= ag + 1);
+  return !on.length || on.some(r => Math.floor(r[0]) < ag - 1 || Math.floor(r[1]) > ag + 1) ? null : { n: on.reduce((a, r) => a + r[2], 0), lo: Math.min(...on.map(r => r[3])), hi: Math.max(...on.map(r => r[4])) }; };
+const autoOf = (seq) => ((store.get('v2-ask', {}) || {}).s || {})[seq] || {};
+const autoUrl = (seq) => { const m = ((store.get('v2-ask', {}) || {}).m || {})[seq]; return m && m[0] ? 'https://m.richgo.ai/realty/danji/' + encodeURIComponent(m[0]) : 'https://m.richgo.ai'; };
+/* 날마다 매물 수·최저·최고: 직접 저장(v2-naver) + 자동, 오래된 순. 같은 날은 직접 저장이 먼저. py = 평당(압구정: 면적 무관) */
+function minAsks(seq, ag, py) {
+  const O = {}, B = autoOf(seq), A = store.get('v2-naver', {})[seq] || {};
+  Object.keys(B).forEach(d => { const u = py ? B[d].filter(r => r[1] - r[0] <= 2) : null, x = py ? (u.length ? { n: u.reduce((a, r) => a + r[2], 0), lo: Math.min(...u.map(r => r[3] / r[1] * 3.3058)) } : null) : autoPick(B[d], ag); if (x) O[d] = { d, auto: true, ...x }; });
+  Object.keys(A).forEach(d => { const v = A[d].filter(x => x.t === '매매' && x.ex != null && (py || Math.abs(Math.floor(x.ex) - ag) <= 1)).map(x => py ? x.p / x.ex * 3.3058 : x.p); if (v.length) O[d] = { d, n: v.length, lo: Math.min(...v), hi: Math.max(...v) }; });
+  return Object.keys(O).sort().map(d => O[d]);
+}
+/* 가장 최근 것. 더 나중에 직접 저장했는데 그 면적 매물이 없었으면 없음(옛 최저가를 지금 값처럼 안 보이게) */
+function lastMin(seq, ag) { const L = minAsks(seq, ag).pop(), sv = Object.keys(store.get('v2-naver', {})[seq] || {}).sort().pop(); return L && !(sv && sv > L.d) ? L : null; }
 function txt(p, x, y, s, a = 'middle', extra = {}) { const t = el('text', { x, y, 'text-anchor': a, ...extra }, p); t.textContent = s; return t; }
 const tip = $('#tip');
 function hover(node, html) {
@@ -1737,9 +1754,7 @@ function drawRival(seq) {
 /* ⑥ 상세 맨 위 한 줄 결론(2026-12-11 사용자): 최저 호가(같은 평형, 마지막 저장)가 기준 대비 어디인지(급매선 −5%·설명 가능선 +3%, priceHtml 과 같은 선) + ⑩ 내 예산 대비.
    호가가 없으면 기준 시세로 예산만. 판정 문구는 작가 선 그대로, 새 기준 없음 */
 function verdict(seq) {
-  const ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA, A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(), last = ds[ds.length - 1];
-  const sale = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p).sort((a, b) => a - b) : [];
-  const lo = sale[0], p = lo || ref || cxRef(seq); if (!p) return '';
+  const ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA, lo = (lastMin(seq, ag) || {}).lo, p = lo || ref || cxRef(seq); if (!p) return '';
   const zone = lo && ref ? (lo <= ref * 0.95 ? '<b style="color:var(--accent)">급매선 아래</b>' : lo <= ref * 1.03 ? `<b>기준 근처</b> <span class="muted">(급매선보다 ${man(lo - ref * 0.95)} 높음)</span>` : lo <= ref * 1.05 ? '<b>기준 +3~5%</b>' : '<b style="color:var(--up2)">기준 +5% 넘음</b>') : '';
   return [lo ? `최저 호가 <b>${eok(lo)}</b>${zone ? ' = ' + zone : ''}` : `기준 <b>${eok(p)}</b>`, bfit(p, true)].filter(Boolean).join('<br>');
 }
@@ -1747,8 +1762,7 @@ document.addEventListener('toggle', (e) => { const d = e.target; if (!d.classLis
   const o = store.get('v2-dfold', {}); o[d.dataset.f] = d.open; store.set('v2-dfold', o); if (d.open && d.dataset.f === 'map') { try { nmapFit(); } catch (_) {} } }, true);
 setTimeout(() => { const o = store.get('v2-dfold', {}); document.querySelectorAll('.dfold').forEach(d => { d.open = !!o[d.dataset.f]; }); });
 /* ⑫ 두 단지 비교(2026-12-11 사용자): 지금 상세 단지 vs 관심 단지 하나. 화면에 이미 있는 숫자만(기준 시세·최저 호가·예산 대비·1년·전세가율·역·강남·세대·연차) */
-function lowAsk(seq) { const r = areaRow(seq), ag = r ? r.ag : +AREA, A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(), last = ds[ds.length - 1];
-  const v = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p) : []; return v.length ? Math.min(...v) : null; }
+function lowAsk(seq) { const r = areaRow(seq), L = lastMin(seq, r ? r.ag : +AREA); return L ? L.lo : null; }
 function cmpHtml(a, b) {
   const col = (seq) => { const c = useFull(seq) ? CXS[seq] : null, inf = infoOf(seq), ref = cxRef(seq), lo = lowAsk(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq), L = sigList(seq) || [];
     return [ref ? eok(ref) : '–', lo ? eok(lo) : '–', bfit(lo || ref) || '–', ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${sgn(ch)}</span>` : '–', (L[0] || [])[2] || '–',
@@ -1777,14 +1791,15 @@ function priceHtml(seq) {
   if (!ref) return '';
   const A = store.get('v2-naver', {})[seq] || {}, dates = Object.keys(A).sort(), last = dates[dates.length - 1];
   const sale = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p).sort((a, b) => a - b) : [];
+  const L = lastMin(seq, ag), newer = L && L.auto && L.d > (last || '');   // 12-23 자동 호가가 더 새것이면 최저·매물 수는 그것
   const quick = ref * 0.95, ok3 = ref * 1.03, ok5 = ref * 1.05;
   const nq = sale.filter(p => p <= quick).length, n3 = sale.filter(p => p <= ok3).length, n5 = sale.filter(p => p > ok5).length;
   const med = sale.length ? (sale[(sale.length - 1) >> 1] + sale[sale.length >> 1]) / 2 : null;
   const tile = (k, v, d, c) => `<div class="kpi"><span class="k">${k}</span><span class="v"${c ? ` style="color:var(${c})"` : ''}>${v}</span><span class="d">${d}</span></div>`;
   // 2026-11-21 사용자 A안: 기준 시세는 위 카드에 있으니 적정가 칸을 빼고 3칸 + 한 줄씩. 매물 분포 그림은 아래 '호가 매물' 맨 위 사다리
   const ch = q1y(seq), q = refInfo(seq);
-  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('설명 가능선', eok(ok3), '기준 +3%')}${tile('호가 최저', sale.length ? eok(sale[0]) : '–', sale.length ? `${sale.length}개 · ${dt(last).slice(-5)}` : '붙여넣으면 나와요')}</div>`
-    + `${sale.length ? `<div class="row" style="gap:4px;margin-top:8px"><span class="pill acc">급매선 아래 ${nq}개</span><span class="pill none">기준 근처 ${n3 - nq}개</span><span class="pill none">+5% 넘음 ${n5}개</span></div>` : ''}<p class="rmnext" style="margin-top:6px">`
+  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('설명 가능선', eok(ok3), '기준 +3%')}${tile('호가 최저', L ? eok(L.lo) : '–', L ? `${L.n}개 · ${dt(L.d).slice(-5)}${L.auto ? ' 자동' : ''}` : '붙여넣으면 나와요')}</div>`
+    + `${sale.length ? `<div class="row" style="gap:4px;margin-top:8px"><span class="pill acc">급매선 아래 ${nq}개</span><span class="pill none">기준 근처 ${n3 - nq}개</span><span class="pill none">+5% 넘음 ${n5}개</span>${newer ? `<span class="muted" style="font-size:11px;align-self:center">${dt(last).slice(-5)} 저장</span>` : ''}</div>` : ''}<p class="rmnext" style="margin-top:6px">`
     + (r && r.js ? (() => { const jr = r.js / ref * 100, [a, b] = bandFor(ref); return `전세가율 <b>${jr.toFixed(0)}%</b> · 정상 ${a}~${b}%${jr < a ? '(낮은 편)' : jr > b ? '(높은 편)' : ''} · 역전세 ${r.rr ? '<b style="color:var(--warn)">위험</b>' : '없음'}`; })() : '') + '</p>'
     + (q && q.days === 180 && ch > 0 ? '<p class="src" style="margin:6px 0 0;color:var(--warn)">거래가 적어 6개월치 기준 → 실제보다 낮을 수 있어요.</p>' : '')
     + (r && r.est && !useFull(seq) ? `<p class="src" style="margin:6px 0 0;color:var(--warn)">${r.est > 1 ? r.est + '㎡' : '다른 평형'} 시세로 환산한 추정이라 급매선은 참고만 하세요.</p>` : '');   // A5(2026-11-25 송파더센트레)
@@ -2459,7 +2474,9 @@ const confPill = (q) => { const cl = q.days === 60 ? 'good' : q.days === 90 ? 'w
   return `<span class="pill ${cl}" style="font-size:10.5px;padding:0 6px;vertical-align:1px">${lab}</span>`; };
 /* ⑦·⑧ 저장 호가(v2-naver): 가장 최근 저장의 같은 평형 매매 최저가, 그 전 저장 대비 내린 매물 수(같은 동·전체 층·층·전용 정수 = 같은 매물, 호가 그래프 비교보다 단순) */
 function lastAsks(seq) {
-  const r = main(seq), a = asksOf(seq, r ? r.ag : +AREA); if (!a) return null; const p = a.xs.map(x => x.p);
+  const r = main(seq), ag = r ? r.ag : +AREA, a = asksOf(seq, ag), L = lastMin(seq, ag);
+  if (L && L.auto && (!a || L.d > a.d)) return { d: L.d, min: L.lo, n: L.n, down: 0, auto: true };
+  if (!a) return null; const p = a.xs.map(x => x.p);
   return { d: a.d, min: p.length ? Math.min(...p) : null, n: p.length, down: a.xs.filter(x => x.down).length };
 }
 const rmTag = (seq) => { const R = (D.v2_remodel || {})[seq]; return R && !R.none && R.s && R.s.length ? `${R.k} ${R.s[R.s.length - 1][0]}` : ''; };
@@ -2478,20 +2495,21 @@ function sigPills(seq, ag) {
 let wSort = store.get('v2-wsort', 'def');   // 관심 단지 정렬(2026-12-07 '비교'·'그때부터 얼마나 올랐나' 칸을 목록에 합침): def 담은 순 · ok 충족순 · ask 최저 호가/기준 · st 역 · new 신축 · rise 10·15 대책 분기(2025Q4) 뒤 분기 중앙가
 /* 관심 탭 '호가 하단 변화'(2026-12-02 사용자, 리치고 '매물 최저가 급변' 참고): 저장 호가로 2주·한 달 전 대비, 내린 순, 신저가 */
 function drawAskChg() {
-  const NV = store.get('v2-naver', {}) || {}, win = +(store.get('v2-askwin', 28)) === 14 ? 14 : 28, need = win === 14 ? 12 : 26;
+  const win = +(store.get('v2-askwin', 28)) === 14 ? 14 : 28, need = win === 14 ? 12 : 26;
   document.querySelectorAll('#wAskWin button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === win)));
   const rows = [];
-  for (const s of watch) { const A = NV[s] || {}, r = areaRow(s), ag = r ? r.ag : +AREA;
-    const ds = Object.keys(A).sort().filter(d => askUniq(A[d], ag).length); if (ds.length < 2) continue;
-    const v = Object.fromEntries(ds.map(d => [d, askLow3(askUniq(A[d], ag).map(x => x.p))])), L = ds[ds.length - 1];
+  for (const s of watch) { const r = areaRow(s), ag = r ? r.ag : +AREA, M = minAsks(s, ag);   // 12-23: 자동 호가는 최저만 알려 줘서 '싼 3개 가운데 값' → 최저로 통일
+    if (M.length < 2) continue;
+    const ds = M.map(x => x.d), v = Object.fromEntries(M.map(x => [x.d, x.lo])), L = ds[ds.length - 1];
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= need); if (!E) continue;
-    rows.push([s, v[L], (v[L] / v[E] - 1) * 100, E, L, ds.length >= 3 && v[L] < Math.min(...ds.slice(0, -1).map(d => v[d])), askUniq(A[L], ag).length, ag]); }
+    const nl = (o) => o.length >= 2 && v[L] < Math.min(...o.map(d => v[d]));   // 신저가 = 일주일 앞선 기록 모두보다 쌈(주 2회 받으니 바로 앞과 같아도 일주일은 표시)
+    rows.push([s, v[L], (v[L] / v[E] - 1) * 100, E, L, nl(ds.filter(d => (new Date(L) - new Date(d)) / 864e5 >= 7)), M[M.length - 1].n, ag]); }
   $('#wAskCard').hidden = !rows.length; if (!rows.length) return;
   rows.sort((a, b) => a[2] - b[2]);
   const dd = (d) => d.slice(5).replace('-', '.'), nm = (s) => cxName(s).replace(/\s*아파트$/, '').replace(/^미사강변\s*/, '').replace(/\(.*\)$/, '');
   $('#wAskHead').innerHTML = `<span class="dn">내림 ${rows.filter(r => r[2] < -1).length}곳</span> · <span class="up">오름 ${rows.filter(r => r[2] > 1).length}곳</span> <span class="muted" style="font-weight:400;font-size:12px">· ${[...new Set(rows.map(r => r[7]))].join('·')}㎡ ${win === 14 ? '2주' : '한 달'}${rows.some(r => r[5]) ? ` · 신저가 ${rows.filter(r => r[5]).length}곳` : ''}</span>`;
   const tr = (r) => `<tr><td><b>${escA(nm(r[0]))}</b>${r[5] ? ' <span class="pill bad" style="font-size:10px;padding:0 5px">신저가</span>' : ''}<br><span class="muted" style="font-size:10.5px">${dd(r[3])} → ${dd(r[4])}</span></td><td style="text-align:right"><b>${eok(r[1])}</b></td><td style="text-align:right" class="${r[2] < -1 ? 'dn' : r[2] > 1 ? 'up' : ''}">${sgn(r[2], 1)}</td><td style="text-align:right">${r[6]}</td></tr>`;
-  const th = '<tr><th style="text-align:left">단지</th><th style="text-align:right">지금 하단</th><th style="text-align:right">' + (win === 14 ? '2주' : '한 달') + '</th><th style="text-align:right">매물</th></tr>';
+  const th = '<tr><th style="text-align:left">단지</th><th style="text-align:right">지금 최저</th><th style="text-align:right">' + (win === 14 ? '2주' : '한 달') + '</th><th style="text-align:right">매물</th></tr>';
   $('#wAsk').innerHTML = `<table class="per" style="width:100%">${th}${rows.slice(0, 5).map(tr).join('')}</table>` + (rows.length > 5 ? `<details class="more-f"><summary>나머지 ${rows.length - 5}곳</summary><table class="per" style="width:100%">${th}${rows.slice(5).map(tr).join('')}</table></details>` : '');
 }
 document.getElementById('wAskWin').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-askwin', +b.dataset.v); drawAskChg(); });
@@ -2867,6 +2885,20 @@ function askLadder(seq) {   // ① 호가 매물 맨 위: 저장 매물 하나�
       marks: [{ v: ref * 0.95, t: eok(ref * 0.95), s: '급매선', c: 'var(--accent)' }, { v: ref, t: eok(ref), s: '기준', c: 'var(--ink)', b: 1, line: 1 }, { v: ref * 1.03, t: eok(ref * 1.03), s: '설명 가능선', a: 'start', dx: 4 }] })
     + `<p class="rmnext" style="margin:2px 0 10px"><b class="nw" style="color:var(--accent)">급매선 아래 ${nq}개</b> · <span class="nw">기준 근처 ${n3}개</span> · <span class="nw">+3~5% ${v.length - nq - n3 - n5}개</span> · <span class="nw">+5% 넘음 ${n5}개</span></p>`;
 }
+/* 최저 호가 흐름(2026-12-23 자동 호가): 직접 저장 + 자동, 최근 6개월. 점선 = 기준 시세 */
+function askMinDraw(M, on, ref, seq) {
+  const box = $('#askMin'); if (!on) { box.innerHTML = ''; return; }
+  const src = `<p class="src" style="margin:4px 0 6px">자동 호가 출처 <a href="${autoUrl(seq)}" style="color:inherit" target="_blank" rel="noopener">리치고(m.richgo.ai)</a> · ${dt(M[M.length - 1].d)} 기준</p>`;
+  const t = (d) => new Date(d + 'T00:00:00').getTime(), t1 = t(M[M.length - 1].d), P = M.filter(x => t1 - t(x.d) <= 183 * 864e5); if (P.length < 2) { box.innerHTML = src; return; }
+  box.innerHTML = `<p style="font-size:13.5px;margin:10px 0 0">최저 호가 흐름${ref ? ` <span class="muted" style="font-size:12px">· 점선 = 기준 ${eok(ref)}</span>` : ''}</p><svg class="chart" viewBox="0 0 340 112" role="img" aria-label="최저 호가 흐름"></svg>` + src;
+  const g = box.querySelector('svg'), W = 340, H = 112, L = 37, R = 10, T = 8, B = 18, v = P.map(x => x.lo).concat(ref ? [ref] : []), AX = niceAx(Math.min(...v) * 0.995, Math.max(...v) * 1.005);
+  const t0 = t(P[0].d), X = (d) => L + 6 + (W - L - R - 6) * (t(d) - t0) / ((t1 - t0) || 1), Y = (p) => T + (H - T - B) * (1 - (p - AX.lo) / ((AX.hi - AX.lo) || 1));
+  AX.ticks.forEach(p => { el('line', { x1: L, x2: W - 4, y1: Y(p), y2: Y(p), stroke: 'var(--line)' }, g); txt(g, L - 4, Y(p) + 3, eokT(p), 'end'); });
+  if (ref) el('line', { x1: L, x2: W - 4, y1: Y(ref), y2: Y(ref), stroke: 'var(--c1)', 'stroke-dasharray': '4 3', 'stroke-width': 1.2 }, g);
+  el('path', { d: P.map((x, i) => (i ? 'L' : 'M') + X(x.d).toFixed(1) + ',' + Y(x.lo).toFixed(1)).join(''), fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, g);
+  P.forEach(x => hover(el('circle', { cx: X(x.d), cy: Y(x.lo), r: 3, fill: ref && x.lo <= ref * 0.95 ? 'var(--accent)' : 'var(--ink-2)', stroke: 'var(--surface)', 'stroke-width': 1 }, g), `${dt(x.d)} · 최저 ${eok(x.lo)} · 매물 ${x.n}개${x.auto ? ' · 자동' : ''}`));
+  txt(g, L + 6, H - 4, dt(P[0].d).slice(3), 'start'); txt(g, W - 4, H - 4, dt(P[P.length - 1].d).slice(3), 'end');
+}
 function drawAsks() {
   $('#askLadder').innerHTML = askLadder(dSeq);
   { const A0 = store.get('v2-naver', {})[dSeq] || {}, ds0 = Object.keys(A0).sort(), r0 = areaRow(dSeq), ag0 = r0 ? r0.ag : +AREA, ref0 = askRef(dSeq);   // 2026-12-02 사용자(리치고 '층별 적정 호가' 참고)
@@ -2892,7 +2924,10 @@ function drawAsks() {
   const sale = now.filter(x => x.t === '매매').sort((a, b) => a.p - b.p), jeon = now.filter(x => x.t === '전세').sort((a, b) => a.p - b.p);
   const med = (a) => { const n = a.length; return n ? (a[(n - 1) >> 1].p + a[n >> 1].p) / 2 : null; }, gap = (p) => ref && p ? (p / ref - 1) * 100 : null;
   const cl = (g) => g == null ? 'none' : g <= -5 ? 'acc' : g <= 3 ? 'good' : g <= 5 ? 'warn' : 'bad';
-  $('#askAsof').textContent = last ? `${last.slice(5).replace('-', '.')} 기록 · ${ag}㎡` : '';
+  const MA = minAsks(dSeq, ag), LA = MA[MA.length - 1], au = !!(LA && LA.auto && LA.d > (last || ''));   // 자동 호가가 직접 저장보다 새것(2026-12-23)
+  $('#askAsof').textContent = au ? `${LA.d.slice(5).replace('-', '.')} 자동 · ${ag}㎡` : last ? `${last.slice(5).replace('-', '.')} 기록 · ${ag}㎡` : '';
+  { const O = $('#askOld'), S = $('#askOldSum'); if (S.hidden === au || !au) O.open = !au; S.hidden = !au; O.hidden = au && !last; S.textContent = au && last ? `직접 저장한 매물 보기 · ${last.slice(5).replace('-', '.')}` : ''; }
+  askMinDraw(MA, au, ref, dSeq);
   // 호가 추이(2026-10-27 사용자: 설명 없이 한눈에, 횟수가 아니라 기간): 한 칸 = 한 주(그 주 마지막 저장), 저장 안 한 주는 빈 칸.
   // 8주 = 점 하나가 매물 하나(초록 = 기준 시세보다 쌈) / 6개월 = 한 칸 = 한 달(그 달 마지막 저장, 2026-10-28 사용자), 최저~최고 막대(기준보다 싼 부분 초록). 파란 짧은 막대 = 중간 호가, 점선 = 기준 시세
   const span = store.get('v2-askspan', '8w'), MO = span === '6m', NW = MO ? 6 : 8;
@@ -2967,7 +3002,10 @@ function drawAsks() {
     $('#askLegend').innerHTML = `${dot}급매${dls.length ? ` · ◆ 실거래 ${dls.length}` : ''}`;
   }
   const pn = prevD ? snap(prevD).filter(x => x.t === '매매').length : null, gm = gap(med(sale));
-  $('#askSum').innerHTML = !now.length ? '' : `
+  if (au) { const P = MA[MA.length - 2], g = gap(LA.lo), dn = P ? LA.n - P.n : 0, dl = P ? LA.lo - P.lo : 0;
+    $('#askSum').innerHTML = `<div class="kpi"><span class="k">매매 매물</span><span class="v">${LA.n}개</span><span class="d">${P ? `${P.d.slice(5).replace('-', '.')} 대비 ${dn ? (dn > 0 ? '+' : '') + dn + '개' : '그대로'}` : '첫 기록'}</span></div>
+    <div class="kpi"><span class="k">최저 호가 <span class="pill ${cl(g)}">${g == null ? '–' : sgn(g, 1)}</span></span><span class="v">${eok(LA.lo)}</span><span class="d">${dl ? `<span class="${dl < 0 ? 'dn' : 'up'}">${dl < 0 ? '▼' : '▲'}${man(Math.abs(dl))}</span> · ` : ''}<span class="nw">최고 ${eok(LA.hi)}</span></span></div>`; }
+  else $('#askSum').innerHTML = !now.length ? '' : `
     <div class="kpi"><span class="k">매매 매물</span><span class="v">${sale.length}개</span><span class="d">${pn == null ? '지난 기록 없음' : `${prevD.slice(5).replace('-', '.')} 대비 ${sale.length - pn >= 0 ? '+' : ''}${sale.length - pn}개`}${jeon.length ? `<br>전세 ${jeon.length}개` : ''}</span></div>
     <div class="kpi"><span class="k">중간 호가 <span class="pill ${cl(gm)}">${gm == null ? '–' : sgn(gm, 1)}</span></span><span class="v">${sale.length ? eok(med(sale)) : '–'}</span><span class="d">최저 ${sale.length ? eok(sale[0].p) : '–'} · ${ref ? '기준 ' + eok(ref) : ag + '㎡ 시세 없음'}</span></div>
 `;   // 2026-11-22: 전세 매물 칸은 매매 칸 아래 줄로(세 칸이면 휴대폰에서 한 칸만 남음)
@@ -3446,12 +3484,8 @@ function drawFlowTab() {
   // 호가 하단(2026-11-29 사용자: 실거래보다 호가가 먼저) — 저장한 호가(v2-naver)만. 최근 저장일 vs 21일 이상 앞선 저장일의 같은 면적 매매 최저가·매물 수
   const NV = store.get('v2-naver', {}) || {}, t0 = new Date(D.asof).getTime();
   // 호가 하단 = 같은 면적 매매 호가 중 싼 쪽 3개의 가운데 값(급매·미끼 매물 하나에 안 흔들리게 🔧, 2026-11-29). py = 평당(압구정, 면적 무관)
-  const askLow = (seq, ag, py) => { const A = NV[seq] || {}, ds = Object.keys(A).sort(); if (!ds.length || !ag) return null;
-    // 2026-11-30 사용자: 같은 집을 중개사 여러 곳이 올린 것(같은 가격·층·동)은 한 번만(은마 31.0억 두 번 → 하단이 사실상 최저가가 됨). 매물 수는 네이버 표시와 같게 그대로.
-    //   평당(압구정)은 평형·저층이 섞여 싼 쪽이 작은 평형에 끌려가 가운데 값(중앙값)
-    const one = (d) => { const xs = (A[d] || []).filter(x => x.t === '매매' && x.ex != null && (py || Math.abs(Math.floor(x.ex) - ag) <= 1)); if (!xs.length) return null;
-      const u = [...new Map(xs.map(x => [`${x.p}|${x.fl || ''}|${x.dong || ''}|${x.ex}`, x])).values()].map(x => py ? x.p / x.ex * 3.3058 : x.p).sort((a, b) => a - b);
-      return [py ? (u.length % 2 ? u[u.length >> 1] : (u[u.length / 2 - 1] + u[u.length / 2]) / 2) : u.length >= 3 ? u[1] : u[0], xs.length]; };
+  // 2026-12-23 자동 호가(최저만 줌)와 이으려고 '싼 3개 가운데 값' → 최저. 평당(압구정)도 가운데 값 → 평당 최저
+  const askLow = (seq, ag, py) => { if (!ag) return null; const M = Object.fromEntries(minAsks(seq, ag, py).map(x => [x.d, [x.lo, x.n]])), ds = Object.keys(M).sort(), one = (d) => M[d]; if (!ds.length) return null;
     const L = ds[ds.length - 1], la = one(L); if (!la) return null;
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= 21), ea = E ? one(E) : null;
     // 팔로잉 시작(2026-11-30 사용자: 모든 단지 같은 날로 맞춤) = FLOW_ASK_START. 시작 값 = 그날 이전 마지막 저장(없으면 그 뒤 첫 저장), 그래프 = 시작 날부터 저장마다
@@ -3499,13 +3533,14 @@ function drawFlowTab() {
         [`시작 ${f(a.f0)} · 매물 ${a.n}${a.cn ? `<span class="${a.cn > 0 ? 'dn' : 'up'}">${a.cn > 0 ? '+' : ''}${a.cn}</span>` : ''}`], sq); }));   // 2026-11-30 사용자: 실거래 카드와 높이 맞추게 한 줄(저장 날짜는 아래 '호가 저장할 단지')
     head(AR.map(r => [...r.x.slice(0, 8), r.x[8], r.a]), (r) => r[9] && r[9].cs, `<br>${mt(`시작보다 매물 늘어난 곳 ${AR.filter(r => r.a && r.a.cn > 0).length}곳`)}`);
     // 저장할 단지: 동네마다 대장 1곳(GROUPS 첫 단지), 저장 없거나 오래된 순. 네이버 번호를 알면 단지 화면, 모르면 네이버 검색('동네 단지이름 아파트', 괄호 동 번호 빼야 부동산 칸이 뜸 — 2026-11-30 사용자 화면)
-    const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = Object.keys(NV[sq] || {}).sort(); return { dong: x[5], sq, d: ds[ds.length - 1] || null }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
+    const SV = RP.map(x => { const sq = (x[9] || [])[0], ds = [...Object.keys(NV[sq] || {}), ...Object.keys(autoOf(sq))].sort(), d = ds[ds.length - 1] || null; return { dong: x[5], sq, d, auto: !!d && !!autoOf(sq)[d] }; }).sort((p, q) => (p.d || '') < (q.d || '') ? -1 : 1);
     const need = SV.filter(r => old(r.d)).length;
-    $('#flSave').innerHTML = `<details class="more-f" style="margin-top:6px"><summary>호가 저장할 단지 ${SV.length}곳 · ${need ? `<b style="color:var(--warn)">${need}곳 2주 넘음</b>` : '모두 2주 안'}</summary>`
+    if (SV.every(r => r.auto && !old(r.d))) $('#flSave').innerHTML = `<p class="muted" style="font-size:11.5px;margin:6px 0 0">호가 자동 · ${dd(SV[0].d)} 기준 · 출처 <a href="https://m.richgo.ai" style="color:inherit" target="_blank" rel="noopener">리치고(m.richgo.ai)</a></p>`;
+    else $('#flSave').innerHTML = `<details class="more-f" style="margin-top:6px"><summary>호가 저장할 단지 ${SV.length}곳 · ${need ? `<b style="color:var(--warn)">${need}곳 2주 넘음</b>` : '모두 2주 안'}</summary>`
       + SV.map(r => { const nm = cxName(r.sq) || r.dong, no = NMR[r.sq], url = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(`${r.dong} ${nm.replace(/\(.*\)$/, '')} 아파트`)}`;
         return `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px"><span><b>${r.dong}</b> ${escA(short(nm))}</span><span style="white-space:nowrap"><span class="muted"${old(r.d) ? ' style="color:var(--warn)"' : ''}>${r.d ? dd(r.d) : '없음'}</span> <a href="${url}" target="_blank" rel="noopener">열기</a></span></div>`; }).join('')
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
-    $('#flSrc').innerHTML = '호가 = 매매 싼 쪽 3개 가운데 값<br>그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단.';   // 2026-11-30 사용자 문구(중복 매물 한 번·압구정 평당 가운데 값·시작 대비·2주 알림은 코드 주석과 HANDOFF)
+    $('#flSrc').innerHTML = '호가 = 매매 최저(압구정은 평당)<br>그래프 = 팔로잉 시작(26.11.30)부터.';   // 2026-11-30 사용자 문구(중복 매물 한 번·압구정 평당 가운데 값·시작 대비·2주 알림은 코드 주석과 HANDOFF)
   } else {   // 실거래 카드: 그래프 = 묶음 1년, 숫자 = 3달 전 → 지금(2026-11-30 사용자: 아래 줄은 3달 전)
     $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년. % = 3달 전 대비(단지별 비율). 흐린 % = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
     $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[11] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
