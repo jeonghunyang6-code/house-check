@@ -3,7 +3,7 @@
 2026-12-24 사용자 '정부 발표 연결'. 2026-07 정책브리핑 RSS 가 끝나 collector/official.py 의 공식 확인이 한 건도 안 된 것을 대신한다.
 2026-12-24 Actions 점검: 보도자료 주소(pressReleaseService·pressReleaseService2)는 '서비스가 없거나 폐기됨'(코드 12),
 정책뉴스(policyNewsService2/policyNewsList2)는 살아 있고 '등록되지 않은 서비스키'(코드 30) = 활용 신청만 하면 됨.
-**실제 응답은 아직 못 봤다**: 칸 이름(NewsItem·Title·SubTitle1~3·DataContents·OriginalUrl·ApproveDate·MinisterCode)과 startDate·endDate 는 신청 뒤 점검으로 맞춘다.
+2026-12-24 활용 신청 뒤 실제 응답 확인: 칸 이름(NewsItem·Title·SubTitle1~3·DataContents·OriginalUrl·ApproveDate·MinisterCode)과 startDate·endDate 가 맞고, 사흘에 23건.
 칸 이름이 달라 한 건도 못 읽으면 PressError 로 알리고 '공식 발표 없음'으로 읽지 않는다.
 키는 환경 변수 DATA_GO_KR_SERVICE_KEY 에서만 읽고 출력·로그에 남기지 않는다(주소를 찍지 않음).
 한 번에 🔧3일까지로 나눠 부른다. 신청 전·막힘(401·403·429)이면 바로 멈춘다(다시 시도·우회 없음).
@@ -113,27 +113,37 @@ def fetch(start: date, end: date, opener=urllib.request.urlopen, sleep=time.slee
 
 
 def main() -> int:
-    """점검: 토허 연장 발표(2026-12-18)가 든 사흘을 불러 칸 이름과 부동산 제목을 본다."""
-    from collector.official import HOUSING
+    """점검: 최근 사흘을 읽고, 정책 이력의 최근 발표마다 정부 글이 맞게 붙는지·뉴스 잘못 잡힌 날엔 안 붙는지 본다."""
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from collector.official import HOUSING, match
+    from collector.policy import EVENTS
+    today = datetime.now(ZoneInfo("Asia/Seoul")).date()
     try:
-        raw = _get(date(2026, 12, 17), date(2026, 12, 19))
-        print(f"{len(raw):,}바이트")
-        try:
-            tags: dict[str, int] = {}
-            for e in ET.fromstring(raw).iter():
-                tags[e.tag] = tags.get(e.tag, 0) + 1
-            print("  칸:", ", ".join(f"{k}×{n}" for k, n in list(tags.items())[:40]))
-        except ET.ParseError:
-            print("  XML 아님")
-        items = parse(raw)
+        items = fetch(today - timedelta(days=2), today)
     except PressError as e:
         print(f"못 받음 {e}")
         return 2
-    hit = [x for x in items if HOUSING.search(x["t"] + " " + x["s"])]
-    print(f"  {len(items)}건, 부동산 말 {len(hit)}건, 부처 {len({x['src'] for x in items})}곳")
-    for x in hit[:25]:
-        print("   ", x["d"], x["src"], "|", x["t"][:80], "|", x["s"][:80], "|", x["u"][:70])
-    return 0 if items else 2
+    print(f"최근 사흘 {len(items)}건, 부처 {len({x['src'] for x in items})}곳")
+    noise = [(date(2026, 11, 6), "대출"), (date(2026, 11, 6), "토허"), (date(2026, 11, 6), "규제지역"), (date(2026, 12, 9), "토허"),
+             (date(2026, 12, 13), "세금"), (date(2026, 12, 14), "세금"), (date(2026, 12, 16), "세금")]
+    jobs = [(d, k, t[:34], "발표") for d, k, t, _ in EVENTS if today - timedelta(days=240) <= d <= today] + [(d, k, "", "잘못 잡힌 뉴스") for d, k in noise]
+
+    def one(j):
+        d, k, t, w = j
+        try:
+            got = fetch(d - timedelta(days=1), d + timedelta(days=1))
+        except PressError as e:
+            return f"{w} {d} {k} {t} → 못 받음 {e}"
+        m = match(k, d, got)
+        near = [] if m else [x["t"][:44] for x in got if HOUSING.search(x["t"] + " " + x["s"])][:4]
+        return f"{w} {d} {k} {t} → " + (f"O {m['d']} {m['src']} | {m['t'][:60]}" if m else f"X ({len(got)}건) {near}")
+    with ThreadPoolExecutor(3) as ex:
+        for line in ex.map(one, jobs):
+            print(" ", line)
+    return 0
 
 
 if __name__ == "__main__":
