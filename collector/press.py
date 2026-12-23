@@ -65,6 +65,17 @@ def parse(xml: bytes) -> list[dict]:
     return out
 
 
+def _why(e, key: str) -> str:
+    """오류 응답 글자 앞부분. 키가 섞여 나올 수 있어 원문·인코딩한 꼴 모두 가린다."""
+    try:
+        t = _text(e.read(2000).decode("utf-8", "replace"))
+    except OSError:
+        return ""
+    for k in {key, urllib.parse.quote(key, safe=""), urllib.parse.quote_plus(key), urllib.parse.unquote(key)}:
+        t = t.replace(k, "***") if k else t
+    return f" [{t[:160]}]" if t else ""
+
+
 def _get(start: date, end: date, opener) -> bytes:
     key = os.environ.get("DATA_GO_KR_SERVICE_KEY", "")
     if not key:
@@ -74,7 +85,7 @@ def _get(start: date, end: date, opener) -> bytes:
         with opener(urllib.request.Request(f"{URL}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"}), timeout=40) as r:
             return r.read()
     except urllib.error.HTTPError as e:
-        raise PressError(f"HTTP {e.code}" + (" → 공공데이터포털 활용 신청 확인" if e.code in (401, 403) else "")) from None
+        raise PressError(f"HTTP {e.code}" + (" → 공공데이터포털 활용 신청 확인" if e.code in (401, 403) else "") + _why(e, key)) from None
     except OSError as e:
         raise PressError(f"연결 실패({type(e).__name__})") from None
 
