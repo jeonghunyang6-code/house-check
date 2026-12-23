@@ -138,6 +138,14 @@ def headline_ok(kind: str, title: str) -> bool:
     return not (kind in REGIONAL and LOCAL.search(title) and not CAPITAL.search(title))
 
 
+HEAD_ACT = re.compile(ACT + r"|유지|개정|국회|국무회의|대책|방안")
+
+
+def announce_title(kind: str, titles: list[str]) -> str | None:
+    """제목 자체가 그 종류의 발표인 첫 기사 제목(2026-12-24: 12-13~14 '재산세 비중 OECD 1위' 해설 기사 25곳이 세금 후보로 올라옴)."""
+    return next((t for t in titles if headline_ok(kind, t) and HEAD_ACT.search(t)), None)
+
+
 def candidates(articles: list[dict], today: date, days: int = 3) -> list[Cand]:
     """최근 days 일 기사 → 종류별 후보(언론사 MIN_PRESS 곳 이상). 아는 사건과 겹치면 known 에 그 제목."""
     by: dict[str, Cand] = {}
@@ -164,7 +172,7 @@ def candidates(articles: list[dict], today: date, days: int = 3) -> list[Cand]:
                 c.region_hits[r] += 1
     out = []
     for c in by.values():
-        if len(c.press) < MIN_PRESS:
+        if len(c.press) < MIN_PRESS or not announce_title(c.kind, [t for _, t, _ in c.titles]):
             continue
         if c.kind in ("토허", "규제지역") and not c.region_hits:   # 지역 규제는 수도권 시군구가 나와야(대전·세종 등 지방 토허 제외)
             continue
