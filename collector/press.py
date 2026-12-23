@@ -1,8 +1,12 @@
-"""정책브리핑(korea.kr) 보도자료 Open API → 정부 공식 발표 목록 (공공데이터포털 '문화체육관광부_정책브리핑_보도자료_API', 활용 신청 필요).
+"""정책브리핑(korea.kr) 정책뉴스 Open API → 정부가 직접 쓴 발표 글 목록 (공공데이터포털 15095335 '문화체육관광부_정책브리핑_정책뉴스_API', 활용 신청 필요).
 
 2026-12-24 사용자 '정부 발표 연결'. 2026-07 정책브리핑 RSS 가 끝나 collector/official.py 의 공식 확인이 한 건도 안 된 것을 대신한다.
+2026-12-24 Actions 점검: 보도자료 주소(pressReleaseService·pressReleaseService2)는 '서비스가 없거나 폐기됨'(코드 12),
+정책뉴스(policyNewsService2/policyNewsList2)는 살아 있고 '등록되지 않은 서비스키'(코드 30) = 활용 신청만 하면 됨.
+**실제 응답은 아직 못 봤다**: 칸 이름(NewsItem·Title·SubTitle1~3·DataContents·OriginalUrl·ApproveDate·MinisterCode)과 startDate·endDate 는 신청 뒤 점검으로 맞춘다.
+칸 이름이 달라 한 건도 못 읽으면 PressError 로 알리고 '공식 발표 없음'으로 읽지 않는다.
 키는 환경 변수 DATA_GO_KR_SERVICE_KEY 에서만 읽고 출력·로그에 남기지 않는다(주소를 찍지 않음).
-요청: startDate·endDate(YYYYMMDD), 한 번에 🔧3일까지로 나눠 부른다. 신청 전·막힘(401·403·429)이면 바로 멈춘다(다시 시도·우회 없음).
+한 번에 🔧3일까지로 나눠 부른다. 신청 전·막힘(401·403·429)이면 바로 멈춘다(다시 시도·우회 없음).
 
     python -m collector.press        # 점검: 받은 건수·칸 이름·부동산 제목 몇 개만 찍는다(DB·알림 없음)
 """
@@ -17,13 +21,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, timedelta
 
-BASE = "https://apis.data.go.kr/1371000/"
-# 2026-12-24 점검: 옛 주소 pressReleaseService/pressReleaseList 는 '서비스가 없거나 폐기됨'(코드 12). 아래 중 열리는 것을 쓴다
-PATHS = ("policyNewsService2/policyNewsList2", "pressReleaseService2/pressReleaseList2", "policyNewsService/policyNewsList")
-URL = BASE + PATHS[0]
+URL = "https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2"
 SPAN = 3   # 한 번에 부르는 날 수
 TRIES = 3
 _DATES = (re.compile(r"(?P<y>20\d\d)[-./]?(?P<m>\d\d)[-./]?(?P<d>\d\d)"), re.compile(r"(?P<m>\d\d)/(?P<d>\d\d)/(?P<y>20\d\d)"))
@@ -81,12 +81,12 @@ def _why(e, key: str) -> str:
     return f" [{t[:160]}]" if t else ""
 
 
-def _get(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep, url: str = URL) -> bytes:
+def _get(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep) -> bytes:
     key = os.environ.get("DATA_GO_KR_SERVICE_KEY", "")
     if not key:
         raise PressError("DATA_GO_KR_SERVICE_KEY 없음")
     q = urllib.parse.urlencode({"serviceKey": key, "startDate": f"{start:%Y%m%d}", "endDate": f"{end:%Y%m%d}"})
-    req = urllib.request.Request(f"{url}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"})
+    req = urllib.request.Request(f"{URL}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"})
     for i in range(TRIES):
         try:
             with opener(req, timeout=30) as r:
@@ -100,40 +100,40 @@ def _get(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep
     raise PressError(f"연결 실패({why})")
 
 
-def fetch(start: date, end: date, opener=urllib.request.urlopen) -> list[dict]:
+def fetch(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep) -> list[dict]:
     """start~end 보도자료. 한 구간이라도 못 받으면 PressError(반만 받고 '공식 발표 없음'으로 읽는 일을 막는다)."""
     out, a = [], start
     while a <= end:
         b = min(end, a + timedelta(days=SPAN - 1))
-        out += parse(_get(a, b, opener))
+        out += parse(_get(a, b, opener, sleep))
         a = b + timedelta(days=1)
+    if not out:
+        raise PressError("읽은 글 0건(칸 이름이 바뀌었는지 확인)")
     return out
 
 
 def main() -> int:
+    """점검: 토허 연장 발표(2026-12-18)가 든 사흘을 불러 칸 이름과 부동산 제목을 본다."""
     from collector.official import HOUSING
-    ok = 0
-    for path in PATHS:
+    try:
+        raw = _get(date(2026, 12, 17), date(2026, 12, 19))
+        print(f"{len(raw):,}바이트")
         try:
-            raw = _get(date(2026, 12, 17), date(2026, 12, 19), url=BASE + path)
-            print(f"{path}: {len(raw):,}바이트")
-            try:
-                tags: dict[str, int] = {}
-                for e in ET.fromstring(raw).iter():
-                    tags[e.tag] = tags.get(e.tag, 0) + 1
-                print("  칸:", ", ".join(f"{k}×{n}" for k, n in list(tags.items())[:40]))
-            except ET.ParseError:
-                print("  XML 아님")
-            items = parse(raw)
-        except PressError as e:
-            print(f"{path}: 못 받음 {e}")
-            continue
-        ok += 1
-        hit = [x for x in items if HOUSING.search(x["t"] + " " + x["s"])]
-        print(f"  {len(items)}건, 부동산 말 {len(hit)}건, 부처 {len({x['src'] for x in items})}곳")
-        for x in hit[:25]:
-            print("   ", x["d"], x["src"], "|", x["t"][:80], "|", x["s"][:80], "|", x["u"][:70])
-    return 0 if ok else 2
+            tags: dict[str, int] = {}
+            for e in ET.fromstring(raw).iter():
+                tags[e.tag] = tags.get(e.tag, 0) + 1
+            print("  칸:", ", ".join(f"{k}×{n}" for k, n in list(tags.items())[:40]))
+        except ET.ParseError:
+            print("  XML 아님")
+        items = parse(raw)
+    except PressError as e:
+        print(f"못 받음 {e}")
+        return 2
+    hit = [x for x in items if HOUSING.search(x["t"] + " " + x["s"])]
+    print(f"  {len(items)}건, 부동산 말 {len(hit)}건, 부처 {len({x['src'] for x in items})}곳")
+    for x in hit[:25]:
+        print("   ", x["d"], x["src"], "|", x["t"][:80], "|", x["s"][:80], "|", x["u"][:70])
+    return 0 if items else 2
 
 
 if __name__ == "__main__":

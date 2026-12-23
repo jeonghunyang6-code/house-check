@@ -170,6 +170,8 @@ out['balloon'] = select(db, """SELECT event_date::text e, region_code rc, grp, c
 out['balloon_path'] = select(db, "SELECT event_date::text e, grp, week, median_chg m, n FROM balloon_path ORDER BY event_date, grp, week")
 from collector.policy import upcoming as _upcoming   # 다가오는 정책 일정(만료·마감)
 out['v2_upcoming'] = [[d.isoformat(), k, t] for d, k, t, _ in sorted(_upcoming(__import__('datetime').date.today(), 800))]   # 2026-12-12: 800일(생애최초 감면 2028년 말까지 보이게), 날짜순
+from collector.deadline import calc_dues as _calc_dues   # 예산 계산에 쓰는 값의 기한(2026-12-24 마감일 감시): 지났는데 남아 있으면 화면에 '확인 필요'
+out['v2_due'] = _calc_dues()
 out['policy_events'] = select(db, "SELECT event_date::text d, kind, title, source FROM policy_events ORDER BY event_date")
 # 뉴스로 자동 추가한 정책(0082, status='auto'): 정책 목록에 같이. official 이 있으면 공식 보도자료 확인됨
 out['policy_auto'] = select(db, "SELECT first_date::text d, kind, title, (official IS NOT NULL) ok FROM policy_news WHERE status = 'auto' ORDER BY first_date")
@@ -222,8 +224,14 @@ try:
 except Exception as e:
     print(f"  청약 분양가 비교 건너뜀: {type(e).__name__}", file=sys.stderr)
 # 정책 발표 감지(0067): 확인 대기 후보(정책 이력에 없는 것)
-out['v2_pnews'] = select(db, "SELECT kind, first_date::text d, n_press n, regions, articles->0 a FROM policy_news "
-                             "WHERE status = 'new' AND known IS NULL AND first_date > current_date - 30 ORDER BY first_date DESC")
+from collector.policy_news import announce_title as _announce   # 2026-12-24: 제목이 발표인 기사가 있는 후보만, 그 기사를 보임
+out['v2_pnews'] = []
+for r in select(db, "SELECT kind, first_date::text d, n_press n, regions, articles FROM policy_news "
+                    "WHERE status = 'new' AND known IS NULL AND first_date > current_date - 30 ORDER BY first_date DESC"):
+    arts = (json.loads(r['articles']) if isinstance(r['articles'], str) else r['articles']) or []
+    t = _announce(r['kind'], [x.get('t') or '' for x in arts])
+    if t:
+        out['v2_pnews'].append({**{k: r[k] for k in ('kind', 'd', 'n', 'regions')}, 'a': next(x for x in arts if x.get('t') == t)})
 # G. 유동성·소득·집값 (G1): 2005년부터 전체
 out['g1'] = select(db, """SELECT series, period, value FROM macro_monthly
  WHERE series IN ('m2', 'household_income', 'apt_kb_nat', 'apt_kb_seoul', 'base_rate') AND period >= '2004' ORDER BY series, period""")

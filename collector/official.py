@@ -4,6 +4,7 @@
 **2026-11-02 Actions 에서 확인: 정책브리핑 RSS 는 서비스 중단(rssList.do '제공 중단 안내', 피드 주소 404).** 부처 목록 페이지는
 국토부 = 307 리디렉트 반복(자동 접속 차단으로 보고 우회하지 않음), 기재부 = 빈 응답, 금융위 = 열림(대출만 해당). 그래서 FEEDS 를 비워
 공식 확인을 꺼 둔다('자동' 표시가 남는다). 새 공식 경로를 찾으면 FEEDS 에 넣고 policy_news.yml 수동 실행의 점검 로그로 확인한다.
+2026-12-24: 정책브리핑 정책뉴스 API(collector/press.py)가 새 공식 경로. 글마다 부제목(s)·본문(b)이 있어 match 가 부제목까지 본다.
 2026-12-11: 금융위 보도자료 목록(FSC_LIST)을 읽어 '대출' 자동 추가만 공식 확인한다(parse_fsc). 국토부·기재부 쪽(토허·규제지역·세금·공급·청약)은 여전히 꺼짐.
 """
 
@@ -15,7 +16,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from email.utils import parsedate_to_datetime
 
-from collector.policy_news import KINDS
+from collector.policy_news import ACT, KINDS
 
 FEEDS: tuple[str, ...] = ()   # 정책브리핑 RSS 중단(위). 예전 주소: https://www.korea.kr/rss/dept_molit.xml 등 → 404
 HOUSING = re.compile(r"주택|부동산|아파트|토지거래|택지|주담대|주택담보|가계대출|양도세|양도소득세|종부세|보유세|취득세|규제지역|조정대상|투기과열|청약|특별공급")
@@ -48,8 +49,13 @@ def fetch(feeds=FEEDS, opener=urllib.request.urlopen) -> tuple[list[dict], list[
     return items, errs
 
 
+ACTION = re.compile(ACT + r"|개편|개정|인상|인하|유지|대책|방안|규제")
+EXPLAIN = re.compile(r"설명자료|해명|사실은\s?이렇습니다|보도\s?설명|바로잡|카드\s?뉴스|Q&A|인터뷰|기고")
+
+
 def match(kind: str, first: date, items: list[dict]) -> dict | None:
-    """같은 종류 말 + 부동산 말이 제목에 있고 발표일 ±NEAR 일인 첫 보도자료."""
+    """발표일 ±NEAR 일의 정부 글 중 같은 종류 발표. 해명·설명 글은 빼고, 제목+부제목에 종류 말·부동산 말·결정 말이 모두 있어야 한다.
+    제목이 '부동산 대책·방안'이면 종류 말은 본문(b)에 있어도 된다(대책 하나에 토허·대출이 같이 들어 있음)."""
     pat = KINDS.get(kind)
     if not pat:
         return None
@@ -57,7 +63,10 @@ def match(kind: str, first: date, items: list[dict]) -> dict | None:
         pat = f"{pat}|{EXTRA[kind]}"
     lo, hi = first - timedelta(days=NEAR), first + timedelta(days=NEAR)
     for x in items:
-        if lo <= date.fromisoformat(x["d"]) <= hi and re.search(pat, x["t"]) and HOUSING.search(x["t"]):
+        head = f"{x['t']} {x.get('s') or ''}"
+        if not lo <= date.fromisoformat(x["d"]) <= hi or EXPLAIN.search(head) or not HOUSING.search(head) or not ACTION.search(head):
+            continue
+        if re.search(pat, head) or (re.search(r"대책|방안", x["t"]) and re.search(pat, x.get("b") or "")):
             return x
     return None
 
