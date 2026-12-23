@@ -50,12 +50,14 @@ def fetch(feeds=FEEDS, opener=urllib.request.urlopen) -> tuple[list[dict], list[
 
 
 ACTION = re.compile(ACT + r"|개편|개정|인상|인하|유지|대책|방안|규제")
-EXPLAIN = re.compile(r"설명자료|해명|사실은\s?이렇습니다|보도\s?설명|바로잡|카드\s?뉴스|Q&A|인터뷰|기고")
+EXPLAIN = re.compile(r"설명자료|해명|사실은\s?이렇습니다|보도\s?설명|바로잡|카드\s?뉴스|Q&A|인터뷰|기고|"
+                     r"(?:대통령|총리|장관|차관|위원장)[^…]{0,6}[\"“‘']")   # 발언 기사(금융위원장 "…")
 
 
 def match(kind: str, first: date, items: list[dict]) -> dict | None:
-    """발표일 ±NEAR 일의 정부 글 중 같은 종류 발표. 해명·설명 글은 빼고, 제목+부제목에 종류 말·부동산 말·결정 말이 모두 있어야 한다.
-    제목이 '부동산 대책·방안'이면 종류 말은 본문(b)에 있어도 된다(대책 하나에 토허·대출이 같이 들어 있음)."""
+    """발표일 ±NEAR 일의 정부 글 중 같은 종류 발표. 해명·설명·발언 글은 뺀다. 종류 말은 **제목**에 있어야 하고(부동산 말·결정 말은 부제목도 됨),
+    제목이 '부동산·주택·가계부채 …대책·방안'이면 본문(b)에 있어도 된다(대책 하나에 토허·대출이 같이 들어 있음).
+    2026-12-24 실제 글로 점검: 부제목까지 보면 12-02 종부세법 통과에 '공공이 아파트 매입해 장기임대' 글이 붙었다."""
     pat = KINDS.get(kind)
     if not pat:
         return None
@@ -66,7 +68,7 @@ def match(kind: str, first: date, items: list[dict]) -> dict | None:
         head = f"{x['t']} {x.get('s') or ''}"
         if not lo <= date.fromisoformat(x["d"]) <= hi or EXPLAIN.search(head) or not HOUSING.search(head) or not ACTION.search(head):
             continue
-        if re.search(pat, head) or (re.search(r"대책|방안", x["t"]) and re.search(pat, x.get("b") or "")):
+        if re.search(pat, x["t"]) or (re.search(r"(?:부동산|주택|가계부채).*(?:대책|방안)", x["t"]) and re.search(pat, x.get("b") or "")):
             return x
     return None
 
@@ -81,7 +83,7 @@ FSC_LIST = "https://www.fsc.go.kr/no010101"
 FSC_ON = False
 _A = re.compile(r'<a[^>]+href="((?:https://www\.fsc\.go\.kr)?/no010101/(\d+)[^"]*)"[^>]*>(.*?)</a>', re.S)
 _DATE = re.compile(r"(20\d\d)[.-](\d\d)[.-](\d\d)")
-EXTRA = {"대출": r"가계부채|위험가중치|주택담보|가계대출"}   # 금융위 보도자료 제목엔 '주담대' 대신 이런 말이 많다
+EXTRA = {"대출": r"가계부채|위험가중치|주택담보|가계대출", "공급": r"만\s?(?:\d+\s?)?호"}   # 금융위 보도자료 제목엔 '주담대' 대신 이런 말이 많다
 
 
 def parse_fsc(body: str) -> list[dict]:
