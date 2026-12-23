@@ -91,7 +91,7 @@ def test_unreachable_after_consecutive_connection_failures():
                 molit._get("https://example.invalid", {})
             except molit.ApiError as e:
                 kinds.append(type(e).__name__)
-        assert kinds == ["ApiError"] * (molit.UNREACHABLE_AFTER - 1) + ["Unreachable"]
+        assert kinds == ["ConnFailed"] * (molit.UNREACHABLE_AFTER - 1) + ["Unreachable"]
         assert issubclass(molit.Unreachable, molit.QuotaExceeded)   # 작업들이 한도 초과처럼 멈춘다
     finally:
         urllib.request.urlopen, molit.time.sleep = orig, sleep
@@ -131,7 +131,7 @@ def test_connection_pause_then_recover():
                 kinds.append(molit._get("https://example.invalid", {}))
             except molit.ApiError as e:
                 kinds.append(type(e).__name__)
-        assert kinds == ["ApiError"] * (molit.UNREACHABLE_AFTER - 1) + ["<ok/>"]
+        assert kinds == ["ConnFailed"] * (molit.UNREACHABLE_AFTER - 1) + ["<ok/>"]
         assert [s for s in slept if s >= 60] == list(molit.CONN_PAUSES[:2])
     finally:
         urllib.request.urlopen, molit.time.sleep = orig, sleep

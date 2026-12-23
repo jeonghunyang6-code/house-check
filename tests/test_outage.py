@@ -102,3 +102,64 @@ def test_presale_error_body_raises_without_key(monkeypatch):
     with pytest.raises(OSError) as e:
         presale.fetch("서울", "SECRETKEY")
     assert "code=-4" in str(e.value) and "SECRETKEY" not in str(e.value)
+
+
+def _rights(monkeypatch, fail):
+    """fail(시군구, 몇 번째 호출) → 던질 예외 또는 None. (부른 시군구 목록, 저장 횟수, link 횟수)를 돌려준다."""
+    calls, saved, linked = [], [], []
+
+    def fetch(rc, ym):
+        calls.append(rc)
+        e = fail(rc, calls.count(rc))
+        if e:
+            raise e
+        return [rc]
+    monkeypatch.setattr(right_deals.M, "fetch_rights", fetch)
+    monkeypatch.setattr(right_deals, "keyed", lambda rows: rows)
+    monkeypatch.setattr(right_deals, "save", lambda db, rows, b: saved.extend(rows))
+    monkeypatch.setattr(right_deals, "link", lambda db: linked.append(1))
+    monkeypatch.setattr(right_deals, "match_presale", lambda db: 0)
+    monkeypatch.setattr(right_deals, "select", lambda *a: [{"n": 0, "linked": 0, "ip": 0}])
+    return calls, saved, linked
+
+
+R3 = ["11110", "11140", "11170"]
+
+
+def test_right_deals_skips_dropped_region_and_retries_at_end(monkeypatch):
+    calls, saved, linked = _rights(monkeypatch, lambda rc, n: M.ConnFailed("connection failed") if rc == "11140" and n == 1 else None)
+    assert right_deals.run(FakeDb(), R3, 1) == 0
+    assert calls == ["11110", "11140", "11170", "11140"] and saved == ["11110", "11170", "11140"] and linked == [1]
+
+
+def test_right_deals_region_still_dropped_is_failure_with_name(monkeypatch, capsys):
+    calls, saved, linked = _rights(monkeypatch, lambda rc, n: M.ConnFailed("connection failed") if rc == "11140" else None)
+    assert right_deals.run(FakeDb(), R3, 1) == 2
+    assert calls.count("11140") == 2 and saved == ["11110", "11170"] and linked == [1]
+    assert "서울 중구" in capsys.readouterr().err
+
+
+def test_right_deals_outage_during_retry_is_failure(monkeypatch, capsys):
+    def fail(rc, n):
+        return None if rc != "11140" else M.ConnFailed("connection failed") if n == 1 else M.Unreachable("connection failed")
+    _, saved, linked = _rights(monkeypatch, fail)
+    assert right_deals.run(FakeDb(), R3, 1) == 2 and saved == ["11110", "11170"] and linked == [1]
+    assert "서울 중구" in capsys.readouterr().err
+
+
+def test_right_deals_blocked_stops_at_once(monkeypatch):
+    calls, _, linked = _rights(monkeypatch, lambda rc, n: M.ApiError("HTTP 403"))   # 막힘은 건너뛰며 계속 부르지 않는다
+    assert right_deals.run(FakeDb(), R3, 1) == 2 and calls == ["11110"] and linked == [1]
+
+
+def test_one_dropped_call_is_conn_failed_not_unreachable(monkeypatch):
+    def boom(*a, **k):
+        raise ConnectionResetError()
+    monkeypatch.setattr(M.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(M.time, "sleep", lambda n: None)
+    monkeypatch.setattr(M, "_conn_fails", 0)
+    monkeypatch.setattr(M, "_pause_i", 0)
+    monkeypatch.delenv(M.DOWN_ENV, raising=False)
+    with pytest.raises(M.ConnFailed) as e:
+        M.fetch_rights("11110", "202612", "secret-key")
+    assert "secret-key" not in str(e.value)
