@@ -103,6 +103,18 @@ PROJECTS: tuple[Project, ...] = (
                   "https://www.sijung.co.kr/news/articleView.html?idxno=405579", "https://www.seouland.com/arti/society/society_general/19684.html",
                   "https://www.redaily.co.kr/news/articleView.html?idxno=12924", "https://www.kihoilbo.co.kr/news/articleView.html?idxno=1152251"),
             checked=date(2026, 11, 15)),
+    # 2026-12-23 추가(사용자 '3호선 연장 넣어줘'). 오금 → 하남시청 11.7km, 정거장 6곳(송파 방이동 1·감일 1·교산 3·하남시청). 새 노선이 아니라 3호선 연장이라 강남·사대문 직결.
+    # 기사 원문은 이 환경에서 안 열려 검색 결과의 발췌로 확인. 1공구(서울)는 2026-08·12 두 번 유찰(MTN·토목신문), 2~4공구(경기)는 입찰 성립
+    # 감일역(101정거장) = '감일백제로·감일순환로가 만나는 단샘초 삼거리'(경기일보·경인일보 2024) → 단샘초 좌표(elem_school)로 근사. 상업지구로 옮기자는 요구가 있었고 최종 확정 기사는 못 찾음
+    # 방이동·교산 역은 위치 확인 못 함. 오금은 이미 3호선이라 stations 에서 뺌
+    Project("3호선 연장(송파하남선, 오금~하남시청)", "확정", date(2025, 7, 22), "서울 구간 공사 입찰 두 번 유찰(2026-12) · 착공 목표 2027 · 개통 목표 2032",
+            ("강남", "사대문"), ("11710", "41450"), "https://m.korea.kr/news/policyNewsView.do?newsId=148946338",
+            stations=('하남시청',),
+            new_stations=(('감일', 37.50704, 127.15872),),
+            more=("https://www.incheontoday.com/news/articleView.html?idxno=305665", "https://www.hankyung.com/article/202507211082i",
+                  "https://news.mtn.co.kr/news-detail/2026080316295668506", "https://www.cenews.co.kr/news/articleView.html?idxno=19814",
+                  "https://www.kyeonggi.com/article/20240718580331", "https://www.kyeongin.com/article/1705129"),
+            checked=date(2026, 12, 23)),
     Project("서부선 새절~서울대입구", "계획", None, "민자 우선협상대상자 지위 취소(2026-04 착수 · 07 확정), 재공고 준비 중(안 되면 재정 전환)", ("여의도",),
             ("11380", "11410", "11440", "11560", "11590", "11620"), "https://www.fnnews.com/news/202610100050441724",
             stations=('새절', '신촌', '여의도', '노량진', '장승배기', '서울대입구'),
