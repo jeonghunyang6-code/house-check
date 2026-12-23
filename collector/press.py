@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 URL = "https://apis.data.go.kr/1371000/pressReleaseService/pressReleaseList"
 SPAN = 3   # 한 번에 부르는 날 수
+TRIES = 3
 _DATES = (re.compile(r"(?P<y>20\d\d)[-./]?(?P<m>\d\d)[-./]?(?P<d>\d\d)"), re.compile(r"(?P<m>\d\d)/(?P<d>\d\d)/(?P<y>20\d\d)"))
 
 
@@ -76,18 +78,23 @@ def _why(e, key: str) -> str:
     return f" [{t[:160]}]" if t else ""
 
 
-def _get(start: date, end: date, opener) -> bytes:
+def _get(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep) -> bytes:
     key = os.environ.get("DATA_GO_KR_SERVICE_KEY", "")
     if not key:
         raise PressError("DATA_GO_KR_SERVICE_KEY 없음")
     q = urllib.parse.urlencode({"serviceKey": key, "startDate": f"{start:%Y%m%d}", "endDate": f"{end:%Y%m%d}"})
-    try:
-        with opener(urllib.request.Request(f"{URL}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"}), timeout=40) as r:
-            return r.read()
-    except urllib.error.HTTPError as e:
-        raise PressError(f"HTTP {e.code}" + (" → 공공데이터포털 활용 신청 확인" if e.code in (401, 403) else "") + _why(e, key)) from None
-    except OSError as e:
-        raise PressError(f"연결 실패({type(e).__name__})") from None
+    req = urllib.request.Request(f"{URL}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"})
+    for i in range(TRIES):
+        try:
+            with opener(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:   # 거절은 다시 시도하지 않는다
+            raise PressError(f"HTTP {e.code}" + (" → 공공데이터포털 활용 신청 확인" if e.code in (401, 403) else "") + _why(e, key)) from None
+        except OSError as e:   # 연결 끊김만 다시(포털이 가끔 끊음)
+            why = type(getattr(e, "reason", e)).__name__
+        if i < TRIES - 1:
+            sleep(5 * (i + 1))
+    raise PressError(f"연결 실패({why})")
 
 
 def fetch(start: date, end: date, opener=urllib.request.urlopen) -> list[dict]:
@@ -105,7 +112,7 @@ def main() -> int:
     today = datetime.now(ZoneInfo("Asia/Seoul")).date()
     for a, b in ((today - timedelta(days=2), today), (date(2026, 12, 17), date(2026, 12, 19)), (date(2026, 12, 9), date(2026, 12, 11))):
         try:
-            raw = _get(a, b, urllib.request.urlopen)
+            raw = _get(a, b)
             print(f"{a}~{b}: {len(raw):,}바이트")
             try:
                 root = ET.fromstring(raw)
