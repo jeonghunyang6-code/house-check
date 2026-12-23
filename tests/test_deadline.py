@@ -56,7 +56,7 @@ def test_collect_counts_press_once_and_skips_others():
 
 def test_stress_waits_for_final_notice():
     early = [art(p, "스트레스 DSR 유지", OK, date(2026, 12, 10)) for p in "abc"]                                       # 12-10 방침은 이미 확인함
-    soon = [art(p, "스트레스 DSR 유지", "내년 상반기 수도권에 적용할 스트레스 금리(현재 3.0%)는 이달 말 은행연합회가 고시한다.") for p in "def"]
+    soon = [art(p, "내년 주담대 한도 어떻게", "내년 상반기 수도권에 적용할 스트레스 금리(현재 3.0%)는 이달 말 은행연합회가 고시한다.") for p in "def"]
     assert not D.collect(stress(), early + soon, date(2026, 12, 28)).press
 
 
