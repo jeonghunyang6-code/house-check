@@ -108,3 +108,13 @@ def test_subscription_rules():
     got = decisions("국토교통부는 생애최초 특별공급 요건을 완화한 주택공급에 관한 규칙 개정안을 15일부터 시행한다고 밝혔다.", d)
     assert "청약" in got
     assert decisions("래미안 OO는 15일 1순위 청약 접수를 시행한다고 밝혔다.", d) == {}
+
+
+def test_commentary_only_is_not_a_candidate():
+    # 2026-12-24: 본문 한 줄에 결정 문장이 있어도 제목이 모두 해설·통계면 후보가 아니다
+    d = date(2026, 12, 2)
+    t = "종부세법 개정안이 2일 국회 본회의를 통과했다."
+    arts = [{"id": f"https://{p}/a", "pub": d, "text": t, "title": "한국 재산세 비중 OECD 1위"} for p in ("a.kr", "b.kr", "c.kr")]
+    assert candidates(arts, d) == []
+    arts[2]["title"] = "종부세법 개정안 국회 통과"
+    assert [c.kind for c in candidates(arts, d)] == ["세금"]

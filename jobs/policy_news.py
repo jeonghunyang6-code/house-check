@@ -4,7 +4,10 @@
 → 워크플로가 GitHub 이슈로 올려 사용자에게 알림. 확인 뒤 collector/policy.py 에 넣고 status='added'.
 
 자동 추가(2026-11-02 사용자 요청, 0082): 후보가 언론사 🔧5곳 이상·이틀 이상 보도되면 status='auto' → 화면 정책 목록에 '자동' 표시로 바로 들어가고
-텔레그램으로 알린다(틀리면 답장 '빼줘' → web/lib/tgreply.js 가 'removed'). 정책브리핑 보도자료와 맞으면 official 을 채워 '자동' 표시를 뗀다.
+텔레그램으로 알린다(틀리면 답장 '빼줘' → web/lib/tgreply.js 가 'removed').
+정부 발표 연결(2026-12-24 사용자): 정책브리핑 정책뉴스 API(collector/press.py)가 열리면 정부 글과 맞는 후보만 바로 올리고('공식'), 뉴스만 있는 후보는 '확인 전'으로 둔다
+(위 5곳·이틀 규칙은 안 씀 — 10-29 이후 자동 추가 3건 중 2건이 틀림). API 를 못 받은 날은 예전 규칙 그대로.
+마감일 감시(2026-12-24 사용자): 만료 30일 전부터 그 주제만 따로 찾는다(collector/deadline.py, due()).
 
     python -m jobs.policy_news [--issue-file new.md] [--days 3]
 """
@@ -20,9 +23,11 @@ import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from collector import deadline as DL
 from collector import newtown_news as N
 from collector import official as O
 from collector import policy_news as P
+from collector import press as PR
 from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
 from collector.regions import REGIONS
@@ -32,6 +37,7 @@ KST = ZoneInfo("Asia/Seoul")
 SAME = 3   # 같은 종류로 이 날짜 차이 안이면 같은 후보로 본다
 AUTO_PRESS = 5   # 🔧 자동 추가: 서로 다른 언론사 수(후보 기준 3곳보다 높게)
 AUTO_DAYS = 2    # 🔧 자동 추가: 결정 기사가 나온 날 수(첫날 ~ 마지막 날)
+PRESS_DAYS = 6   # 🔧 정부 글을 받는 날 수(후보 3일 창 + 며칠 늦게 잡힌 것)
 AUTO_TITLES = 3  # 🔧 자동 추가: 제목 자체가 그 종류 정책 기사인 언론사 수(2026-12-11 울산 강동관광단지 토허가 '제2우주센터' 제목으로 올라감)
 
 
@@ -115,27 +121,65 @@ def title_of(t: str | None) -> str:
     return t[:50] + ("…" if len(t) > 50 else "")
 
 
-def official_check(db: Db, today) -> None:
-    """'auto' 이고 공식 확인 안 된 최근 2주 줄을 정책브리핑 보도자료와 대조(collector/official.py). 피드를 못 받으면 건너뜀."""
+def press_items(today) -> list[dict] | None:
+    """최근 PRESS_DAYS 일 정부 글. 못 받으면 None(까닭은 로그) → 부르는 쪽은 뉴스만의 예전 규칙으로."""
+    try:
+        items = PR.fetch(today - timedelta(days=PRESS_DAYS - 1), today)
+    except PR.PressError as e:
+        print(f"  정부 발표 못 받음: {e}")
+        return None
+    print(f"  정부 발표 글 {len(items):,}건")
+    return items
+
+
+def confirm(db: Db, today, items: list[dict]) -> list[dict]:
+    """정부 글과 맞는 'new' 후보를 바로 'auto' + official 로(제목은 정부 글 제목). 같은 종류 ±SAME 일에 이미 올렸거나 뺀 것이 있으면 건너뜀."""
+    rows = select(db, f"""SELECT kind, first_date::text d, n_press n, articles, regions FROM policy_news p
+      WHERE status = 'new' AND known IS NULL AND first_date > {lit(today)}::date - {PRESS_DAYS + O.NEAR}
+        AND NOT EXISTS (SELECT 1 FROM policy_news o WHERE o.kind = p.kind AND o.status IN ('auto', 'added', 'removed')
+                        AND abs(o.first_date - p.first_date) <= {SAME})
+      ORDER BY first_date""")
+    out = []
+    for r in rows:
+        d = datetime.fromisoformat(r["d"]).date()
+        if any(o["kind"] == r["kind"] and abs((datetime.fromisoformat(o["d"]).date() - d).days) <= SAME for o in out):
+            continue
+        arts = json.loads(r["articles"]) if isinstance(r["articles"], str) else (r["articles"] or [])
+        m = O.match(r["kind"], d, items) if any(P.headline_ok(r["kind"], x.get("t")) for x in arts) else None   # 제목이 그 종류인 기사가 하나는 있어야
+        if not m:
+            continue
+        r["title"], r["u"] = title_of(m["t"]), m["u"]
+        off = json.dumps({k: m[k] for k in ("t", "u", "d", "src")}, ensure_ascii=False)
+        db.query(f"UPDATE policy_news SET status = 'auto', title = {lit(r['title'])}, official = {lit(off)}::jsonb, auto_at = now() "
+                 f"WHERE kind = {lit(r['kind'])} AND first_date = {lit(r['d'])};")
+        out.append(r)
+    return out
+
+
+def official_check(db: Db, today, items: list[dict] | None = None) -> None:
+    """'auto' 이고 공식 확인 안 된 최근 2주 줄을 정부 글과 대조(collector/official.py). 못 받았으면 건너뜀."""
     rows = select(db, f"SELECT kind, first_date::text d FROM policy_news WHERE status = 'auto' AND official IS NULL AND first_date > {lit(today)}::date - 14")
     if not rows:
         return
-    items, errs = O.fetch()   # 정책브리핑 RSS(2026-11 중단, FEEDS 비어 있음)
+    items = list(items or [])
     if O.FSC_ON and any(r["kind"] == "대출" for r in rows):   # 2026-12-11: 금융위 보도자료 목록으로 대출 정책 공식 확인(검증 전 꺼 둠)
-        more, e2 = O.fetch_lists()
-        items, errs = items + more, errs + e2
-    print(f"  공식 보도자료 {len(items)}건" + (f", 못 받은 피드 {len(errs)}: " + "; ".join(errs) if errs else ""))
+        more, errs = O.fetch_lists()
+        items += more
+        if errs:
+            print("  금융위 목록 못 받음: " + "; ".join(errs))
     for r in rows:
         m = O.match(r["kind"], datetime.fromisoformat(r["d"]).date(), items)
         if m:
-            db.query(f"UPDATE policy_news SET official = {lit(json.dumps(m, ensure_ascii=False))}::jsonb WHERE kind = {lit(r['kind'])} AND first_date = {lit(r['d'])};")
+            off = json.dumps({k: m.get(k) for k in ("t", "u", "d", "src")}, ensure_ascii=False)
+            db.query(f"UPDATE policy_news SET official = {lit(off)}::jsonb WHERE kind = {lit(r['kind'])} AND first_date = {lit(r['d'])};")
             print(f"   공식 확인 {r['kind']} {r['d']}: {m['t'][:60]}")
 
 
 def auto_msg(rows: list[dict], wr: set[str] = frozenset()) -> str:
     """텔레그램 알림. 'MM/DD 종류' 꼴을 tgreply.js 의 '빼줘' 처리가 읽는다. 관심 지역이면 ⭐(관심 지역 줄을 먼저)."""
     rows = sorted(rows, key=lambda r: not star((r.get("regions") or "").split(","), wr))
-    return ("<b>📌 정책 자동 추가</b>(언론사 5곳+·이틀 이상 보도)\n" + "\n".join(
+    why = "정부 발표와 맞음" if rows and all(r.get("u") for r in rows) else "언론사 5곳+·이틀 이상 보도"
+    return (f"<b>📌 정책 자동 추가</b>({why})\n" + "\n".join(
         f"• {r['d'][5:].replace('-', '/')} {r['kind']} · 언론사 {r['n']}곳: {html.escape(r['title'])}{star((r.get('regions') or '').split(','), wr)}" for r in rows)
         + "\n틀리면 이 메시지에 답장으로 '빼줘'")
 
@@ -176,7 +220,8 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
     if issue_file:
         with open(issue_file, "w", encoding="utf-8") as f:
             f.write(issue_md(new) if new else "")
-    auto = promote(db, today)
+    items = press_items(today)
+    auto = promote(db, today) if items is None else confirm(db, today, items)
     if auto:
         print("  자동 추가:", ", ".join(f"{r['kind']} {r['d']}" for r in auto))
         if T.enabled():
@@ -184,9 +229,58 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
                 print("  텔레그램:", T.send(db, auto_msg(auto, wr)))
             except T.TelegramError as e:
                 print(f"  텔레그램 실패: {e}", file=sys.stderr)
-    official_check(db, today)
+    official_check(db, today, items)
+    due(db, today)
     newtown(db, today, days)
     return 0
+
+
+DUE_SENT = "policy_due_sent"   # user_state: {'날짜|주제': [보낸 알림 종류]}
+
+
+def due_msg(x: DL.Due, what: str, today) -> str:
+    head = {"found": f"후속 발표로 보이는 기사 · 언론사 {len(x.press)}곳", "soon": f"D-{(x.d - today).days}인데 후속 발표를 아직 못 찾음",
+            "past": "날짜가 됐는데 후속 발표를 못 찾음"}[what]
+    lines = [f"• {x.d:%m/%d} {html.escape(x.title)}", f"  {head}"]
+    if what == "found":
+        lines += [f'  - {d:%m/%d} <a href="{html.escape(u)}">{html.escape(t[:50])}</a>' for d, t, u in x.arts[-3:]]
+    return "\n".join(lines)
+
+
+def due(db: Db, today) -> None:
+    """마감이 다가온 일정마다 그 주제 기사를 찾아 알림(종류마다 한 번). 못 받으면 '못 찾음'으로 알리지 않는다."""
+    todo = DL.active(today)
+    if not todo:
+        return
+    got = select(db, f"SELECT v FROM user_state WHERE k = {lit(DUE_SENT)}")
+    sent = ((json.loads(got[0]["v"]) if isinstance(got[0]["v"], str) else got[0]["v"]) or {}) if got else {}
+    msgs = []
+    for x in todo:
+        key = f"{x.d}|{x.w.word}"
+        if "found" in sent.get(key, []):
+            continue   # 이미 찾아 알림: collector/policy.py 를 고칠 때까지 기다림
+        try:
+            DL.collect(x, fetch(1, x.w.queries), today)
+        except (NewsBlocked, OSError) as e:
+            print(f"  마감일 뉴스 검색 막힘: {e}", file=sys.stderr)
+            break
+        what = DL.note(x, today, sent.get(key, []))
+        print(f"  마감일 {x.d} {x.kind} '{x.w.word[:20]}': 언론사 {len(x.press)}곳" + (f" → 알림({what})" if what else ""))
+        if what:
+            msgs.append(due_msg(x, what, today))
+            sent[key] = [*sent.get(key, []), what]
+    if not msgs or not T.enabled():
+        return
+    try:
+        got = T.send(db, "<b>⏳ 정책 마감일</b>(계산기 숫자는 확인 뒤 고침)\n" + "\n".join(msgs))
+        print("  텔레그램:", got)
+    except T.TelegramError as e:
+        print(f"  텔레그램 실패: {e}", file=sys.stderr)
+        return
+    if got != "sent":   # 조용한 시간 등으로 안 나갔으면 다음 실행에서 다시
+        return
+    db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(DUE_SENT)}, {lit(json.dumps(sent, ensure_ascii=False))}::jsonb) "
+             "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
 
 
 NT_SEEN = "nt_news_seen"   # user_state: 이미 알린 '구역|단계'
