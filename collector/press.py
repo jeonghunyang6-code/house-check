@@ -20,7 +20,10 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-URL = "https://apis.data.go.kr/1371000/pressReleaseService/pressReleaseList"
+BASE = "https://apis.data.go.kr/1371000/"
+# 2026-12-24 점검: 옛 주소 pressReleaseService/pressReleaseList 는 '서비스가 없거나 폐기됨'(코드 12). 아래 중 열리는 것을 쓴다
+PATHS = ("policyNewsService2/policyNewsList2", "pressReleaseService2/pressReleaseList2", "policyNewsService/policyNewsList")
+URL = BASE + PATHS[0]
 SPAN = 3   # 한 번에 부르는 날 수
 TRIES = 3
 _DATES = (re.compile(r"(?P<y>20\d\d)[-./]?(?P<m>\d\d)[-./]?(?P<d>\d\d)"), re.compile(r"(?P<m>\d\d)/(?P<d>\d\d)/(?P<y>20\d\d)"))
@@ -78,12 +81,12 @@ def _why(e, key: str) -> str:
     return f" [{t[:160]}]" if t else ""
 
 
-def _get(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep) -> bytes:
+def _get(start: date, end: date, opener=urllib.request.urlopen, sleep=time.sleep, url: str = URL) -> bytes:
     key = os.environ.get("DATA_GO_KR_SERVICE_KEY", "")
     if not key:
         raise PressError("DATA_GO_KR_SERVICE_KEY 없음")
     q = urllib.parse.urlencode({"serviceKey": key, "startDate": f"{start:%Y%m%d}", "endDate": f"{end:%Y%m%d}"})
-    req = urllib.request.Request(f"{URL}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"})
+    req = urllib.request.Request(f"{url}?{q}", headers={"User-Agent": "house-check/1.0 (+personal)"})
     for i in range(TRIES):
         try:
             with opener(req, timeout=30) as r:
@@ -109,28 +112,28 @@ def fetch(start: date, end: date, opener=urllib.request.urlopen) -> list[dict]:
 
 def main() -> int:
     from collector.official import HOUSING
-    today = datetime.now(ZoneInfo("Asia/Seoul")).date()
-    for a, b in ((today - timedelta(days=2), today), (date(2026, 12, 17), date(2026, 12, 19)), (date(2026, 12, 9), date(2026, 12, 11))):
+    ok = 0
+    for path in PATHS:
         try:
-            raw = _get(a, b)
-            print(f"{a}~{b}: {len(raw):,}바이트")
+            raw = _get(date(2026, 12, 17), date(2026, 12, 19), url=BASE + path)
+            print(f"{path}: {len(raw):,}바이트")
             try:
-                root = ET.fromstring(raw)
-                tags = {}
-                for e in root.iter():
+                tags: dict[str, int] = {}
+                for e in ET.fromstring(raw).iter():
                     tags[e.tag] = tags.get(e.tag, 0) + 1
                 print("  칸:", ", ".join(f"{k}×{n}" for k, n in list(tags.items())[:40]))
             except ET.ParseError:
                 print("  XML 아님")
             items = parse(raw)
         except PressError as e:
-            print(f"{a}~{b}: 못 받음 {e}")
-            return 2
+            print(f"{path}: 못 받음 {e}")
+            continue
+        ok += 1
         hit = [x for x in items if HOUSING.search(x["t"] + " " + x["s"])]
-        print(f"  보도자료 {len(items)}건, 부동산 말 {len(hit)}건, 부처 {len({x['src'] for x in items})}곳")
+        print(f"  {len(items)}건, 부동산 말 {len(hit)}건, 부처 {len({x['src'] for x in items})}곳")
         for x in hit[:25]:
             print("   ", x["d"], x["src"], "|", x["t"][:80], "|", x["s"][:80], "|", x["u"][:70])
-    return 0
+    return 0 if ok else 2
 
 
 if __name__ == "__main__":
