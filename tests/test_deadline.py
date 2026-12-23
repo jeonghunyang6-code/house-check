@@ -167,10 +167,13 @@ def gov(t, s="", b="", d="2026-12-18"):
     return {"t": t, "s": s, "b": b, "d": d, "u": "https://www.korea.kr/1", "src": "국토교통부"}
 
 
-def test_official_match_uses_subtitle_and_skips_explainers():
+def test_official_match_title_kind_and_skips_explainers():
     d = date(2026, 12, 18)
     assert O.match("토허", d, [gov("서울 전역 토지거래허가구역 6개월 연장")])
     assert O.match("대출", d, [gov("가계부채 관리 강화", "주담대 한도 6억 원으로 축소")])
+    assert O.match("공급", d, [gov("수도권에 23만 호+α 추가 공급…부동산PF 자금지원 늘려 속도전", "공급 확대 방안")])
+    assert not O.match("세금", d, [gov("공공이 기존 아파트 매입해 장기임대", "취득세 감면 확대")])          # 종류 말이 부제목에만
+    assert not O.match("대출", d, [gov('금융위원장 "주담대 규제 유지"')])                                       # 발언 기사
     assert O.match("토허", d, [gov("주택시장 안정화 대책 발표", b="서울 전역을 토지거래허가구역으로 지정")])
     assert not O.match("토허", d, [gov("(설명자료) 토지거래허가구역 연장 보도 관련")])
     assert not O.match("토허", d, [gov("토지거래허가구역 통계 공개")])     # 결정 말 없음
