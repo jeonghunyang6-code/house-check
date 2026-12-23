@@ -155,6 +155,10 @@ class ApiError(RuntimeError):
     pass
 
 
+class ConnFailed(ApiError):
+    """이번 호출만 (재시도 5회 끝에) 연결하지 못함. 짧은 끊김일 수 있어 그 지역만 건너뛰어도 된다. 연달아면 Unreachable."""
+
+
 class QuotaExceeded(ApiError):
     """일일 호출 한도 초과(또는 HTTP 429). 재시도하지 않고 작업 전체를 멈춘다."""
 
@@ -231,7 +235,7 @@ def conn_failed(why: str = "") -> ApiError:
             with open(_down_file(), "w") as fh:
                 fh.write(why or "connection failed")
         return Unreachable(f"connection failed {_conn_fails} calls in a row{w}")
-    return ApiError(f"connection failed{w}")
+    return ConnFailed(f"connection failed{w}")
 
 
 def _t(item: ET.Element, tag: str) -> str:

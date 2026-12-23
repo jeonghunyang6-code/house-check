@@ -129,13 +129,31 @@ def match_presale(db: Db) -> int:
 def run(db: Db, regions: list[str], months: int, backfill: bool = False) -> int:
     yms = months_back(date.today(), months)
     total = rcode = 0
+    # 2026-12-23: 한 시군구 연결이 끊기면 거기서 멈춰 남은 지역을 모두 놓쳤다(12-19·12-23) → 건너뛰고 끝에 한 번 더.
+    # 연달아 끊기면 molit 이 쉬었다가 Unreachable 로 멈춘다. 연결 말고 다른 오류(403 등)는 전처럼 바로 멈춘다
+    missed: list[tuple[str, str]] = []
+
+    def get(rc: str, ym: str) -> None:
+        nonlocal total
+        rows = keyed(M.fetch_rights(rc, ym))
+        if rows:
+            save(db, rows, backfill)
+            total += len(rows)
+
     try:
         for rc in regions:
             for ym in yms:
-                rows = keyed(M.fetch_rights(rc, ym))
-                if rows:
-                    save(db, rows, backfill)
-                    total += len(rows)
+                try:
+                    get(rc, ym)
+                except M.ConnFailed as e:
+                    print(f"  {rc} {REGIONS.get(rc, '')} {ym}: {e} → 건너뛰고 끝에 다시", file=sys.stderr, flush=True)
+                    missed.append((rc, ym))
+        for rc, ym in list(missed):
+            try:
+                get(rc, ym)
+                missed.remove((rc, ym))
+            except M.ConnFailed:
+                pass   # missed 에 남아 아래에서 실패로 알린다
     except M.QuotaExceeded as e:
         print(f"  {M.stop_why(e)}: {e} → 여기까지 저장", file=sys.stderr)
         rcode = 2 if isinstance(e, M.Unreachable) else 0   # 접속 불가는 실패로 끝내야 저녁 다시 받기(morning.yml)가 돈다(2026-12-21)
@@ -143,6 +161,9 @@ def run(db: Db, regions: list[str], months: int, backfill: bool = False) -> int:
         print(f"  멈춤: {e}", file=sys.stderr)
         link(db)
         return 2
+    if missed:
+        print("  끊겨서 못 받은 곳: " + ", ".join(f"{REGIONS.get(rc, rc)} {ym}" for rc, ym in missed), file=sys.stderr)
+        rcode = 2
     link(db)
     print(f"  분양 단지 ↔ 청약홈: 새로 {match_presale(db)}곳")
     s = select(db, "SELECT count(*) n, count(apt_seq) linked, count(*) FILTER (WHERE kind = '입주권') ip FROM right_deals")[0]
