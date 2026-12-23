@@ -9,6 +9,11 @@ on:
     - cron: "37 23 * * *"   # 08:37 KST (전날 저녁·밤 발표)
     - cron: "37 10 * * *"   # 19:37 KST (낮 발표)
   workflow_dispatch:
+    inputs:
+      probe:
+        description: "점검만(정부 보도자료 API 를 불러 건수·제목만 찍음, DB·알림 없음)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,10 +32,18 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - name: 정부 보도자료 API 점검(수동 '점검만')
+        if: inputs.probe
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: python -m collector.press
       - name: psql 확인
+        if: ${{ !inputs.probe }}
         run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
       - name: 정책 발표 감지
+        if: ${{ !inputs.probe }}
         env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}   # 정책브리핑 보도자료(공식 확인)
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
           NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
@@ -39,10 +52,10 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.policy_news --issue-file new_policy.md
       - name: 공식 보도자료 피드 점검(수동 실행 때만)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !inputs.probe
         run: python -m collector.official || true
       - name: 새 후보 알림(이슈)
-        if: hashFiles('new_policy.md') != ''
+        if: ${{ !inputs.probe && hashFiles('new_policy.md') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
