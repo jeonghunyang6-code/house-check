@@ -16,6 +16,7 @@
 | `docs/LADDERPRICE_GAP.md` | 외부 서비스(Ladderprice) 기능 64개 대조·도입 순서·1단계 범위 (2026-11-09) |
 | `docs/HOGANG_ASIL_GAP.md` | 호갱노노·아실 공개 화면 기능 대조·추천 (2026-11-21) |
 | `docs/RICHGO_GAP.md` | 리치고 공개 화면 기능 대조(REA)·공식 MCP 서버·도입 순서 (2026-12-02) |
+| `docs/BURUPANG_GAP.md` | 부루팡(사라진 매물 거래추정) 기능 대조·이용 조건·우리 데이터 시험 (2026-12-26) |
 | `docs/DUET.md` | Claude Duet 이 시작한 세션의 규칙: 수집 실패 처리, 묻고 할 일·안 묻고 할 일 (2026-12-23) |
 
 ## 규칙
