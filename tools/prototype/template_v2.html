@@ -278,6 +278,14 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .pol.open .full { display: block; }
 /* 공급 약속 이행(2026-12-25) */
 #prBox[open] .prt, #dirBox[open] .prt { display: none; }
+/* 하락 번짐(2026-12-26). --wn = 이름 칸 너비 */
+#wvBox { margin-top: 14px; } #wvBox:not([open]) .dirw { display: none; } #wvBox[open] .prt { display: none; } #wvMore { margin-top: 10px; }
+.wv { display: grid; grid-template-columns: var(--wn) 1fr 56px; gap: 8px; align-items: center; font-size: 14px; height: 27px; } .wv b { white-space: nowrap; } .wv.n b { font-weight: 400; } .wv > :last-child { text-align: right; font-weight: 600; }
+.wv .tk { position: relative; height: 100%; } .wv .tk i { position: absolute; top: 7px; height: 13px; right: 0; background: var(--dn2); border-radius: 4px 0 0 4px; } .wv .tk em { position: absolute; top: 4px; font-style: normal; font-size: 12px; line-height: 19px; color: var(--ink-2); background: var(--surface); white-space: nowrap; padding: 0 5px 0 2px; transform: translateX(-100%); }
+.wv.ax { height: 18px; font-size: 12px; color: var(--ink-3); } .wv.ax .tk span { position: absolute; top: 0; white-space: nowrap; }
+.wv.sp { height: 34px; } .wv.sp .tk { border-bottom: 1px solid var(--line); } .wv.sp .tk i { top: auto; bottom: 0; right: auto; width: 5px; border-radius: 2px 2px 0 0; }
+.wvp { position: relative; margin-top: 6px; } .wvg { position: absolute; inset: 18px 64px 0 calc(var(--wn) + 8px); pointer-events: none; } .wvg u { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.wvh { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; } .wvh span { font-weight: 400; font-size: 12px; color: var(--ink-3); }
 /* 매매·전세 방향(2026-12-25) */
 #dirBox { margin-top: 14px; } #dirBox:not([open]) .dirw { display: none; } .dirw { font-weight: 400; font-size: 12px; margin-left: 4px; } .dirs { max-height: 300px; overflow-y: auto; overscroll-behavior: auto; }
 .dirt { font: inherit; text-align: left; color: inherit; border: 1.5px solid transparent; padding: 8px 10px; cursor: pointer; } .dirt[aria-pressed="true"] { border-color: var(--ink-2); } .dirt .k { white-space: nowrap; } .dirt small { font-size: 13px; font-weight: 600; }
@@ -483,6 +491,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="mpane" data-p="f" hidden>
       <div class="msub"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">동네별 대장 흐름</h2><span class="seg sm" id="flMode" style="flex:none"><button type="button" data-v="d" aria-pressed="true">실거래</button><button type="button" data-v="a" aria-pressed="false">호가</button></span></div><p id="flBandHead" style="margin:6px 0 6px;font-size:14px;font-weight:700"></p><div id="flTop"></div><div id="flSave"></div>
         <p class="src" id="flSrc"></p></div>
+        <details class="more-f" id="wvBox" hidden><summary id="wvSum"></summary><div class="body" id="wvBody" style="gap:14px"></div></details>
         <details class="more-f" id="dirBox" hidden><summary id="dirSum"></summary><div class="body" id="dirBody" style="gap:10px"></div></details>
         </div>
       </div>
@@ -3518,7 +3527,7 @@ function drawSigMine() {   // 2026-12-18: 시장국면 칸의 관심 지역 1년
     ks = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2); }
   const nm = (k) => /^Z/.test(k) ? (LZ[k] ? LZ[k][0].split('·')[0].replace(/(.)동$/, '$1') : null) : (WR.v && WR.v[k] ? rn(k).replace(/^.+시 /, '').replace(/(.)[구시]$/, '$1') : null);
   MK_OPTS = [['seoul', '서울'], ...ks.map(k => [k, nm(k)]).filter(x => x[1]).slice(0, 4)];
-  drawMkHero(); signals(); drawProm(ks); drawDir(ks);
+  drawMkHero(); signals(); drawProm(ks); drawWv(ks); drawDir(ks);
 }
 /* 공급 약속 이행(2026-12-25 사용자, 접어 둠): 위 = 올해 수도권 착공 실적/목표(KOSIS), 아래 = 관심 지역 시군구의 약속(collector/promises.py).
    첫 입주는 청약홈 공고(v2_newtown_ps)가 있으면 그 값. 약속 칸이 없는 신도시·택지(newtowns.py)는 단계만. 기한 판단은 오늘 날짜로 */
@@ -3548,6 +3557,43 @@ function drawProm(ks) {
     + (rows.length ? `<div style="font-size:13px;font-weight:700">내 지역 ${rows.length}곳${mv ? ` <span class="muted" style="font-weight:400">· 가장 빠른 입주 ${dot(mv)}</span>` : ''}</div>` + rows.map(r => r.html).join('') : '');
   $$('#prBody .prr[role]').forEach(e => { const f = () => e.setAttribute('aria-expanded', e.classList.toggle('open')); e.addEventListener('click', ev => { if (!ev.target.closest('a')) f(); }); e.addEventListener('keydown', ev => { if (ev.target === e && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); f(); } }); });
   $('#prBox').hidden = false;
+}
+/* 하락 번짐(2026-12-26 사용자 '번짐 순서 시안' → 'A 올리기'). 관심권 40곳(HC_MINE)을 매매 지수 4주 변동이 마이너스로 바뀐 주 순서로.
+   지금까지 이어진 내림만 셈(한 주라도 4주 변동이 0 이상이면 다시 시작). 관심 지역 = 그래프 지역 + 관심 단지 구(굵게), 생활권은 시군구 가중 평균.
+   '멈춘 곳' = 4주는 플러스인데 이번 주 변동이 0 이하. 예측·판정·알림에는 안 씀 */
+let WVALL = false;
+function drawWv(ks) {
+  const W = D['v2_wkr']; if (!W || !W.v || !W.d || W.d.length < 20) return;
+  const ds = W.d, N = ds.length, lzp = D['v2_lzp'] || {};
+  const ser = (k) => { if (!/^Z/.test(k)) return W.v[k]; const p = (lzp[k] || []).filter(([rc]) => W.v[rc]), n = p.reduce((a, x) => a + x[1], 0); return n ? ds.map((_, i) => p.reduce((a, [rc, c]) => a + W.v[rc][i] * c, 0) / n) : null; };
+  const nm = (k) => rn(k).replace(/^.+시 (.+)구$/, '$1').replace(/^(..+)[구시군]$/, '$1');
+  const mk = (k, n) => { const v = ser(k); if (!v || v.slice(-20).some(x => !(x > 0))) return null; const c = (i, w) => +((v[i] / v[i - w] - 1) * 100).toFixed(2);
+    let i = N - 1; while (i > 4 && v[i] < v[i - 4]) i--; return { k, n, g: c(N - 1, 4), w: c(N - 1, 1), s: i < N - 1 ? ds[i + 1] : null, ww: Array.from({ length: 13 }, (_, j) => c(N - 13 + j, 1)) }; };
+  const zn = MK_OPTS.filter(o => /^Z/.test(o[0])).map(o => o[1]), cnt = {}; [...watch].forEach(s => { const o = infoOf(s), rc = o[1] || (main(s) || {}).rc; if (rc && W.v[rc] && !zn.some(z => String(o[0] || '').startsWith(z))) cnt[rc] = (cnt[rc] || 0) + 1; });
+  const lab = Object.fromEntries(MK_OPTS), mine = [...new Set([...ks, ...Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])])].filter(k => k !== 'seoul').slice(0, 5), M = new Set(mine);
+  const A = [...(window.HC_MINE || [])].map(k => mk(k, nm(k))).filter(Boolean); if (!A.length) return;
+  const X0 = mine.filter(k => !HC_MINE.has(k)).map(k => mk(k, lab[k] || nm(k))).filter(Boolean), all = [...A, ...X0];   // 관심권 밖(생활권 등)은 줄에만, 곳 수에는 안 셈
+  const nF = A.filter(r => r.s).length, dn = all.filter(r => r.s).sort((a, b) => a.s.localeCompare(b.s) || a.g - b.g), up = A.filter(r => !r.s), slow = up.filter(r => r.w <= 0).sort((a, b) => a.w - b.w), mu = all.filter(r => !r.s && M.has(r.k));
+  const md = (d) => `${+d.slice(5, 7)}.${+d.slice(8)}`, T = (d) => +new Date(d), DAY = 864e5, end = T(ds[N - 1]), pc = (x) => `<span class="num ${x > 0 ? 'up' : x < 0 ? 'dn' : 'muted'}">${sgn(x, 2)}</span>`;
+  $('#wvSum').innerHTML = `<span>하락 번짐<span class="prt"> · ${A.length}곳 중 ${nF}곳 내림</span><span class="dirw muted"> ${A.length}곳 중 ${nF}곳 내림 (~${md(ds[N - 1])})</span></span>`;
+  const draw = () => {
+    /* 가로 = 가장 먼저 내린 주부터(🔧 최대 39주, 그 앞에 시작한 곳은 막대가 왼쪽 끝까지), 앞 17% 는 날짜 글자 자리 */
+    const first = Math.max(dn.length ? T(dn[0].s) : end - 91 * DAY, end - 273 * DAY), t0 = Math.min(first, end - 91 * DAY) - (end - Math.min(first, end - 91 * DAY)) * .17, X = (d) => +Math.max(0, (T(d) - t0) / (end - t0 + 7 * DAY) * 100).toFixed(2), XB = (d) => T(d) < first ? 24 : X(d);
+    const mons = []; for (let m = new Date(new Date(t0).toISOString().slice(0, 7) + '-01'); +m <= end; m.setUTCMonth(m.getUTCMonth() + 1)) if (+m >= t0) mons.push(m.toISOString().slice(0, 10));
+    const big = mons.length > 6, show = WVALL || dn.length <= 12 ? dn : dn.filter((r, i) => i < 10 || M.has(r.k)), mx = Math.max(...mu.flatMap(r => r.ww.map(Math.abs)), .1), wn = Math.max(50, ...[...show, ...mu].map(r => [...r.n].length * 14 + 6));
+    const spark = (r) => r.ww.map((x, j) => `<i style="left:${X(ds[N - 13 + j])}%;height:${Math.max(1.5, Math.abs(x) / mx * 19).toFixed(1)}px;background:var(--${x > 0 ? 'up2' : 'dn2'})"></i>`).join('');
+    $('#wvBody').style.setProperty('--wn', wn + 'px');
+    $('#wvBody').innerHTML = `${dn.length ? `<div><div class="wvh">내리기 시작한 순서<span>오른쪽 = 최근 4주</span></div>
+      <div class="wvp"><div class="wvg">${mons.map(d => `<u style="left:${X(d)}%"></u>`).join('')}</div>
+      <div class="wv ax" aria-hidden="true"><span></span><span class="tk">${mons.map((d, i) => big && i % 2 ? '' : `<span style="left:calc(${X(d)}% + 3px)">${+d.slice(5, 7)}월</span>`).join('')}</span><span></span></div>
+      ${show.map(r => `<div class="wv${M.has(r.k) ? '' : ' n'}"><b>${r.n}</b><span class="tk"><em style="left:${XB(r.s)}%">${T(r.s) < first ? `${r.s.slice(2, 4)}년 ${+r.s.slice(5, 7)}월` : md(r.s)}</em><i style="left:${XB(r.s)}%"></i></span>${pc(r.g)}</div>`).join('')}</div>
+      ${show.length < dn.length ? `<button type="button" class="more" id="wvMore">${dn.length - show.length}곳 더 보기</button>` : ''}</div>` : '<p style="margin:0;font-size:14px">지금 내리는 곳이 없어요.</p>'}
+      ${mu.length ? `<div><div class="wvh">아직 오르는 관심 지역<span>막대 = 매주 오른 폭</span></div>${mu.map(r => `<div class="wv sp"><b>${r.n}</b><span class="tk" role="img" aria-label="최근 13주 주간 변동, 이번 주 ${sgn(r.w, 2)}">${spark(r)}</span>${pc(r.g)}</div>`).join('')}</div>` : ''}
+      ${slow.length ? `<p style="margin:0;font-size:14px"><b>이번 주 멈춘 곳</b> ${slow.slice(0, 8).map(r => `<span class="nw">${r.n}</span>`).join(' · ')}${slow.length > 8 ? ` 외 ${slow.length - 8}곳` : ''}</p>` : ''}
+      <p class="src" style="margin:0">부동산원 주간 지수, 4주 변동이 내림으로 바뀐 주</p>`;
+    if ($('#wvMore')) $('#wvMore').onclick = () => { WVALL = true; draw(); };
+  };
+  draw(); $('#wvBox').hidden = false;
 }
 /* 매매·전세 방향(2026-12-25 사용자: 리치고 대표 영상의 '매매·전세 방향' 그래프 → 그래프·표, 흐름 칸 대장 아래에 접어 둠).
    지역 = 가격 탭 관심권 40곳(HC_MINE, 2026-12-25 사용자 '점이 좀 많은데').
