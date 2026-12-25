@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
+from collector.promises import PROMISES, overdue as promise_overdue
 from collector.newtowns import NEWTOWNS, mismatches, presale_rows, presale_sql
 from collector.policy import UPCOMING, upcoming
 from collector.projects import PROJECTS
@@ -543,9 +544,13 @@ def check_lines(db: Db, today) -> list[str]:
         out += [f"🔀 {html.escape(m)} → collector/newtowns.py 고치기" for m in mismatches(presale_rows(select(db, sql)))]
     live = [(f"{p.name}" + (" (출처 1곳)" if grade(p.sources) == "D" else ""), p.checked) for p in PROJECTS if p.status not in ("개통", "취소")]
     live += [(f"{t.name}" + (" (출처 1곳)" if grade(t.sources) == "D" else ""), t.checked) for t in NEWTOWNS]
+    live += [(f"{p.name} 약속", p.checked) for p in PROMISES]
     old = stale(live, today)
     if old:
         out.append(f"🔎 다시 확인({STALE_DAYS}일 지남): " + ", ".join(f"{html.escape(n)} {c:%m/%d}" for n, c in old[:6]) + (f" 외 {len(old) - 6}곳" if len(old) > 6 else ""))
+    late = promise_overdue(today)
+    if late:
+        out.append("🏗️ 공급 약속 기한 지남 → 확인 뒤 collector/promises.py 고치기: " + ", ".join(html.escape(x) for x in late[:4]))
     # 2026-12-11: 만료일이 지났는데 UPCOMING 에 남은 일정 = 연장·해제 발표를 policy.py 에 아직 안 넣음(구역이 계속 '지금 유효'로 보임)
     due = [u for u in UPCOMING if u[0] < today]
     if due:

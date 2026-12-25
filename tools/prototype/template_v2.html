@@ -276,6 +276,14 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .pol .pn { grid-column: 1 / -1; font-size: 12.5px; overflow-wrap: anywhere; }   /* 뉴스 후보 기사 제목: 줄을 따로(2026-11-02, 오른쪽 칸에 nowrap 으로 넣었더니 제목 칸이 눌림) */
 .pol .full { grid-column: 1 / -1; display: none; font-size: 12.5px; color: var(--ink-2); padding-top: 4px; }
 .pol.open .full { display: block; }
+/* 공급 약속 이행(2026-12-25) */
+#prBox[open] .prt { display: none; }
+.prr { padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; } .prr:last-child { border-bottom: 0; }
+.prr .h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; } .prr .pill { white-space: nowrap; }
+.prr .s { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.prr .st { display: none; grid-template-columns: auto 10px 1fr; gap: 4px 8px; font-size: 12.5px; margin-top: 8px; align-items: baseline; } .prr.open .st { display: grid; }
+.prr .st i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--c3); } .prr .st i.on { background: var(--ink-2); border-color: var(--ink-2); } .prr .st i.now { background: var(--accent); border-color: var(--accent); }
+.prr .lk { display: none; font-size: 11.5px; color: var(--ink-3); margin-top: 6px; } .prr.open .lk { display: block; }
 .ev { display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; cursor: pointer; }
 .ev .no { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--on-strong); }
 .ev .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -454,6 +462,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div id="polNew"></div>
         <div id="polList"></div>
         <button type="button" class="more" id="polMore">이전 정책 더 보기</button>
+        <details class="more-f" id="prBox" hidden><summary id="prSum"></summary><div class="body" id="prBody" style="gap:0"></div></details>
         <details class="more-f"><summary>규제 뒤 실제 가격 · 토허제 3번 비교</summary><div class="body">
           <div id="blRows"></div>
           <div class="legend"><span><i style="background:var(--up2)"></i>규제된 곳</span><span><i style="background:var(--c2)"></i>붙은 바깥</span><span><i style="background:var(--c3)"></i>먼 바깥</span></div>
@@ -3468,7 +3477,36 @@ function drawSigMine() {   // 2026-12-18: 시장국면 칸의 관심 지역 1년
     ks = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2); }
   const nm = (k) => /^Z/.test(k) ? (LZ[k] ? LZ[k][0].split('·')[0].replace(/(.)동$/, '$1') : null) : (WR.v && WR.v[k] ? rn(k).replace(/^.+시 /, '').replace(/(.)[구시]$/, '$1') : null);
   MK_OPTS = [['seoul', '서울'], ...ks.map(k => [k, nm(k)]).filter(x => x[1]).slice(0, 4)];
-  drawMkHero(); signals();
+  drawMkHero(); signals(); drawProm(ks);
+}
+/* 공급 약속 이행(2026-12-25 사용자, 접어 둠): 위 = 올해 수도권 착공 실적/목표(KOSIS), 아래 = 관심 지역 시군구의 약속(collector/promises.py).
+   첫 입주는 청약홈 공고(v2_newtown_ps)가 있으면 그 값. 약속 칸이 없는 신도시·택지(newtowns.py)는 단계만. 기한 판단은 오늘 날짜로 */
+function drawProm(ks) {
+  const V = D.v2_prom; if (!V) return;
+  const rcs = new Set([...ks.filter(k => /^\d{5}$/.test(k)), ...[...watch].map(s => infoOf(s)[1] || (main(s) || {}).rc)]), inR = (a) => a.some(c => rcs.has(c));
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 7), dot = (v) => v.replace('-', '.');
+  const over = (due) => (due.length === 4 ? due + '-12' : due) < today, PS = D.v2_newtown_ps || {};
+  const have = new Set(V.p.map(p => p[0])), hs = (h) => /^0\.\d+만$/.test(h) ? Math.round(parseFloat(h) * 1e4).toLocaleString() : h;   // 0.65만 → 6,500
+  const rows = V.p.filter(p => inR(p[1])).map(([n, , homes, what, first, now0, steps, src]) => {
+    const q = what === '첫 입주' && PS[n] ? PS[n][0].slice(0, 4) + '-' + PS[n][0].slice(4) : null, now = q || now0;
+    const late = +now.slice(0, 4) - +first.slice(0, 4), nx = steps.find(s => !s[3]), od = nx && over(nx[0]), li = steps.reduce((a, s, i) => s[3] ? i : a, -1);
+    return { late, od, inYm: what === '첫 입주' ? now : null, html: `<div class="prr" tabindex="0" role="button" aria-expanded="false"><div class="h"><span><b>${n}</b> <span class="muted">${hs(homes)}호</span></span><span class="pill ${late > 0 ? 'bad' : od ? 'warn' : 'none'}">${late > 0 ? late + '년 늦음' : od ? '기한 지남' : `${dot(now)} ${what} 목표`}</span></div>`
+      + (late > 0 ? `<div class="s">${what} <s>${dot(first)}</s> → <b>${dot(now)}</b></div>` : '')
+      + `<div class="st">${steps.map((s, i) => `<span class="muted num">${s[1]}</span><i class="${i === li ? 'now' : s[3] ? 'on' : ''}"></i><span>${i === li ? `<b>${s[2]}</b> <span class="muted">지금</span>` : s[2]}</span>`).join('')}</div>`
+      + `<div class="lk">출처: ${src.map(([k, u]) => `<a href="${u}" target="_blank" rel="noopener">${k}</a>`).join(' · ')}</div></div>` };
+  }).concat((D.v2_newtown || []).filter(t => !have.has(t[0]) && inR(t[1])).map(t => ({ late: 0, inYm: PS[t[0]] ? PS[t[0]][0].slice(0, 4) + '-' + PS[t[0]][0].slice(4) : null,
+    html: `<div class="prr" style="cursor:default"><div class="h"><span><b>${t[0]}</b> <span class="muted">${hs(t[2])}호</span></span><span class="pill none">${t[3]}</span></div><div class="s">${t[4]}</div></div>` })))
+    .sort((a, b) => b.late - a.late || (b.od ? 1 : 0) - (a.od ? 1 : 0));
+  const T = V.t, pct = T ? Math.round(T[5] / T[1] * 100) : 0, man = (v) => (v / 1e4).toFixed(1) + '만', yr = T && (T[0] === +today.slice(0, 4) ? '올해' : T[0] + '년');
+  if (!T && !rows.length) return;
+  const nl = rows.filter(r => r.late > 0).length, mv = rows.map(r => r.inYm).filter(Boolean).sort()[0];
+  $('#prSum').innerHTML = `<span>공급 약속, 지금 어디까지<span class="prt">${T ? ` · 착공 ${pct}%` : ''}${nl ? ` · ${nl}곳 늦음` : ''}</span></span>`;
+  $('#prBody').innerHTML = (T ? `<div class="row" style="justify-content:space-between;font-size:14px;gap:8px"><b>${yr} 수도권 착공</b><span class="num"><b>${man(T[5])}</b> <span class="muted">/ 약속 ${man(T[1])}호</span></span></div>
+    <div style="height:8px;border-radius:4px;background:var(--line);margin:6px 0 4px;overflow:hidden"><span style="display:block;height:100%;width:${Math.min(pct, 100)}%;background:var(--c2)"></span></div>
+    <div class="muted" style="font-size:12px;margin-bottom:12px">${T[4] < 12 ? `${T[4]}월까지 ${pct}% · 정부 연말 예상 ${Math.round(T[2] / T[1] * 100)}~${Math.round(T[3] / T[1] * 100)}%` : `한 해 ${pct}%`}</div>` : '')
+    + (rows.length ? `<div style="font-size:13px;font-weight:700">내 지역 ${rows.length}곳${mv ? ` <span class="muted" style="font-weight:400">· 가장 빠른 입주 ${dot(mv)}</span>` : ''}</div>` + rows.map(r => r.html).join('') : '');
+  $$('#prBody .prr[role]').forEach(e => { const f = () => e.setAttribute('aria-expanded', e.classList.toggle('open')); e.addEventListener('click', ev => { if (!ev.target.closest('a')) f(); }); e.addEventListener('keydown', ev => { if (ev.target === e && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); f(); } }); });
+  $('#prBox').hidden = false;
 }
 /* 시장 자세히 '흐름'(2026-11-28 사용자 시안). FLOW = {top: [[이름, [1년 전, 건수], [3개월 전, 건수], [최근 3개월, 건수]]],
    gap: [[단지, [비교 단지], 3년 전, 1년 전, 지금]], cap: [[단지, 84㎡ 기준 시세, 천장]], buy: [[단지, seq, 고점, 지금]]}. 판정은 작가 숫자(③ 84 = 59)만 */
