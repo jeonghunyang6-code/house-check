@@ -688,6 +688,13 @@ def main(argv: list[str] | None = None) -> int:
             runs = ops.failures(ops.default_since() - timedelta(days=6))
             print("Actions 밖" if runs is None else "\n".join(f"{r['label']} {r['at']:%m-%d %H:%M} {r['step']}" for r in runs) or "실패 없음")
             return 0
+        if a.mode == "daily" and not a.dry:   # 새벽에 돈 정책 확인이 못 보낸 알림(telegram.send_or_keep)을 아침에
+            try:
+                n = T.flush(db)
+                if n:
+                    print(f"  지난 새벽에 못 보낸 알림 {n}건 보냄")
+            except DbError as e:
+                print(f"  못 보낸 알림 확인 실패: {e}", file=sys.stderr)
         ops_at: list = []
         apt_hs: list = []
         today = datetime.now(KST).date()
