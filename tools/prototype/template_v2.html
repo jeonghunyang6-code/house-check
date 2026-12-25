@@ -2654,7 +2654,7 @@ function drawJq(seq) {
   const idx = qs.map((_, i) => i).filter(i => ss[i] != null || js[i] != null), both = idx.filter(i => ss[i] != null && js[i] != null);
   if (both.length < 4) { card.hidden = true; return; }
   card.hidden = false;
-  const W = 340, H = 150, L = 36, R = 40, T = 8, B = 18, n = qs.length, x = (i) => L + (W - L - R) * i / (n - 1);
+  const W = 340, H = 150, L = 36, R = 62, T = 8, B = 18, n = qs.length, x = (i) => L + (W - L - R) * i / (n - 1);
   const vals = idx.flatMap(i => [ss[i], js[i]]).filter(v => v != null), lo = Math.min(...vals) * 0.92, hi = Math.max(...vals) * 1.04, y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const path = (a) => { let d = '', pen = false; a.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }); return d; };
   const gap = both.map(i => [x(i), y(ss[i])]).concat(both.slice().reverse().map(i => [x(i), y(js[i])])).map((p, k) => (k ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('') + 'Z';
