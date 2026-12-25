@@ -308,6 +308,12 @@ def _jq():
     return out
 _jqv = _jq()
 out['v2_j84'], out['v2_j59'] = _jqv[84], _jqv[59]
+# 매물 소진 기간(2026-12-26): 최근 1년 중개 거래 건수(해제 제외), 단지 → {면적군: 건수}. 관심 단지만 넣으면 공개 파일에 목록이 드러나 모든 단지를 넣는다
+_y1: dict = {}
+for r in select(db, """SELECT apt_seq s, area_group ag, count(*) n FROM deals
+  WHERE NOT is_cancelled AND deal_type = '중개' AND contract_date > current_date - 365 AND area_group BETWEEN 48 AND 101 GROUP BY 1, 2 ORDER BY 1, 2"""):
+    _y1.setdefault(r['s'], {})[r['ag']] = r['n']
+out['v2_y1'] = _y1
 # 관심 목록 작은 그래프 대체(2026-12-11 사용자: '추이만 보면 되니 59가 없으면 24~29평 값으로'). 최근 8분기(2024Q4~, DB 안)
 # 59·60㎡ 와 전용 61~74㎡(공급 약 25~29평) 면적군별 분기 중앙가. build_v2 가 59㎡ 시계열이 없는 단지만 골라 넣는다. E6 격차·상승률 계산엔 안 씀
 out['v2_q59x'] = select(db, """SELECT apt_seq s, CASE WHEN area_group IN (59, 60) THEN 59 ELSE area_group END ag,
