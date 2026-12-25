@@ -280,3 +280,36 @@ def test_quiet_carry_over(monkeypatch):
     assert N.main(["daily"]) == 0 and N.DAILY_PENDING in st
     monkeypatch.setattr(N.T, "send", lambda d, t, force=False: "sent")
     assert N.main(["daily"]) == 0 and N.DAILY_PENDING not in st and days == [1, 1]
+
+
+def test_send_or_keep_then_flush(monkeypatch):
+    """새벽에 못 보낸 알림은 남겼다가 낮에 한 번만(2026-12-25)."""
+    st, sent = {}, []
+
+    class Db:
+        def query(self, sql):
+            if sql.startswith("DELETE"):
+                st.pop("v", None)
+            elif sql.startswith("INSERT"):
+                st["v"] = json.loads(sql.split("VALUES (", 1)[1].split(", ", 1)[1].split("::jsonb", 1)[0].strip("'").replace("''", "'"))
+            return []
+    db = Db()
+    at = lambda d, h: datetime(2026, 12, d, h, 0, tzinfo=T.KST)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
+    monkeypatch.setattr(T, "select", lambda d, sql: [{"v": st["v"]}] if "v" in st else [])
+    monkeypatch.setattr(T, "chat_id", lambda d, o=None: "1")
+    monkeypatch.setattr(T, "_call", lambda m, p, o=None: sent.append(p["text"]))
+    assert T.send_or_keep(db, "틀리면 '빼줘'", at(24, 2)) == "kept(quiet)" and T.send_or_keep(db, "둘", at(24, 3)) == "kept(quiet)"
+    assert T.flush(db, at(24, 5)) == 0 and sent == []                      # 아직 새벽
+    assert T.flush(db, at(24, 9)) == 2 and sent == ["틀리면 '빼줘'", "둘"]  # 글마다 따로, 순서대로
+    assert T.flush(db, at(24, 10)) == 0 and "v" not in st                  # 두 번 안 감
+    assert T.send_or_keep(db, "낮", at(24, 12)) == "sent" and "v" not in st
+
+    def fail(m, p, o=None):
+        if p["text"] == "b":
+            raise T.TelegramError("HTTP 500")
+        sent.append(p["text"])
+    monkeypatch.setattr(T, "_call", fail)
+    T.send_or_keep(db, "a", at(25, 1)); assert T.send_or_keep(db, "b", at(25, 12)) == "kept(실패 TelegramError)"
+    assert T.flush(db, at(25, 13)) == 1 and [r["t"] for r in st["v"]] == ["b"]   # 실패한 것만 남음
+    assert T.flush(db, datetime(2027, 1, 5, 9, 0, tzinfo=T.KST)) == 0 and "v" not in st   # 7일 넘게 묵으면 버림
