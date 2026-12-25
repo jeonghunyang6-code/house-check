@@ -199,6 +199,9 @@ def issue_md(new: list[P.Cand]) -> str:
 
 def run(db: Db, days: int, issue_file: str | None) -> int:
     today = datetime.now(KST).date()
+    n = T.flush(db)
+    if n:
+        print(f"  지난 새벽에 못 보낸 알림 {n}건 보냄")
     try:
         arts = fetch()
     except NewsBlocked as e:
@@ -211,12 +214,9 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
         print(f"   {c.kind} {c.first} 언론사 {len(c.press)} {'이미 있음: ' + c.known[:40] if c.known else ''}")
     wr = watch_regions(db) if T.enabled() else set()
     if new and T.enabled():
-        try:
-            new_s = sorted(new, key=lambda c: not star(c.region_codes(), wr))
-            print("  텔레그램:", T.send(db, "<b>새 정책 후보</b>\n" + "\n".join(
-                f"• {c.first} {c.kind} · 언론사 {len(c.press)}곳: {html.escape(c.titles[0][1][:60])}{star(c.region_codes(), wr)}" for c in new_s)))
-        except T.TelegramError as e:
-            print(f"  텔레그램 실패: {e}", file=sys.stderr)
+        new_s = sorted(new, key=lambda c: not star(c.region_codes(), wr))
+        print("  텔레그램:", T.send_or_keep(db, "<b>새 정책 후보</b>\n" + "\n".join(
+            f"• {c.first} {c.kind} · 언론사 {len(c.press)}곳: {html.escape(c.titles[0][1][:60])}{star(c.region_codes(), wr)}" for c in new_s)))
     if issue_file:
         with open(issue_file, "w", encoding="utf-8") as f:
             f.write(issue_md(new) if new else "")
@@ -225,10 +225,7 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
     if auto:
         print("  자동 추가:", ", ".join(f"{r['kind']} {r['d']}" for r in auto))
         if T.enabled():
-            try:
-                print("  텔레그램:", T.send(db, auto_msg(auto, wr)))
-            except T.TelegramError as e:
-                print(f"  텔레그램 실패: {e}", file=sys.stderr)
+            print("  텔레그램:", T.send_or_keep(db, auto_msg(auto, wr)))
     official_check(db, today, items)
     due(db, today)
     newtown(db, today, days)
@@ -301,12 +298,8 @@ def newtown(db: Db, today, days: int) -> None:
     if not new:
         return
     if T.enabled():
-        try:
-            print("  텔레그램:", T.send(db, "<b>🏙️ 선도지구 단계 후보</b>(기사 확인 뒤 Claude 에게 '선도지구 반영')\n" + "\n".join(
-                f"• {c.zone_nm} → {c.stage} · 언론사 {len(c.press)}곳: {c.titles[0][1][:60]}" for c in new)))
-        except T.TelegramError as e:
-            print(f"  텔레그램 실패: {e}", file=sys.stderr)
-            return
+        print("  텔레그램:", T.send_or_keep(db, "<b>🏙️ 선도지구 단계 후보</b>(기사 확인 뒤 Claude 에게 '선도지구 반영')\n" + "\n".join(
+            f"• {c.zone_nm} → {c.stage} · 언론사 {len(c.press)}곳: {c.titles[0][1][:60]}" for c in new)))
     seen |= {f"{c.code}|{c.stage}" for c in new}
     db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(NT_SEEN)}, {lit(json.dumps(sorted(seen), ensure_ascii=False))}::jsonb) "
              "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
