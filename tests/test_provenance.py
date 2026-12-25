@@ -4,7 +4,7 @@ import re
 from datetime import date
 
 from collector.newtowns import NEWTOWNS, mismatches, presale_sql
-from collector.policy import EVENT_MORE, EVENTS, UPCOMING, ZONES
+from collector.policy import CALENDAR, EVENT_MORE, EVENTS, UPCOMING, ZONES
 from collector.projects import PROJECTS
 from collector.provenance import CUTOFF, grade, outlet, stale
 from collector.regions import REGIONS
@@ -33,7 +33,7 @@ def test_every_hand_fact_has_source_and_date():
         assert URL.match(src), title
     for z in ZONES:
         assert URL.match(z.source), z.note
-    for d, k, title, src in UPCOMING:
+    for d, k, title, src in (*UPCOMING, *CALENDAR):
         assert URL.match(src), title
 
 
@@ -61,7 +61,7 @@ def test_facts_in_force_are_cross_checked():
         if z.end is None or z.end >= today:
             assert grade(sources_of(z.source)) in "BC", z.note
     assert grade(sources_of(LOAN_RULES["source"])) in "BC"
-    for d, k, title, src in UPCOMING:
+    for d, k, title, src in (*UPCOMING, *CALENDAR):
         if d >= today:
             assert grade(sources_of(src)) in "BC", title
     for src, (more, checked) in SRC_MORE.items():
