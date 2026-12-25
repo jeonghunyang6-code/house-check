@@ -71,6 +71,7 @@ def in_events(kind: str, d: str, near: int = 3) -> bool:
     x = date.fromisoformat(d[:10])
     return any(k == kind and abs((e - x).days) <= near for e, k, _, _ in EVENTS)
 from collector.newtowns import NEWTOWNS
+from collector.promises import export as promises_export
 from collector.projects import PROJECTS
 import calendar
 def liq(seq, gr):
@@ -366,6 +367,8 @@ json.dump({'monthly': monthly, 'cx': cx, 'today': today,
            'han': json.load(open(ROOT / 'data/geo/han_river_2025.json'))['d'],   # 한강 선(tools/prototype/han_river.py)
            # 신도시·신규택지(collector/newtowns.py, 손 관리): [이름, 시군구 코드들, 호수, 단계, 일정, 묶음, 호수 발표 연도]. 공고 일정은 v2_newtown_ps
            'v2_newtown': [[t.name, list(t.region_codes), t.homes, t.stage, t.plan, t.group, t.year] for t in NEWTOWNS],
+           # 공급 약속 이행(collector/promises.py): t = 올해 수도권 착공 [연도, 목표, 전망, 마지막 달, 합], p = 약속별 단계
+           'v2_prom': promises_export([(r['period'], r['value']) for r in d['macro'] if r['series'] == 'starts_sudo_all']),
            'region_names': REGIONS, 'asof': TODAY.isoformat()}, open(OUT / 'data.json', 'w'), ensure_ascii=False)
 for c in cx: print(c['name'], c['region'], c['P'], c['T'], c['C'], c['conf'], c['cn'], c['pattern'], c['rec'] and round(c['rec'],2), c['J'], c['jn'], c['ratio'] and round(c['ratio']), c['band'], c['n12'])
 print('today statuses', {s: sum(t['status'] == s for t in today) for s in set(t['status'] for t in today)})
