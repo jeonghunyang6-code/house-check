@@ -2,12 +2,13 @@
 
 import io
 import urllib.error
+from datetime import date
 
 import pytest
 
 from collector import sgis
 from collector.sources import molit as M
-from jobs import presale, right_deals
+from jobs import bldg, presale, right_deals
 
 
 @pytest.mark.parametrize("err,cls", [
@@ -163,3 +164,20 @@ def test_one_dropped_call_is_conn_failed_not_unreachable(monkeypatch):
     with pytest.raises(M.ConnFailed) as e:
         M.fetch_rights("11110", "202612", "secret-key")
     assert "secret-key" not in str(e.value)
+
+
+@pytest.mark.parametrize("job", ["run", "run_atch", "run_dong"])
+def test_bldg_outage_stops_cleanly_and_keeps_received(monkeypatch, capsys, job):
+    """12-24: stop_why 를 불러오지 않아 NameError 로 끝났다(코드 1 → 뒤 단계가 또 기다림, 받은 묶음도 저장 못 함)."""
+    todo = [{"apt_seq": "a1", "bjd_code": "1", "jibun": "1"}, {"apt_seq": "a2", "bjd_code": "1", "jibun": "2"}]
+    monkeypatch.setattr(bldg, "select", lambda db, q: todo if "LIMIT" in q else [] if "user_state" in q else [
+        dict.fromkeys(("n", "found", "plat", "left", "multi"), 0)])
+
+    def fetch(bjd, jibun):
+        if jibun == "2":
+            raise M.Unreachable("connection failed")
+        return {"src": "none"} if job == "run" else None
+    db = FakeDb()
+    assert getattr(bldg, job)(db, 10, date(2026, 12, 25), fetch) == 2
+    assert "접속 불가로 중단" in capsys.readouterr().err
+    assert "'a1'" in "\n".join(db.sql)
