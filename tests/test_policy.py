@@ -50,7 +50,11 @@ def test_upcoming():
     assert all(u[3].startswith("https://") for u in UPCOMING)
     got = upcoming(date(2026, 10, 25))
     assert [u[0] for u in got] == [date(2026, 12, 31)] * 2 + [date(2027, 1, 1)]   # 120일 안만(강남3구 토허 + 스트레스 DSR 기한 + DSR 소득 산정). 서울 전역 토허는 2026-12-18 에 2027-06-30 으로 연장
-    assert [u[0] for u in upcoming(date(2027, 1, 2))] == []
+    assert [u[0] for u in upcoming(date(2027, 1, 2))] == [date(2027, 4, 30)]      # 공시가격 확정(CALENDAR)
+    assert [u[0] for u in upcoming(date(2027, 5, 1))] == [date(2027, 6, 1), date(2027, 6, 30)]
+    from collector.deadline import watch_of
+    from collector.policy import CALENDAR
+    assert all(watch_of(t) is None for _, _, t, _ in CALENDAR)                      # 날짜만 있는 일정은 마감일 감시 대상이 아님
 
 
 def test_calculator_rule_matches_loan_rules():

@@ -41,6 +41,8 @@ S_2025_09_GN = "https://www.ytn.co.kr/_ln/0115_202509171550413887"
 S_2026_09_TOH = "https://www.yna.co.kr/view/AKR20260917076651003"
 S_2026_10_TAX = "https://www.newsis.com/view/NISX20260929_0003806407"
 S_2026_12_TAX = "https://www.fnnews.com/news/202612022137260119"
+S_2026_11_GONGSI = "https://www.sedaily.com/article/20118722"          # 2027년 부동산 가격공시 추진방안(11-20 의결): 공동주택 4-30 결정·공시
+S_TAX_DAY = "https://www.newsway.co.kr/news/view?ud=2026031609522279388"    # 보유세 과세기준일 6월 1일
 S_2025_09_SUP = "https://www.newsis.com/view/NISX20250907_0003318994"
 S_2026_01_SUP = "https://www.newsis.com/view/NISX20260129_0003494564"
 S_2026_08_SUP = "https://www.yna.co.kr/view/AKR20260813039100003"
@@ -147,7 +149,7 @@ EVENTS: tuple[tuple[date, str, str, str], ...] = (
     (date(2026, 5, 12), "토허", "토허 구역 실거주 의무 유예를 세입자 있는 주택 전체로 확대: 무주택 매수자, 2026-12-31까지 허가 신청, 늦어도 2028-05-11 입주", S_2026_05_TOH),
     (date(2026, 7, 1), "규제지역", "용인 기흥·화성 동탄·구리 규제지역(6-30 발표)", S_2026_06_REG),
     (date(2026, 7, 5), "토허", "용인 기흥·화성 동탄·구리 아파트 토지거래허가(~2027-12-31)", S_2026_06_DTN),
-    (date(2026, 8, 3), "세금", "2026 세제개편안(8·3): 다주택 양도세 중과 한시 완화(2주택 +20→5%p, 3주택 +30→10%p, 2028년 10·15%p), 보유세 강화. 정부안 발표 단계(입법 미확인, 종부세 부분은 2026-12-02 국회에서 수정 통과). 7-31 은 사전 보도, 정부 발표는 8-03", S_2026_07_TAX),
+    (date(2026, 8, 3), "세금", "2026 세제개편안(8·3): 다주택 양도세 중과 한시 완화(2주택 +20→5%p, 3주택 +30→10%p, 2028년 10·15%p), 보유세 강화. 정부안 발표(2026-12-02 국회 통과: 양도세 완화는 그대로, 종부세는 수정). 7-31 은 사전 보도, 정부 발표는 8-03", S_2026_07_TAX),
     # 2026-10-21 추가: 정책 감지 규칙으로 2025-01~2026-10 기사를 훑어 빠진 것(기사 확인)
     (date(2025, 9, 17), "토허", "강남3구·용산 아파트 토허 2026-12-31 까지 1년 3개월 연장(서울시 도시계획위원회)", S_2025_09_GN),
     (date(2026, 9, 17), "토허", "토허 실거주 의무 유예(세입자 있는 주택) 신청 기한 2027년 말까지 연장, 유예 인정 기간도 확대", S_2026_09_TOH),
@@ -158,8 +160,10 @@ EVENTS: tuple[tuple[date, str, str, str], ...] = (
     (date(2026, 8, 13), "공급", "8·13 주택 신속공급 방안: 수도권 23만호+α(서울 강서·남양주·광주 신규택지), 수도권 그린벨트 토허 한시 지정, 공공택지 착공 68→37개월", S_2026_08_SUP),
     (date(2026, 10, 29), "공급", "10·29 수도권 신규택지 발표: 김포·구리·하남·의정부·고양 6곳 7.67만호(8·13 후속), 2030년 안 착공 목표", S_2026_10_SUP),
     # 2026-12-04 추가: 정책 감지가 '국회 통과' 기사를 못 잡아 빠짐(이슈 #206). 감지 규칙에 통과·가결·공포 추가
-    (date(2026, 12, 2), "세금", "종부세법 개정안 국회 통과(12-02 본회의): 실거주 1세대 1주택 기본공제 12억 → 14억, 비거주 1주택 12억 유지(8월 정부안 9억에서 후퇴), "
-                              "공정시장가액비율 법정 하한 60 → 70%. 적용 시점은 기사마다 '내년부터' — 법 본문·국세청 공지 미확인", S_2026_12_TAX),
+    (date(2026, 12, 2), "세금", "종부세·양도세 개정안 국회 통과(12-02 본회의): 실거주 1세대 1주택 기본공제 12억 → 14억, 비거주 1주택 12억 유지(8월 정부안 9억에서 후퇴), "
+                              "공정시장가액비율 법정 하한 60 → 70%. 적용 시점은 기사마다 '내년부터' — 법 본문·국세청 공지 미확인. "
+                              "조정대상지역 다주택 양도세 중과 완화(2027년 2주택 +5·3주택 이상 +10%p, 2028년 +10·15%p, 2029년부터 다시 +20·30%p), "
+                              "장기보유특별공제는 2028년부터 거주 기간 중심(한도 2028년 20억·2029년부터 10억)", S_2026_12_TAX),
     # 2026-12-18 사용자 '정책 목록 고쳐줘': 오늘 국토부 발표(언론사 4곳 확인). 강남3구·용산 서울시 지정분(12-31 끝)은 연장 발표 못 찾음
     (date(2026, 12, 18), "토허", "서울 전역·경기 12곳 아파트 토허 2027-06-30 까지 6개월 연장(12-17 주정심·중도위), 규제지역 유지. 용산정비창 일대는 2027년 말까지", S_2026_12_TOH),
 )
@@ -201,7 +205,9 @@ EVENT_MORE: dict[tuple[date, str], tuple[tuple[str, ...], date]] = {
     (date(2026, 8, 26), "세금"): (("https://www.ebn.co.kr/news/articleView.html?idxno=1721787", "https://view.asiae.co.kr/article/2026082615560654640"),
                                  date(2026, 12, 12)),
     (date(2026, 12, 2), "세금"): (("https://www.mediapen.com/news/view/1141945", "https://www.shinailbo.co.kr/news/articleView.html?idxno=5090712",
-                                  "https://www.intn.co.kr/news/articleView.html?idxno=3000709"), date(2026, 12, 4)),
+                                  "https://www.intn.co.kr/news/articleView.html?idxno=3000709",
+                                  # 다주택 양도세 중과 완화·장특공(2026-12-25 추가, 검색 요약문으로 확인)
+                                  "https://biz.heraldcorp.com/article/10957479", "https://www.newsway.co.kr/news/view?ud=2026120223162341592"), date(2026, 12, 25)),
 }
 
 # 2026-12-11 사용자 '교차검증 강화': 지금 효력 있는 구역(ZONES)·대출 한도(LOAN_RULES)·다가오는 일정(UPCOMING)은 계산기·LTV·실거주 표시에
@@ -228,6 +234,9 @@ SRC_MORE: dict[str, tuple[tuple[str, ...], date]] = {
     S_2026_06_DSR: (("https://biz.newdaily.co.kr/site/data/html/2026/06/30/2026063000219.html", "https://www.dailian.co.kr/news/view/1661635"),
                     date(2026, 12, 12)),
     S_2026_07_FSC: (("https://www.newsis.com/view/NISX20260715_0003709907", "https://biz.sbs.co.kr/amp/article/20000322668"), date(2026, 12, 12)),
+    S_2026_11_GONGSI: (("https://www.fnnews.com/news/202612152121552186", "https://www.lawtv.kr/news/articleView.html?idxno=61485"),
+                       date(2026, 12, 25)),
+    S_TAX_DAY: (("https://biz.heraldcorp.com/article/10692761", "https://www.sidae.com/article/2026031915384397181"), date(2026, 12, 25)),
     S_2025_12_FIRST: (("https://view.asiae.co.kr/article/2026010111292517317", "https://www.lawtimes.co.kr/news/articleView.html?idxno=216496"),
                       date(2026, 12, 12)),
 }
@@ -273,8 +282,16 @@ UPCOMING: tuple[tuple[date, str, str, str], ...] = (
 )
 
 
+# 날짜가 정해져 있고 연장·해제 발표가 없는 일정(2026-12-25 사용자 '고치고 올리기'). 화면·주간 요약엔 UPCOMING 과 같이 나오고,
+# 마감일 감시(deadline.WATCH)와 '일정 지남' 확인에는 안 들어간다. 지나면 저절로 사라진다 → 해마다 다음 해 날짜를 넣는다
+CALENDAR: tuple[tuple[date, str, str, str], ...] = (
+    (date(2027, 4, 30), "세금", "아파트 공시가격 확정(2027년 보유세가 정해짐, 미리 보기는 3월)", S_2026_11_GONGSI),
+    (date(2027, 6, 1), "세금", "보유세 기준일(이날 집주인이 그해 재산세·종부세 부담, 그 전에 팔려는 급매가 나올 수 있음)", S_TAX_DAY),
+)
+
+
 def upcoming(today: date, days: int = 120) -> list[tuple[date, str, str, str]]:
-    return [u for u in UPCOMING if 0 <= (u[0] - today).days <= days]
+    return sorted(u for u in (*UPCOMING, *CALENDAR) if 0 <= (u[0] - today).days <= days)
 
 
 def zones_for(region_code: str, umd_name: str | None, start: date, end: date, kind: str | None = None) -> list[Zone]:
