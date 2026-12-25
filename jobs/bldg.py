@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from collector.bldg import fetch, fetch_atch, fetch_dongs
 from collector.db import Db, DbError, connect, lit, select
-from collector.sources.molit import ApiError, QuotaExceeded
+from collector.sources.molit import ApiError, QuotaExceeded, stop_why
 
 KST = ZoneInfo("Asia/Seoul")
 MAX_YEAR = 2005        # 🔧 2027~28년에 20년+ (재건축 후보를 넉넉히)
