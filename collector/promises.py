@@ -40,7 +40,8 @@ STARTS_TARGET = {2026: (268_000, (218_000, 235_000),
                         ("https://www.newsis.com/view/NISX20261210_0003904047", "https://www.ajunews.com/view/20261210115914802"))}
 
 _S1029 = ("https://www.korea.kr/news/policyNewsView.do?newsId=148974548", "https://www.newspim.com/news/view/20261126000803",
-          "https://www.ajunews.com/view/20261029173452774")
+          "https://www.ajunews.com/view/20261029173452774",
+          "https://www.sisajournal.com/news/articleView.html?idxno=392973", "http://www.weeklytoday.com/news/articleView.html?idxno=800957")   # 뒤는 주민공람 11-18 까지
 _STEPS_1029 = (Step("2026-10", "2026.10", "발표", True), Step("2026-11", "2026.11", "주민 의견 듣기 끝", True),
                Step("2027-06", "2027 상반기", "지구 지정 목표"), Step("2030-12", "2030", "착공 목표"))
 
