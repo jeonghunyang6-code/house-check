@@ -70,3 +70,17 @@ def test_parse_models():
     # ㎡당: 59형 1,500.5(150세대), 84형 1,412.3·1,470.8(50·40세대) → 세대 가중 중앙값은 59형 쪽
     assert a["price_types"] == 3 and a["price84_10k"] == 125000 and abs(a["price_ppm_10k"] - 1500.5) < 0.1
     assert out["2025000002"] == {"price_ppm_10k": None, "price84_10k": None, "price_types": 0}
+
+
+def test_rezone_follows_current_lifezone(monkeypatch):
+    """생활권 번호를 다시 매긴 뒤 옛 번호로 남아 '6개월 입주'에 다른 동네 단지가 나오던 오류 (2026-12-26)"""
+    from jobs import presale as P
+    cx = [{"lat": 37.55, "lng": 127.17, "region_code": "11740", "lifezone_id": "Z0126"},
+          {"lat": 37.36, "lng": 126.93, "region_code": "41410", "lifezone_id": "Z0128"}]
+    ps = [{"house_no": "1", "lat": 37.551, "lng": 127.171, "region_code": "11740", "lifezone_id": "Z0128"},   # 옛 번호
+          {"house_no": "2", "lat": 37.361, "lng": 126.931, "region_code": "41410", "lifezone_id": "Z0128"},   # 맞음
+          {"house_no": "3", "lat": 36.0, "lng": 127.0, "region_code": None, "lifezone_id": "Z0001"}]          # 가까운 단지 없음
+    monkeypatch.setattr(P, "select", lambda db, q: cx if "FROM complexes" in q else ps)
+    sent = []
+    P.rezone(type("D", (), {"query": lambda self, q: sent.append(q)})())
+    assert "('1', '11740', 'Z0126')" in sent[0] and "('3', NULL, NULL)" in sent[0] and "('2'" not in sent[0]

@@ -162,3 +162,23 @@ def zone_name(units: list[str], n: dict[str, int], adm_nm: dict[str, str]) -> st
 
 def majority(c: Counter):
     return c.most_common(1)[0][0] if c else None
+
+
+def keep_ids(new: dict[str, str], old: dict[str, str]) -> dict[str, str]:
+    """생활권 번호 물려받기: new {단지: 새 묶음}, old {단지: 지금 번호} → {새 묶음: 번호}.
+    겹치는 단지가 많은 짝부터 옛 번호를 준다(하나씩만). 짝이 없으면 쓴 적 없는 다음 번호.
+    2026-12-26: 12-05 에 크기순으로 다시 매기면서 번호로 저장한 곳(분양 공고·고른 지역)이 다른 동네를 가리켰다."""
+    n = Counter((g, old[k]) for k, g in new.items() if old.get(k))
+    out: dict[str, str] = {}
+    used: set[str] = set()
+    for (g, z), _ in sorted(n.items(), key=lambda x: (-x[1], x[0])):
+        if g not in out and z not in used:
+            out[g] = z
+            used.add(z)
+    nxt = max((int(z[1:]) for z in old.values() if z), default=0) + 1
+    size = Counter(new.values())
+    for g in sorted(size, key=lambda g: (-size[g], g)):
+        if g not in out:
+            out[g] = f"Z{nxt:04d}"
+            nxt += 1
+    return out
