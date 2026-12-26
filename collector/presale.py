@@ -172,6 +172,27 @@ def locate(addr: str, dong_index: dict, regions: dict) -> tuple[str | None, str 
     return None, None
 
 
+def sgg_of(addr: str, regions: dict) -> str | None:
+    """주소에 적힌 시군구 → 코드. 단지가 아직 없는 새 택지(부천 대장동 등)용."""
+    toks = re.sub(r"특례시", "시", addr or "").split()
+    sd = SIDO.get(toks[0]) if toks else None
+    hit = [k for k, v in regions.items() if v.split()[0] == sd and all(t in toks for t in v.split()[1:])]
+    return max(hit, key=lambda k: len(regions[k].split()), default=None)
+
+
+# 인천 구 개편(2026-07): 공고와 입주 예정 파일이 옛 이름과 새 이름을 섞어 쓴다
+_INCHEON = {"서구": "W", "서해구": "W", "검단구": "W", "중구": "C", "동구": "C", "제물포구": "C", "영종구": "C"}
+
+
+def same_city(a: str, b: str) -> bool:
+    """두 주소가 같은 시도·시군구(둘째 낱말)인지. 인천은 개편 전후 이름을 같은 곳으로 본다."""
+    x, y = (re.sub(r"특례시", "시", v or "").split() for v in (a, b))
+    if len(x) < 2 or len(y) < 2 or SIDO.get(x[0]) is None or SIDO.get(x[0]) != SIDO.get(y[0]):
+        return False
+    m = _INCHEON if SIDO[x[0]] == "인천" else {}
+    return m.get(x[1], x[1]) == m.get(y[1], y[1])
+
+
 def _num(v) -> float | None:
     try:
         return float(str(v).replace(",", "").strip())

@@ -84,3 +84,14 @@ def test_rezone_follows_current_lifezone(monkeypatch):
     sent = []
     P.rezone(type("D", (), {"query": lambda self, q: sent.append(q)})())
     assert "('1', '11740', 'Z0126')" in sent[0] and "('3', NULL, NULL)" in sent[0] and "('2'" not in sent[0]
+
+
+def test_plan_region_from_address():
+    from collector.presale import same_city, sgg_of
+    from collector.regions import REGIONS
+    bc, ydp = "경기도 부천시 오정구 대장동 684-0", "서울특별시 영등포구 당산동4가 91-0"
+    assert REGIONS[sgg_of(bc, REGIONS)] == "경기 부천시 오정구" and REGIONS[sgg_of(ydp, REGIONS)] == "서울 영등포구"
+    assert sgg_of("서울특별시 없는구 1", REGIONS) is None and sgg_of("", REGIONS) is None
+    assert not same_city(bc, ydp) and same_city(bc, "경기도 부천시 소사구 1")
+    assert same_city("경기도 수원특례시 영통구 1", "경기도 수원시 영통구 2") and same_city("인천광역시 서구 1", "인천광역시 검단구 2")
+    assert not same_city("인천광역시 서구 1", "인천광역시 미추홀구 2")
