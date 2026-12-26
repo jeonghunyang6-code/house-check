@@ -130,7 +130,7 @@ def run(db: Db, geo_limit: int) -> int:
     save_batch()
     left = select(db, "SELECT count(*) AS n FROM presale WHERE geo_method IS NULL")[0]["n"]
     print(f"  공고 {len(rows)}건 저장, 이번에 좌표 {geo_n}, 남은 {left}건")
-    return link_totals(db) or react(db) or load_plan(db, None) or prices(db, key) or price_ratio(db) or recent(db, key)
+    return rezone(db) or link_totals(db) or react(db) or load_plan(db, None) or prices(db, key) or price_ratio(db) or recent(db, key)
 
 
 RECENT_DAYS = 75   # 🔧 공고일이 이 안인 공고만 일정·주택형을 매일 다시 받는다(접수는 보통 공고 뒤 1~3주, 계약까지 두 달 안팎)
@@ -241,6 +241,39 @@ COMMIT;""")
     print(f"  분양가 ÷ 주변 시세: 최근 {RATIO_MONTHS}개월 민영 공고 {r['n']}건 중 {r['nr']}건(중앙값 {r['mr'] and round(float(r['mr']), 2)}), "
           f"÷ 신축 {r['nn']}건(중앙값 {r['mn'] and round(float(r['mn']), 2)})")
     return 0
+
+
+def rezone(db: Db) -> int:
+    """좌표가 있는 공고의 시군구·생활권을 지금 단지 기준으로 다시 붙인다(가장 가까운 단지, NEAR_M 안).
+    2026-12-26: 좌표를 처음 찾을 때만 붙여서, 생활권을 다시 만든 뒤(12-05) 1,180건 중 1,029건이 옛 번호로 남았다."""
+    cells: dict = {}
+    codes = set()   # 시군구는 이미 있으면 그대로(경계 근처에서 옆 구로 바뀌지 않게), 없어진 코드일 때만 새로
+    for c in select(db, "SELECT lat, lng, region_code, lifezone_id FROM complexes WHERE lat IS NOT NULL"):
+        codes.add(c["region_code"])
+        la, lo = float(c["lat"]), float(c["lng"])
+        cells.setdefault((int(la / 0.03), int(lo / 0.04)), []).append((la, lo, c["region_code"], c["lifezone_id"]))
+    vals = []
+    for p in select(db, "SELECT house_no, lat, lng, region_code, lifezone_id FROM presale WHERE lat IS NOT NULL"):
+        rc, z = nearest(float(p["lat"]), float(p["lng"]), cells)
+        rc = p["region_code"] if p["region_code"] in codes else rc
+        if (rc, z) != (p["region_code"], p["lifezone_id"]):
+            vals.append(f"({lit(p['house_no'])}, {lit(rc)}, {lit(z)})")
+    if vals:
+        db.query("BEGIN;\n" + "\n".join(
+            f"UPDATE presale p SET region_code = v.r, lifezone_id = v.z FROM (VALUES {', '.join(vals[i:i + 500])}) AS v(h, r, z) WHERE p.house_no = v.h;"
+            for i in range(0, len(vals), 500)) + "\nCOMMIT;")
+    print(f"  공고 생활권 다시 붙임 {len(vals)}건")
+    return 0
+
+
+def nearest(lat: float, lng: float, cells: dict) -> tuple:
+    """(시군구, 생활권) — cells = 0.03°×0.04° 칸별 [(위도, 경도, 시군구, 생활권)]. NEAR_M 안에 단지가 없으면 (None, None)."""
+    a, b = int(lat / 0.03), int(lng / 0.04)
+    near = [c for i in (-1, 0, 1) for j in (-1, 0, 1) for c in cells.get((a + i, b + j), [])]
+    if not near:
+        return None, None
+    d, c = min(((dist_m(lat, lng, c[0], c[1]), c) for c in near), key=lambda x: x[0])
+    return (c[2], c[3]) if d <= NEAR_M else (None, None)
 
 
 def load_plan(db: Db, path: str | None) -> int:

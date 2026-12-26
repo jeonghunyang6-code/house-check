@@ -67,3 +67,15 @@ def test_station_keys_split_same_name():
     assert st[station_key("양평", 37.49, 127.49, st)]["lines"] == {"경의중앙"}     # 양평군 단지
     assert station_key("잠실", 37.51, 127.1, st) == "잠실"
     assert zone_name(["S:양평~1"], {"S:양평~1": 3}, {}) == "양평"
+
+
+def test_keep_ids_inherits_old_numbers():
+    from collector.lifezone import keep_ids
+    old = {"a": "Z0001", "b": "Z0001", "c": "Z0002", "d": "Z0002", "e": "Z0002", "f": None}
+    # 크기 순위가 바뀌어도 번호는 그대로, 쪼개진 작은 쪽과 새 묶음은 쓴 적 없는 번호
+    new = {"a": "g1", "b": "g1", "f": "g1", "g": "g1", "c": "g2", "d": "g2", "e": "g3", "h": "g4"}
+    out = keep_ids(new, old)
+    assert out["g1"] == "Z0001" and out["g2"] == "Z0002"
+    assert sorted([out["g3"], out["g4"]]) == ["Z0003", "Z0004"]
+    assert len(set(out.values())) == 4
+    assert keep_ids({"a": "x"}, {}) == {"x": "Z0001"}
