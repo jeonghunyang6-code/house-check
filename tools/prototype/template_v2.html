@@ -1393,7 +1393,7 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
 const INFO = D.v2_info || {};   // 단지 → [이름, 시군구, 동, 위도, 경도, 역, 역m, 사대문분, 여의도분, 강남분, 마트, 마트m, 병원, 병원m, 중학교군, 준공, 세대수]
 /* ───── 공통: 단지 모델 ───── */
 const CAND = (D.cand || []).map(r => ({ name: r[0] ?? (INFO[r[23]] || [])[0], rc: r[1], umd: r[2] ?? (INFO[r[23]] || [])[2], ag: r[3], ref: r[4], conf: r[5], phase: r[6], grade: r[7], newbig: r[10], hh: r[11], by: r[12], tv: r[13], dr: r[14], est: r[15], vl: r[17], stage: r[19], sno: r[20], seq: r[23],
-  js: r[24], jn: r[25], rr: r[26], j24: r[27], uz: r[28], ab: r[29] || 0 }));
+  js: r[24], jn: r[25], rr: r[26], j24: r[27], uz: r[28], ab: r[29] || 0, jw: r[30] || 0, jx: r[31] || 0 }));   // jw 전세 몇 달치, jx 공공임대로 보여 뺀 건수
 /* 용적률 옆 용도지역: 400%가 넘는 곳은 대부분 상업지역 주상복합·준주거·준공업이라 오류가 아님(2026-10-25 점검 414곳 중 405곳) */
 const zoneTag = (z, vl) => !z ? (vl > 400 ? ' · 용도지역 미확인' : '') : /상업/.test(z) ? ' · 상업지역(주상복합)' : ' · ' + z.replace('일반주거지역', '일반').replace('지역', '');
 const CANDBY = {}; CAND.forEach(r => (CANDBY[r.seq] = CANDBY[r.seq] || []).push(r));
@@ -1862,7 +1862,9 @@ function priceHtml(seq) {
   const ch = q1y(seq), q = refInfo(seq);
   return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('<span class="nw">설명 가능선</span>', eok(ok3), '기준 +3%')}${tile('호가 최저', L ? eok(L.lo) : '–', L ? `매물 ${L.n}개${L.auto ? ' · 자동' : ''}` : '붙여넣으면 나와요')}</div>`
     + `${sale.length ? `<div class="row" style="gap:4px;margin-top:8px"><span class="pill acc">급매선 아래 ${nq}개</span><span class="pill none">기준 근처 ${n3 - nq}개</span><span class="pill none">+5% 넘음 ${n5}개</span>${newer ? `<span class="muted" style="font-size:11px;align-self:center">${dt(last).slice(-5)} 저장</span>` : ''}</div>` : ''}<p class="rmnext" style="margin-top:6px">`
-    + (r && r.js ? (() => { const jr = r.js / ref * 100, [a, b] = bandFor(ref); return `전세가율 <b>${jr.toFixed(0)}%</b> · 정상 ${a}~${b}%${jr < a ? '(낮은 편)' : jr > b ? '(높은 편)' : ''} · 역전세 ${r.rr ? '<b style="color:var(--warn)">위험</b>' : '없음'}`; })() : '') + '</p>'
+    + (r && r.js ? (() => { const jr = r.js / ref * 100, [a, b] = bandFor(ref); const few = jFew(r.jn, r.jw);
+      return `전세가율 <b>${jr.toFixed(0)}%</b> · 정상 ${a}~${b}%${few ? '' : jr < a ? '(낮은 편)' : jr > b ? '(높은 편)' : ''} · 역전세 ${few ? '<b class="muted nw">자료 적음</b>' : r.rr == null ? '자료 없음' : r.rr ? '<b style="color:var(--warn)">위험</b>' : '없음'}`
+        + `</p><p class="src" style="margin:2px 0 0">${jCnt(r.jn, r.jw)} ${eok(r.js)}${r.j24 ? ` · 2년 전 ${eok(r.j24)}` : ''}${r.jx ? ` · 임대 추정 ${r.jx}건 뺌` : ''}`; })() : '') + '</p>'
     + (q && q.days === 180 && ch > 0 ? '<p class="src" style="margin:6px 0 0;color:var(--warn)">거래가 적어 6개월치 기준 → 실제보다 낮을 수 있어요.</p>' : '')
     + (r && r.est && !useFull(seq) ? `<p class="src" style="margin:6px 0 0;color:var(--warn)">${r.est > 1 ? r.est + '㎡' : '다른 평형'} 시세로 환산한 추정이라 급매선은 참고만 하세요.</p>` : '');   // A5(2026-11-25 송파더센트레)
 }
@@ -2336,22 +2338,25 @@ function devHtml(seq) {
 const detail = $('#detail');
 function closeDetail() { detail.hidden = true; }
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !detail.hidden) closeDetail(); });
+/* 2026-12-26 사용자 '역전세 표시': 새 전세 계약이 3건 미만이면 전세가율·역전세를 판정하지 않고 '자료 적음'(🔧 1건이면 '위험' 13.4%, 4건 이상이면 5% 안팎 — 적을수록 부풀려짐) */
+const JMIN = 3, jFew = (n, w) => !(w && n >= JMIN);   // w = 새 계약을 본 달 수. 없으면 갱신 섞인 값이라 판정 안 함
+const jCnt = (n, w) => w ? `새 계약 ${w > 2 ? w + '개월 ' : ''}${n || 0}건` : `갱신 포함 ${n || 0}건`;
 function cxChecks(c) {
-  const inBand = c.ratio != null && c.ratio >= c.band[0] && c.ratio <= c.band[1] && c.ratio <= 80;
+  const cw = c.m && c.m.jeonse_months, inBand = c.ratio != null && c.ratio >= c.band[0] && c.ratio <= c.band[1] && c.ratio <= 80;
   const tv = c.m && c.m.turnover_pct != null ? +c.m.turnover_pct : null, dr = c.liq && c.liq.down_rank != null ? +c.liq.down_rank : null;
   return [
-    ['전세가율', c.ratio == null ? 'none' : inBand ? 'good' : 'warn', c.ratio == null ? '전세 자료 부족' : `${Math.round(c.ratio)}% · 정상 ${c.band[0]}~${c.band[1]}%`],
+    ['전세가율', c.ratio == null || jFew(c.jn, cw) ? 'none' : inBand ? 'good' : 'warn', c.ratio == null ? '전세 자료 부족' : `${Math.round(c.ratio)}% · 정상 ${c.band[0]}~${c.band[1]}%`],
     ['거래 활발', tv == null ? 'none' : tv >= 0.5 ? 'good' : 'warn', tv == null ? '세대수 없음' : `월 ${tv.toFixed(2)}% (0.5% 이상 양호)`],
     ['하락기에도 거래', dr == null ? 'none' : dr >= 50 ? 'good' : 'warn', dr == null ? '자료 없음' : `2022~23 구 안 ${Math.round(dr)}분위`],
-    ['역전세', !c.m || c.m.reverse_risk == null ? 'none' : c.m.reverse_risk ? 'bad' : 'good', !c.m || c.m.reverse_risk == null ? '자료 없음' : c.m.reverse_risk ? '위험: 2년 전 전세보다 낮음' : '안전: 2년 전 전세보다 높음'],
+    ['역전세', !c.m || c.m.reverse_risk == null ? 'none' : c.m.reverse_risk ? 'bad' : 'good', !c.m || c.J == null ? '자료 없음' : jFew(c.jn, cw) ? '자료 적음' : c.m.reverse_risk == null ? '자료 없음' : c.m.reverse_risk ? '위험: 2년 전 전세보다 낮음' : '안전: 2년 전 전세보다 높음'],
   ];
 }
 /* 4신호 짧은 값: [이름, 상태, 값]. 기준은 cxChecks/liteChecks 그대로(전세가율 가격대 범위 p.148~152, 회전율 0.5% p.137, 하락기 50분위, 역전세 p.153) */
 function sigList(seq) {
   const c = useFull(seq) ? CXS[seq] : null, r = main(seq); if (!c && !r) return null;
   const ck = c ? cxChecks(c) : liteChecks(r), v = (i, re) => ((ck[i][2].match(re) || [])[0] || '–');
-  return [['전세가율', ck[0][1], ck[0][1] === 'none' ? '–' : v(0, /^\d+%/)], ['거래량', ck[1][1], ck[1][1] === 'none' ? '–' : '월 ' + v(1, /[\d.]+%/)],
-    ['하락기 거래', ck[2][1], ck[2][1] === 'none' ? '–' : v(2, /\d+분위/)], ['역전세', ck[3][1], ck[3][1] === 'none' ? '–' : ck[3][1] === 'bad' ? '위험' : '안전']];
+  return [['전세가율', ck[0][1], v(0, /^\d+%/)], ['거래량', ck[1][1], ck[1][1] === 'none' ? '–' : '월 ' + v(1, /[\d.]+%/)],
+    ['하락기 거래', ck[2][1], ck[2][1] === 'none' ? '–' : v(2, /\d+분위/)], ['역전세', ck[3][1], ck[3][1] === 'none' ? v(3, /자료 적음/) : ck[3][1] === 'bad' ? '위험' : '안전']];
 }
 const sigTiles = (seq) => { const L = sigList(seq); return L ? `<div class="sigs">${L.map(([k, st, val]) => `<div class="sig-${st}"><span>${k}</span><b>${val}</b></div>`).join('')}</div>` : ''; };
 /* 목록용(2026-12-26 사용자 '빽빽'): 칩 4개 대신 '기준 3/4' 하나(전세가율·거래량·하락기 거래·역전세 중 맞는 수). 무엇이 안 맞는지는 상세 탭 4칸 */
@@ -2361,15 +2366,15 @@ const sigMini = (seq) => { const L = sigList(seq); return L ? `<span class="sigm
 function liteRatio(r) { return r && r.js && r.ref ? r.js / r.ref * 100 : null; }
 function liteChecks(r) {
   const ratio = liteRatio(r), b = r ? bandFor(r.ref) : [0, 0];
-  return [['전세가율', ratio == null ? 'none' : ratio >= b[0] && ratio <= b[1] && ratio <= 80 ? 'good' : 'warn', ratio == null ? '전세 자료 부족' : `${Math.round(ratio)}% · 정상 ${b[0]}~${b[1]}%`],
+  return [['전세가율', ratio == null || jFew(r.jn, r.jw) ? 'none' : ratio >= b[0] && ratio <= b[1] && ratio <= 80 ? 'good' : 'warn', ratio == null ? '전세 자료 부족' : `${Math.round(ratio)}% · 정상 ${b[0]}~${b[1]}%`],
     ['거래 활발', r.tv == null ? 'none' : r.tv >= 0.5 ? 'good' : 'warn', r.tv == null ? '세대수 없음' : `월 ${r.tv.toFixed(2)}% (0.5% 이상 양호)`],
     ['하락기에도 거래', r.dr == null ? 'none' : r.dr >= 50 ? 'good' : 'warn', r.dr == null ? '자료 없음' : `2022~23 구 안 ${Math.round(r.dr)}분위`],
-    ['역전세', r.rr == null ? 'none' : r.rr ? 'bad' : 'good', r.rr == null ? '자료 없음' : r.rr ? '위험: 2년 전 전세보다 낮음' : '안전: 2년 전 전세보다 높음']];
+    ['역전세', r.rr == null ? 'none' : r.rr ? 'bad' : 'good', !r.js ? '자료 없음' : jFew(r.jn, r.jw) ? '자료 적음' : r.rr == null ? '자료 없음' : r.rr ? '위험: 2년 전 전세보다 낮음' : '안전: 2년 전 전세보다 높음']];
 }
 function liteJeonse(r) {
   const ratio = liteRatio(r), b = bandFor(r.ref);
-  return `<dl class="kv"><dt>전세 중앙값</dt><dd>${eok(r.js)} <span class="muted">${r.jn || 0}건</span></dd><dt>전세가율</dt><dd>${Math.round(ratio)}%</dd>${r.j24 ? `<dt>2년 전 전세</dt><dd>${eok(r.j24)}</dd><dt>역전세 대비금</dt><dd>${eok(r.js * 0.1)}</dd>` : ''}</dl>
-    <div class="gauge"><div class="zone" style="left:${b[0]}%;width:${b[1] - b[0]}%"></div><div class="mk" style="left:${Math.min(100, ratio)}%"></div></div><p class="muted">초록 = 이 가격대 정상 범위, 막대 = 이 단지${(r.jn || 0) < 3 ? ' · 최근 전세 거래가 적어 흔들릴 수 있음' : ''}</p>`;
+  return `<dl class="kv"><dt>전세 중앙값</dt><dd>${eok(r.js)} <span class="muted">${jCnt(r.jn, r.jw)}</span></dd><dt>전세가율</dt><dd>${Math.round(ratio)}%</dd>${r.j24 ? `<dt>2년 전 전세</dt><dd>${eok(r.j24)}</dd><dt>역전세 대비금</dt><dd>${eok(r.js * 0.1)}</dd>` : ''}</dl>
+    <div class="gauge"><div class="zone" style="left:${b[0]}%;width:${b[1] - b[0]}%"></div><div class="mk" style="left:${Math.min(100, ratio)}%"></div></div><p class="muted">초록 = 이 가격대 정상 범위, 막대 = 이 단지${jFew(r.jn, r.jw) ? ' · 새 계약이 3건 미만이라 참고만' : ''}</p>`;
 }
 function cxChart(c) {
   const W = 340, H = 190, L = 34, R = 8, T = 10, B = 20, from = '2021-01-01';
@@ -2500,7 +2505,7 @@ function openCx(seq) {
       ${c ? sec('가격', `<dl class="kv"><dt>전고점(2021~22)</dt><dd>${eok(c.P)}</dd><dt>저점(2022~23)</dt><dd>${eok(c.T)}</dd><dt>지금</dt><dd>${rec}</dd>
         ${m.real_chg_2020 != null ? `<dt>물가 빼고 2020년 대비</dt><dd>${sgn(+m.real_chg_2020, 0)}</dd>` : ''}${m.e2_ratio != null ? `<dt>주변 시세 대비</dt><dd>${(+m.e2_ratio).toFixed(2)}배</dd>` : ''}
         ${m.e3_target_10k ? `<dt>바로 위 급지 시세</dt><dd>${eok(m.e3_target_10k)}</dd>` : ''}</dl>`, true) : ''}
-      ${c ? sec('전세', `<dl class="kv"><dt>전세 중앙값</dt><dd>${eok(c.J)} <span class="muted">${c.jn}건</span></dd><dt>전세가율</dt><dd>${c.ratio == null ? '–' : Math.round(c.ratio) + '%'}</dd>
+      ${c ? sec('전세', `<dl class="kv"><dt>전세 중앙값</dt><dd>${eok(c.J)} <span class="muted">${jCnt(c.jn, m.jeonse_months)}</span></dd><dt>전세가율</dt><dd>${c.ratio == null ? '–' : Math.round(c.ratio) + '%'}</dd>
         ${m.jeonse_24m_10k ? `<dt>2년 전 전세</dt><dd>${eok(m.jeonse_24m_10k)}</dd><dt>역전세 대비금</dt><dd>${eok(m.reserve_10k)}</dd>` : ''}${m.d4_jeonse_chg != null ? `<dt>전세 1년 변화</dt><dd>${sgn(+m.d4_jeonse_chg)}${m.d4_cause ? ` · ${m.d4_cause}` : ''}</dd>` : ''}</dl>
         ${c.ratio != null ? `<div class="gauge"><div class="zone" style="left:${c.band[0]}%;width:${c.band[1] - c.band[0]}%"></div><div class="mk" style="left:${Math.min(100, c.ratio)}%"></div></div><p class="muted">초록 = 이 가격대 정상 범위, 막대 = 이 단지</p>` : ''}`) : r && r.js ? sec('전세', liteJeonse(r)) : ''}
       ${cmpSec(seq)}

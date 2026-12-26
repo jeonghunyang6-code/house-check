@@ -140,7 +140,7 @@ for seq in d['seqs']:
     ratio = J / C * 100 if (J and C) else None
     cx.append({'grade': gr and gr['grade'] is not None and {k: gr[k] for k in ('umd_name', 'grade', 'value_10k', 'q1_10k', 'q3_10k', 'n_complex', 'old_share', 'flag_rebuild', 'flag_gap', 'new_big_name', 'new_big_10k', 'asof')},
                'hh': gr and gr['households'],
-               'm': m84 and {k: m84.get(k) for k in ('jeonse_24m_10k', 'jeonse_24m_n', 'jeonse_24m_approx', 'reverse_risk', 'reserve_10k', 'real_ref_10k', 'base2020_10k', 'real_chg_2020',
+               'm': m84 and {k: m84.get(k) for k in ('jeonse_24m_10k', 'jeonse_24m_n', 'jeonse_24m_approx', 'reverse_risk', 'jeonse_months', 'jeonse_excl', 'reserve_10k', 'real_ref_10k', 'base2020_10k', 'real_chg_2020',
                'turnover_pct', 'turnover_state', 'e3_target_10k', 'e3_chg_12m', 'rel_strength_e3', 'e2_ratio', 'e2_n', 'e2_basis', 'e4_cap_10k', 'e4_cap_n', 'e4_compress', 'e4_sizes', 'f1_zone_24m', 'f1_sgg_24m', 'f1_ipju', 'f1_next', 'd4_jeonse_chg', 'd4_n', 'd4_cause', 'a5_est_10k', 'a5_from_ag', 'a5_n', 'c6_band_hh', 'c6_band_turn', 'c6_region_med', 'c6_reason')},
                'proj_st': [[z['name'], z['status'], z['st'], int(float(z['m']))] for z in d.get('cx_proj', []) if z['apt_seq'] == seq],
                'acc': next(({k: z[k] for k in ('station_name', 'station_m', 'h2_cbd_min', 'h2_cbd_tr', 'h2_ybd_min', 'h2_ybd_tr', 'h2_gbd_min', 'h2_gbd_tr')} for z in d.get('cx_access', []) if z['apt_seq'] == seq), None),
@@ -359,7 +359,9 @@ json.dump({'monthly': monthly, 'cx': cx, 'today': today,
                      r.get('gen_pct') and float(r['gen_pct']), r.get('zsrc'), r['apt_seq'],
                      r.get('jeonse_10k'), r.get('jeonse_n'), r.get('reverse_risk'), r.get('jeonse_24m_10k'), r.get('use_zone'),
                      # B2 회복 패턴 1 신고가 돌파·2 순조로운 회복·3 회복 지연, +4 = C7 2023년 초 대비 반등 없음(2026-11-21 찾기 필터·상세 점검)
-                     {'신고가 돌파': 1, '순조로운 회복': 2, '회복 지연': 3}.get(r.get('pattern'), 0) + (4 if r.get('no_rebound') else 0)] for r in d.get('cand', [])],
+                     {'신고가 돌파': 1, '순조로운 회복': 2, '회복 지연': 3}.get(r.get('pattern'), 0) + (4 if r.get('no_rebound') else 0)]
+                    # [30] 새 전세 계약 몇 달치(없으면 갱신 포함), [31] 공공임대로 추정해 뺀 수. 있을 때만 붙인다
+                    + ([r.get('jeonse_months') or 0, r['jeonse_excl']] if r.get('jeonse_excl') else [r['jeonse_months']] if r.get('jeonse_months') else []) for r in d.get('cand', [])],
            **{k: v for k, v in d.items() if k.startswith('v2_')},   # 시안 v2 전용(extract.py 'v2_' 키를 그대로)
            'price_bands': d.get('price_bands', []),
            'b2_validation': d.get('b2_validation', []),

@@ -21,7 +21,7 @@ def _db():
               "0016_reverse_real.sql", "0008_complexes.sql", "0019_deal_anchor.sql", "0020_turnover_e3.sql",
               "0022_complex_geo.sql", "0023_adm_dong.sql", "0030_lifezone.sql", "0031_e2.sql", "0032_e4_e5_e7.sql", "0034_presale.sql", "0035_presale_total.sql", "0037_ipju_plan.sql",
               "0039_rent_j24.sql", "0040_ref_spread.sql", "0047_d4_a5.sql", "0051_c6_band.sql", "0064_complex_region_phase.sql",
-              "0081_deal_bulk_days.sql", "0090_deal_y3.sql"):
+              "0081_deal_bulk_days.sql", "0090_deal_y3.sql", "0099_jeonse_window.sql"):
         db.query((ROOT / "db" / "migrations" / m).read_text(encoding="utf-8"))
     return db
 
@@ -77,7 +77,8 @@ def test_metrics_end_to_end():
     assert b["ref_10k"] is None and b["pattern"] is None and b["jeonse_ratio"] is None
     assert (c["ref_10k"], c["ref_days"], c["confidence"], c["pattern"], float(c["recovery"])) == (140000, 180, "낮음", "회복 지연", 0.4)
     assert c["no_rebound"] is False
-    assert (a["jeonse_24m_10k"], a["jeonse_24m_n"], a["reverse_risk"], a["jeonse_24m_approx"]) == (85000, 3, True, False)
+    assert (a["jeonse_24m_10k"], a["jeonse_24m_n"], a["reverse_risk"], a["jeonse_24m_approx"]) == (85000, 3, None, False)   # 새 계약 2건뿐 → 역전세 판정 안 함
+    assert (a["jeonse_months"], a["jeonse_excl"]) == (6, None)
     assert (c["jeonse_24m_10k"], c["jeonse_24m_n"], c["jeonse_24m_approx"]) == (60000, 2, True)
     # 전고점: 18억 거래 직전 최고가는 17억 (직거래 999,999 와 해제 990,000 은 제외)
     ph = {r["price_10k"]: r["prev_high_10k"] for r in select(db, "SELECT price_10k, prev_high_10k FROM deals WHERE apt_seq = 'A'")}
@@ -381,3 +382,46 @@ def test_metrics_c12_3y():
     assert float(m["A"]["chg_36m"]) == 50.0 and float(m["E"]["chg_36m"]) == 80.0
     assert m["F"]["chg_36m"] is None                   # 3년 전 2건 → 없음
     assert float(m["A"]["region_chg_36m"]) == 65.0     # A~E 50·57.5·65·72.5·80 의 중앙값
+
+
+def _rent(db, seq, dep, typ="신규", ym="202610", n=[0]):
+    n[0] += 1
+    db.query("INSERT INTO rents (rent_key, apt_seq, apt_name, region_code, contract_month, contract_date, area_m2, deposit_10k, monthly_rent_10k, "
+             "contract_type, used_renewal_right, last_seen_date, disappeared) "
+             f"VALUES ('j{n[0]}', {lit(seq)}, 'x', '11680', '{ym}', '{ym[:4]}-{ym[4:]}-05', 59.9, {dep}, 0, '{typ}', FALSE, '2026-10-10', FALSE);")
+
+
+def _rm(db, seq, ym, n, med):
+    db.query(f"INSERT INTO rent_monthly VALUES ({lit(seq)}, 59, '{ym}', '11680', 'x', {n}, {med}, {n}, {med}, 0, 0, NULL, NULL, 0, 0);")
+
+
+def test_jeonse_window():
+    """새 전세 계약 3건 미만이면 6개월로, 공공임대 추정은 빼고, 그래도 3건이 안 되면 역전세를 판정하지 않는다."""
+    if not URL:
+        return
+    db = _db()
+    for s in "EFGHI":
+        for d in ("2026-09-01", "2026-09-10", "2026-10-01"):
+            _deal(db, s, d, 160000, area=59.9)
+        db.query(f"INSERT INTO rent_j24 VALUES ('{s}', 59, '202409', '202411', 5, 50250);")
+    # E: 1건(5.0억) + 앞 4달 5.15억·7.0억 → 6개월 3건 중앙값 5.15억, 위험 아님. 5월(6개월 밖)은 안 씀
+    _rent(db, "E", 50000); _rm(db, "E", "202609", 1, 1)      # 202609 = 전월이라 rents 로만 센다
+    _rm(db, "E", "202608", 1, 51500); _rm(db, "E", "202606", 1, 70000); _rm(db, "E", "202604", 9, 30000)
+    # F: 공공임대 3건(끝수 있는 같은 금액) + 민간 3건 → 3건만, 2달치
+    for v in (44628, 44628, 44628, 88000, 89000, 90000):
+        _rent(db, "F", v)
+    # G: 새 계약 2건뿐 → 판정 없음. 앞달 공공임대로 보이는 달(3건, 끝수)은 통째로 뺌
+    _rent(db, "G", 40000); _rent(db, "G", 41000, ym="202609"); _rm(db, "G", "202607", 4, 33333)
+    # H: 갱신만 → '전체', 판정 없음
+    for v in (40000, 41000, 42000):
+        _rent(db, "H", v, "갱신")
+    # I: 이번 두 달엔 없고 앞 4달에만 3건, 2년 전보다 낮음 → 위험
+    _rm(db, "I", "202607", 3, 45000)
+    db.query(render(TODAY, 4000))
+    m = {r["apt_seq"]: r for r in select(db, "SELECT * FROM complex_metrics")}
+    get = lambda s: tuple(m[s][k] for k in ("jeonse_10k", "jeonse_n", "jeonse_src", "jeonse_months", "jeonse_excl", "reverse_risk"))
+    assert get("E") == (51500, 3, "신규", 6, None, False)
+    assert get("F") == (89000, 3, "신규", 2, 3, False)
+    assert get("G") == (40500, 2, "신규", 6, 4, None)
+    assert get("H") == (41000, 3, "전체", None, None, None)
+    assert get("I") == (45000, 3, "신규", 6, None, True)

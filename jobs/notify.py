@@ -426,15 +426,19 @@ def jeonse_lines(db: Db, seqs: list[str], names: dict[str, str], today, save: bo
     ins = ", ".join(lit(s) for s in seqs)
     rows = {}
     for r in select(db, f"""SELECT apt_seq s, area_group ag, ref_10k, jeonse_10k, jeonse_ratio::float ratio, band_lo::float lo, band_hi::float hi, reverse_risk rr,
-      jeonse_24m_10k j24, reserve_10k rs FROM complex_metrics WHERE apt_seq IN ({ins}) AND area_group IN (84, 85, 59, 60) AND jeonse_10k IS NOT NULL
+      jeonse_24m_10k j24, reserve_10k rs, jeonse_src = '신규' AND jeonse_n >= 3 AS ok FROM complex_metrics WHERE apt_seq IN ({ins}) AND area_group IN (84, 85, 59, 60) AND jeonse_10k IS NOT NULL
       ORDER BY apt_seq, CASE WHEN area_group IN ({int(ag)}, {int(ag) + 1}) THEN 0 ELSE 1 END, jeonse_n DESC NULLS LAST"""):
+        if not r["ok"]:   # 새 계약 3건 미만(🔧)이면 전세가율을 판정하지도 쌓지도 않는다(화면 '자료 적음', 2026-12-26)
+            r["ratio"] = None
         rows.setdefault(r["s"], r)
     if rows and save:
         db.query("INSERT INTO metric_snap (apt_seq, area_group, asof, ref_10k, jeonse_10k, jeonse_ratio) VALUES "
                  + ", ".join(f"({lit(r['s'])}, {r['ag']}, {lit(today)}, {lit(r['ref_10k'])}, {lit(r['jeonse_10k'])}, {lit(r['ratio'])})" for r in rows.values())
                  + " ON CONFLICT (apt_seq, area_group, asof) DO UPDATE SET ref_10k = EXCLUDED.ref_10k, jeonse_10k = EXCLUDED.jeonse_10k, jeonse_ratio = EXCLUDED.jeonse_ratio;")
     old = {(r["s"], r["ag"]): r["ratio"] for r in select(db, f"""SELECT DISTINCT ON (apt_seq, area_group) apt_seq s, area_group ag, jeonse_ratio::float ratio
-      FROM metric_snap WHERE apt_seq IN ({ins}) AND asof <= {lit(today)}::date - 28 ORDER BY apt_seq, area_group, asof DESC""")}
+      FROM metric_snap WHERE apt_seq IN ({ins}) AND asof <= {lit(today)}::date - 28
+        AND asof >= '2026-12-26'   -- 그날 전세 계산이 바뀌어 그 전 값과는 비교하지 않는다(가짜 '4주 전 대비' 알림 방지)
+      ORDER BY apt_seq, area_group, asof DESC""")}
     out = []
     for s in seqs:
         r = rows.get(s)
