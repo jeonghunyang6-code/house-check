@@ -563,9 +563,19 @@ def run_hanosm(path: str) -> int:
     import json as J
     from collector import hanbank as H
     try:
-        river = H.fetch()
-        time.sleep(20)
-        shp = H.fetch_shapes()
+        got = []
+        for f in (H.fetch, H.fetch_shapes):   # 서버가 붐비면(504) 1·2·4분 쉬고 다시. 403·429 는 Stop 으로 바로 멈춤
+            for w in (60, 120, 240, 0):
+                try:
+                    got.append(f())
+                    break
+                except RuntimeError as e:
+                    if isinstance(e, H.Stop) or not w:
+                        raise
+                    print(f"  {e} → {w}초 뒤 다시", flush=True)
+                    time.sleep(w)
+            time.sleep(20)
+        river, shp = got
     except H.Stop as e:
         print(f"  멈춤: {e}", file=sys.stderr)
         return 2
