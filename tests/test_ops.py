@@ -53,3 +53,30 @@ def test_failures_resolved_later(monkeypatch):
     assert [r["name"] for r in ops.failures(since, opener)] == ["morning"]
     fail_ok[0] = True
     assert [r["name"] for r in ops.failures(since, opener)] == ["morning", "redev"]
+
+
+def test_timed_out(monkeypatch):
+    """2026-12-24·25 재현: rone 이 2시간 제한에 끊김(GitHub 는 cancelled) → 알림. 스스로 취소한 수집·새 배포에 밀린 site 는 뺌."""
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_REF_NAME", "main")
+    runs = [{"id": 1, "name": "rone", "created_at": "2026-12-25T15:59:00Z", "updated_at": "2026-12-25T17:59:30Z", "html_url": "u"},
+            {"id": 2, "name": "daily-snapshot", "created_at": "2026-12-25T17:43:00Z", "updated_at": "2026-12-25T17:43:40Z", "html_url": "u"},
+            {"id": 3, "name": "site", "created_at": "2026-12-26T02:01:00Z", "updated_at": "2026-12-26T02:11:00Z", "html_url": "u"},
+            {"id": 4, "name": "drive", "created_at": "2026-12-25T10:00:00Z", "updated_at": "2026-12-25T13:00:00Z", "html_url": "u"}]   # 오래 기다렸다가 취소
+    jobs = {1: ("2026-12-25T15:59:10Z", "2026-12-25T17:59:22Z"), 4: ("2026-12-25T12:58:00Z", "2026-12-25T13:00:00Z")}
+
+    def opener(req, timeout=30):
+        u = req.full_url
+        if "/jobs" in u:
+            a, b = jobs[int(u.split("/runs/")[1].split("/")[0])]
+            body = {"jobs": [{"conclusion": "cancelled", "started_at": a, "completed_at": b,
+                              "steps": [{"name": "체크아웃", "conclusion": "success"}, {"name": "실행", "conclusion": "cancelled"}]}]}
+        else:
+            body = {"workflow_runs": runs if "status=cancelled" in u else []}
+        return io.BytesIO(json.dumps(body).encode())
+
+    out = ops.failures(datetime(2026, 12, 25, tzinfo=timezone.utc), opener)
+    assert [(r["name"], r["step"]) for r in out] == [("rone", "실행 · 시간 초과")]
+    lim = ops.limits()
+    assert lim["rone"] == 120 and lim["site"] == 30 and lim["daily-snapshot"] == 120

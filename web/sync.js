@@ -23,7 +23,9 @@
   // 2026-10-25: 화면 코드는 data.json 이 온 뒤 돌므로(build_v2 --web 로더) 기록도 같이 비동기로 받아 둔다. 로더가 window.__stateP 를 기다림
   // 2026-12-19: Supabase 전송량 줄이기 — 지난번 받은 수정 시각(VK)을 보내 바뀐 키만 받는다(api/state ?d=1).
   // 받기에 실패하면 VK 가 지워진 채로 남아 다음에 전부 받는다(이 기기에만 남은 기록은 예전처럼 서버 기록으로 덮임)
-  var VK = 'hc-state-ver', since = '';
+  // 이 기기에서 고친 것이 서버에 저장되기 전(dirty)에는 VK 를 지워 둔다 → 저장에 실패하거나 바로 창을 닫으면 다음에 전부 받아, 이 기기에만 남은 기록이 서버 것처럼 보이지 않는다
+  var VK = 'hc-state-ver', since = '', ver = '', dirty = {}, seq = 0;
+  function mark() { try { if (ver && !Object.keys(dirty).length) localStorage.setItem(VK, ver); else localStorage.removeItem(VK); } catch (e) {} }
   try { since = localStorage.getItem(VK) || ''; localStorage.removeItem(VK); } catch (e) {}
   window.__stateP = fetch('/api/state?d=1' + (since ? '&since=' + encodeURIComponent(since) : ''), { headers: { 'x-hc-key': key } }).then(function (r) {
     if (r.status === 401) { W.bad = true; return null; }
@@ -41,10 +43,11 @@
     Object.keys(S).forEach(function (k) { localStorage.setItem(k, JSON.stringify(S[k])); });
     var nv = null; try { nv = 'v2-naver' in S ? S['v2-naver'] : JSON.parse(localStorage.getItem('v2-naver') || 'null'); } catch (e) {}
     last = snap(nv);
-    if (R.ver) try { localStorage.setItem(VK, R.ver); } catch (e) {}
+    ver = R.ver || ''; mark();
   }).catch(function () {});
   var t = {};
-  window.hcSync = function (k, v) { if (!W.ok || !SYNC.test(k)) return; clearTimeout(t[k]); t[k] = setTimeout(function () { (k === 'v2-naver' ? postNaver(v) : post(k, v)).catch(function () {}); }, 400); };
+  window.hcSync = function (k, v) { if (!W.ok || !SYNC.test(k)) return; var n = dirty[k] = ++seq; mark(); clearTimeout(t[k]);
+    t[k] = setTimeout(function () { Promise.resolve(k === 'v2-naver' ? postNaver(v) : post(k, v)).then(function () { if (dirty[k] === n) delete dirty[k]; mark(); }).catch(function () {}); }, 400); };
   addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.pill.ex').forEach(function (e) { if (/이 기기/.test(e.textContent) && W.ok) e.remove(); });
   });

@@ -71,10 +71,10 @@ const ROWS = JSON.parse(process.argv[2]);
 const store = new Map([['hc-key', 'K']]);
 const localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k),
   key: i => [...store.keys()][i], get length() { return store.size; } };
-const log = [];
+const log = []; let fail = false;
 function fetch(url, o) {
   log.push((o && o.method || 'GET') + ' ' + url);
-  if (o && o.method === 'POST') return Promise.resolve({ ok: true, status: 200 });
+  if (o && o.method === 'POST') return Promise.resolve({ ok: !fail, status: fail ? 500 : 200 });
   const u = new URL(url, 'http://x'), since = u.searchParams.get('since') || '';
   const ok = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(since);
   const keys = {}; ROWS.forEach(r => { if (!ok || r.u > since) keys[r.k] = r.v; });
@@ -95,6 +95,13 @@ async function open() {
   store.delete('v2-watch2');                       // 이 기기에서 키 하나가 사라짐 → 다시 전부
   r.push(await open()); r.push(log.splice(0));
   r.push(store.get('v2-watch2'), store.get('hc-state-ver'));
+  // 저장: 끝나기 전엔 수정 시각이 없고, 성공하면 돌아오고, 실패하면 없는 채로 → 다음에 전부
+  const wait = () => new Promise(f => setTimeout(f, 450)), V = () => store.get('hc-state-ver') || null;
+  const save = (k, v) => { store.set(k, JSON.stringify(v)); env.window.hcSync(k, v); };
+  save('v2-watch2', ['x', 'y']); r.push(V()); await wait(); r.push(V());
+  fail = true; save('v2-naver', { a: 2 }); await wait(); r.push(V());
+  fail = false; save('v2-watch2', ['z']); await wait(); r.push(V());   // 다른 키가 성공해도 실패한 키가 남아 있으면 그대로 없음
+  log.length = 0; await open(); r.push(log.splice(0));
   console.log(JSON.stringify(r));
 })();
 """
@@ -102,9 +109,11 @@ async function open() {
 
 def test_client_remembers_version():
     out = subprocess.run(["node", "-e", CLIENT, str(WEB / "sync.js"), json.dumps(ROWS)], capture_output=True, text=True, check=True)
-    ok1, log1, ok2, log2, ok3, log3, watch, ver = json.loads(out.stdout)
+    ok1, log1, ok2, log2, ok3, log3, watch, ver, v1, v2, v3, v4, log4 = json.loads(out.stdout)
     assert ok1 and ok2 and ok3
     assert log1 == ["GET /api/state?d=1"]                                                    # 처음엔 전부
     assert log2 == ["GET /api/state?d=1&since=2026-12-19T01%3A00%3A00.000000Z"]              # 다음엔 수정 시각만
     assert log3 == ["GET /api/state?d=1&since=2026-12-19T01%3A00%3A00.000000Z", "GET /api/state?d=1"]
     assert json.loads(watch) == ["x"] and ver == "2026-12-19T01:00:00.000000Z"
+    assert (v1, v2, v3, v4) == (None, ver, None, None)
+    assert log4 == ["GET /api/state?d=1"]
