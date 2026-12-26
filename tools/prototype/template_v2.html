@@ -329,6 +329,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .bfit { font-size: 11px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .bfit.ok { color: var(--good); } .bfit.no { color: var(--ink-3); }
 .heart { font: inherit; font-size: 18px; line-height: 1; border: 0; background: none; color: var(--ink-3); cursor: pointer; min-width: 36px; min-height: 32px; padding: 0; margin-right: -8px; }
 .heart[aria-pressed="true"] { color: var(--bad); }
+.lnr { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; padding: 5px 0; font-variant-numeric: tabular-nums; } .lnr i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .lnr u { display: block; height: 100%; background: var(--accent); } .lnd { border-bottom: 1px solid var(--line); padding-bottom: 8px; } .lnd .sub { font-size: 12px; color: var(--ink-3); margin: 6px 0 0; }
 .more-f { padding-top: 4px; } .more-f > summary { min-height: 32px; justify-content: flex-start; } .card > .more-f:last-child { margin-bottom: -8px; } .more-f summary { font-size: 13px; color: var(--accent); font-weight: 600; }
 .per tr:last-child td { border-bottom: 0; } .per:has(+ .more-f), .per:has(+ .src) { margin-bottom: 2px; }
 .more-f summary::after { content: ""; }
@@ -2200,10 +2201,14 @@ function factsHtml(seq) {
   const HV = (D.v2_hanview || {})[seq], hb = inf[21], hf = inf[22], hk = inf[23], km = (m) => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
   if (HV) out.push(row('한강', `<b>한강뷰 ${HV[0]}</b>${HV[1] ? ' · ' + HV[1] : ''}${hb != null ? ` · 물가까지 ${km(hb)}` : ''}`,
     `${HV[3] ? `<a href="${HV[3]}" target="_blank" rel="noopener">${HV[2]}</a>` : HV[2]} · ${dt(HV[4])} 확인 · 동·층·향마다 다름`));
-  else if (hb != null && hf) out.push(row('한강', `<b>물가까지 ${km(hb)} · 앞을 가리는 아파트 없음</b> <span class="pill acc">한강뷰 가능 · 추정</span>`,
-    '직선거리 · 사이에 다른 단지 없음 · 동·층마다 다름'));
-  else if (hb != null && hk) out.push(row('한강', `물가까지 <b>${km(hb)}</b> · 앞에 ${hk} 단지`, '직선거리 · 한강뷰는 일부 고층만'));
-  else if (hb != null) out.push(row('한강', `물가까지 <b>${km(hb)}</b>`, '직선거리'));
+  else if (hb != null) {
+    // 2026-12-26 사용자: '한강뷰 가능' 자체 추정은 틀림 → 뺌. 대신 같은 층 라인별 공시가격 차이(collector/linediff.py, 강 500m 안). 8%(🔧) 넘을 때만 줄을 따로
+    const LV = (D.v2_line || {})[seq], lk = LV && (LV[AREA] ? AREA : Object.keys(LV)[0]), LD = LV && LV[lk], big = LD && LD[1] >= 8 && LD[3].length > 1;
+    out.push(row('한강', `물가까지 <b>${km(hb)}</b>`, ['직선거리', hf ? '사이에 아파트 없음' : hk ? `앞에 ${hk} 단지` : '', LD && !big ? `${lk}㎡ 라인별 가격 차이 ${LD[1] < 5 ? '거의 없음' : '작음'}` : ''].filter(Boolean).join(' · ')));
+    if (big) { const g = LD[3], hi = g[0], lo2 = g[g.length - 1], cut = (t) => { const x = t.split(', '); return x.slice(0, 2).join(', ') + (x.length > 2 ? ' 등' : ''); };
+      out.push(row('비싼 라인', `<b>${cut(hi[0])}</b> <span class="pill acc nw">싼 라인보다 +${Math.round((hi[1] / lo2[1] - 1) * 100)}%</span>`, `${lk}㎡ ${LD[2]}층 공시가 ${eok(hi[1])} · 싼 라인 ${eok(lo2[1])}`));
+      out.push(`<details class="more-f lnd"><summary>라인별 공시가격 ${g.length}단계</summary>${g.map(([t, v]) => `<div class="lnr"><span>${cut(t)}</span><b>${eok(v)}</b><i><u style="width:${(v / hi[1] * 100).toFixed(0)}%"></u></i></div>`).join('')}<p class="sub">같은 ${LD[2]}층끼리 비교 · 향·역·학교 차이도 섞임</p></details>`); }
+  }
   if (la) {   /* 기존 역(STBY) + 새 역(가칭, 기사 지명으로 잡은 근사 좌표). 새 역 좌표가 아예 없는 사업은 같은 시군구면 '위치 미확인'으로 따로 */
     const all = (D.v2_proj || []).filter(p => !['개통', '취소', '예타 탈락'].includes(p.status)).map(p => { let best = null;
       const cand = (p.stations || '').split(',').filter(Boolean).flatMap(n => (STBY[n] || []).map(x => [n, x[2], x[3], false])).concat((p.new_stations || []).map(x => [x[0], x[1], x[2], true]));
