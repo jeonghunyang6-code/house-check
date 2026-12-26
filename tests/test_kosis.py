@@ -62,3 +62,33 @@ def test_call_retries_cut_off_response(monkeypatch):
     monkeypatch.setattr(kosis.urllib.request, "urlopen", fake)
     monkeypatch.setattr(kosis.time, "sleep", lambda s: None)
     assert kosis._call({"a": 1}) == [{"PRD_DE": "202610"}] and len(calls) == 2
+
+
+def test_stops_asking_when_down(monkeypatch):
+    """2026-12-24·25 재현: KOSIS 가 통째로 응답 없음 → 다섯 번, 한 번 물어본 뒤 그만. 한 번이라도 받으면 다시 다섯 번."""
+    import io
+
+    from collector.sources import kosis
+
+    calls, up = [], [False]
+
+    def fake(url, timeout):
+        calls.append(url)
+        if up[0]:
+            return io.BytesIO(b"[]")
+        raise TimeoutError
+
+    monkeypatch.setenv("KOSIS_API_KEY", "k")
+    monkeypatch.setattr(kosis.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(kosis.time, "sleep", lambda s: None)
+    monkeypatch.setattr(kosis, "_lost", 0)
+    n = []
+    for _ in range(4):
+        calls.clear()
+        with pytest.raises(ApiError):
+            kosis._call({})
+        n.append(len(calls))
+    assert n == [5, 1, 0, 0]
+    monkeypatch.setattr(kosis, "_lost", 1)
+    up[0] = True
+    assert kosis._call({}) == [] and kosis._lost == 0

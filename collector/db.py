@@ -10,12 +10,14 @@ SQL은 문자열로 만든다(관리 API에 파라미터 바인딩이 있는지 
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import queue
 import re
 import secrets
 import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -25,6 +27,16 @@ from typing import Protocol
 
 class DbError(RuntimeError):
     pass
+
+
+# 2026-12-26 Supabase 전송량(무료 한 달 5.5GB) 초과: 작업마다 DB 에서 받은 양을 끝에 한 줄 남긴다(크기만). 어느 작업이 큰지 Actions 로그로 비교
+_got = [0]
+
+
+@atexit.register
+def _report() -> None:
+    if _got[0] >= 1e5:
+        print(f"[db] 받은 양 {_got[0] / 1e6:.1f}MB", file=sys.stderr)
 
 
 def lit(v: object) -> str:
@@ -73,7 +85,9 @@ class ApiDb:
         )
         try:
             with urllib.request.urlopen(req, timeout=self._timeout) as r:
-                return json.loads(r.read() or b"[]")
+                body = r.read() or b"[]"
+                _got[0] += len(body)
+                return json.loads(body)
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:500]
             raise DbError(f"HTTP {e.code}: {body}") from None
@@ -116,6 +130,7 @@ class PsqlDb:
         )
         if p.returncode != 0:
             raise DbError(f"psql exit {p.returncode}: {p.stderr.strip()[:500]}")
+        _got[0] += len(p.stdout.encode())
         lines = [ln for ln in p.stdout.splitlines() if ln.strip()]
         if not lines:
             return []
@@ -178,6 +193,7 @@ class PsqlSession(PsqlDb):
                 raise DbError(f"psql exit {p.returncode}: {''.join(self._err).strip()[:500]}")
             if ln.rstrip("\n") == end:
                 break
+            _got[0] += len(ln.encode())
             if ln.strip():
                 lines.append(ln.rstrip("\n"))
         if not lines:
