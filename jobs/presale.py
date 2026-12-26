@@ -19,7 +19,7 @@ from collections import Counter
 
 from collector.db import Db, DbError, connect, lit, select
 from collector.infra import dist_m
-from collector.presale import (AREAS, PLAN_FILE, SCHED, _date, address_candidates, locate, match_complex, models_extra, name_overlap, parse_item,
+from collector.presale import (AREAS, PLAN_FILE, SCHED, _date, address_candidates, locate, match_complex, models_extra, name_overlap, same_city, sgg_of, parse_item,
                               parse_models, parse_plan, parse_schedule, total_households)
 from collector.datagokr_file import CaptchaRequired, DownloadError, download
 from collector.regions import REGIONS
@@ -289,17 +289,18 @@ def load_plan(db: Db, path: str | None) -> int:
     for c in select(db, "SELECT region_code, umd_name, lifezone_id FROM complexes WHERE umd_name IS NOT NULL AND lifezone_id IS NOT NULL"):
         sd = REGIONS.get(c["region_code"], " ").split()[0]
         idx.setdefault((sd, c["umd_name"]), Counter())[(c["region_code"], c["lifezone_id"])] += 1
-    ps = select(db, "SELECT name, move_in_ym, region_code, lifezone_id FROM presale WHERE lifezone_id IS NOT NULL")
+    ps = select(db, "SELECT name, address, move_in_ym, region_code, lifezone_id FROM presale WHERE lifezone_id IS NOT NULL")
     ym = lambda x: int(x[:4]) * 12 + int(x[4:6])
     by = Counter()
     for r in rows:
         rc, z = locate(r["address"], idx, REGIONS)
-        best = max((p for p in ps if (rc is None or p["region_code"] == rc) and abs(ym(p["move_in_ym"]) - ym(r["move_in_ym"])) <= 12),
+        # 같은 시군구 주소끼리만(2026-12-26: 부천 대장지구 e편한세상이 이름만 비슷한 영등포·동작 공고에 붙었음)
+        best = max((p for p in ps if (rc is None or p["region_code"] == rc) and same_city(p["address"], r["address"]) and abs(ym(p["move_in_ym"]) - ym(r["move_in_ym"])) <= 12),
                    key=lambda p: name_overlap(p["name"], r["name"]), default=None)
         if best and name_overlap(best["name"], r["name"]) >= 4:
-            r.update(region_code=best["region_code"], lifezone_id=best["lifezone_id"], locate_by="presale")
+            r.update(region_code=rc or sgg_of(r["address"], REGIONS) or best["region_code"], lifezone_id=best["lifezone_id"], locate_by="presale")
         else:
-            r.update(region_code=rc, lifezone_id=z, locate_by="dong" if rc else None)
+            r.update(region_code=rc or sgg_of(r["address"], REGIONS), lifezone_id=z, locate_by="dong" if rc else None)
         by[r["locate_by"]] += 1
     today = time.strftime("%Y-%m-%d")
     vals = [f"({lit(r['name'])}, {lit(r['address'])}, {lit(r['area'])}, {lit(r['kind'])}, {r['households']}, {lit(r['move_in_ym'])}, "
