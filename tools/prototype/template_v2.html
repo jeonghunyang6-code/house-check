@@ -432,6 +432,32 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .nm-lb { font-size: 12px; font-weight: 600; color: #15212b; background: rgba(255,255,255,.92); padding: 1px 5px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
 .nm-iw { background: #fff; color: #15212b; font-family: var(--font); font-size: 13px; line-height: 1.5; padding: 9px 11px; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.25); max-width: 240px; white-space: normal; }
 .fontchk { color: var(--ink-3); text-align: center; padding-block: 4px 12px; }
+/* 2026-12-26 사용자: PC 는 넓게(휴대폰·태블릿 세로는 그대로). 1000px 부터 왼쪽 메뉴 + 2단, 1280px 부터 상세·계획 3단. 칸 순서는 그대로, 단이 바뀌는 자리만 정함 */
+@media (min-width: 1000px) {
+  .app { box-sizing: border-box; max-width: 1400px; padding: 0 24px 40px 184px; }
+  .wrap { padding-left: 0; padding-right: 0; }
+  .top { padding-block: 22px 14px; } .top h1 { font-size: 22px; }
+  .tabbar { top: 0; bottom: 0; left: max(0px, calc(50% - 700px)); transform: none; width: 160px; max-width: none; border-top: 0; border-right: 1px solid var(--line); grid-template-columns: 1fr; align-content: start; gap: 4px; padding: 76px 12px 0; }
+  .tabbar button { grid-template-columns: 22px 1fr; justify-items: start; align-items: center; gap: 12px; font-size: 15px; padding: 11px 12px; border-radius: 10px; }
+  .tabbar button:hover { background: var(--sunk); } .tabbar button[aria-current="page"] { background: var(--accent-bg); }
+  .tab { display: block; columns: 2; column-gap: 18px; }
+  .tab > * { break-inside: avoid; margin-bottom: 16px; }
+  .tab > label { margin-bottom: 14px; }
+  .wsheet { align-items: center; } .wsheet > div { max-width: 640px; height: 84vh; border-radius: 16px; }
+  .detail .inner { max-width: 720px; }
+  .toast { bottom: 28px; }
+  #mBox { break-before: column; }
+  #find .tab > .card:nth-of-type(3) { break-before: column; }
+  #dAskCard { break-before: column; }
+  #pTax { break-before: column; }
+  .fontchk { column-span: all; }
+  #watch .tab > .card:first-child { column-span: all; }
+  #wList { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
+}
+@media (min-width: 1280px) {
+  #daily .tab, #plan .tab { columns: 3; }
+  #dJqCard { break-before: column; }
+}
 </style>
 
 <div class="app" id="app">
