@@ -561,6 +561,21 @@ for r in select(db, """SELECT lifezone_id z, name, households h, move_in_ym ym F
     out['v2_ipz'].setdefault(r['z'], []).append([r['name'], r['h'], r['ym']])
 out['v2_lz'] = {r['apt_seq']: r['z'] for r in select(db, "SELECT apt_seq, lifezone_id z FROM complexes WHERE lifezone_id IS NOT NULL")
                 if r['z'] in out['v2_ipz'] and r['apt_seq'] in _open}
+# 입주·이주 물량(S7 송희구 2026-12-20: 입주만 보지 말고 멸실·이주도 내 생활권 안에서). 입주 = 앞으로 24개월(ipju_plan).
+# 이주 = 기존 세대수. 0 이주 중: 이주 시작 12개월 안 🔧 / 1 곧: 관리처분 인가 24개월 안·이주 전(서울 2021~2025 인가 59곳 중 52곳이 2년 안에 이주 시작)
+# / 2 그다음: 사업시행 인가. 도시정비형(상가·업무)과 50세대 미만은 뺌. 경기는 이주 시작일 자료가 없어 이미 이주한 곳이 섞일 수 있음
+out['v2_mv'] = {
+    'in': [[r['rc'], r['z'], r['name'], int(r['h'] or 0), r['ym'], r['kind']] for r in select(db, """SELECT region_code rc, lifezone_id z, name, households h, move_in_ym ym, kind
+      FROM ipju_plan WHERE region_code IS NOT NULL AND move_in_ym BETWEEN to_char(now() AT TIME ZONE 'Asia/Seoul', 'YYYYMM')
+       AND to_char((now() AT TIME ZONE 'Asia/Seoul') + interval '23 months', 'YYYYMM') ORDER BY move_in_ym, households DESC""")],
+    'out': [[r['rc'], r['nm'], int(r['h']), int(r['k']), r['d'], r['lat'], r['lng']] for r in select(db, """SELECT * FROM (
+      SELECT region_code rc, zone_nm nm, existing_hh h, lat::float lat, lng::float lng,
+        CASE WHEN stage_no = 6 AND migration_ymd >= current_date - interval '12 months' THEN 0
+             WHEN stage_no = 6 AND migration_ymd IS NULL AND mgmt_ymd >= current_date - interval '24 months' THEN 1
+             WHEN stage_no = 5 THEN 2 END k,
+        to_char(CASE WHEN stage_no = 5 THEN impl_ymd ELSE coalesce(migration_ymd, mgmt_ymd) END, 'YYYYMM') d
+      FROM redev_zone WHERE src IN ('seoul', 'gg') AND region_code IS NOT NULL AND existing_hh >= 50 AND coalesce(biz_type, '') NOT LIKE '도시정비형%') t
+      WHERE k IS NOT NULL ORDER BY k, d DESC NULLS LAST, h DESC""")]}
 # since = 지금 단계에 들어간 날(단계별 날짜 열). old_built = 기존 주택 준공연도(경기만)
 out['v2_redev'] = select(db, """SELECT src, region_code rc, umd_name umd, zone_nm, biz_type, stage, stage_no, old_built, lat::float lat, lng::float lng,
   (CASE stage_no WHEN 1 THEN zone_ymd WHEN 2 THEN committee_ymd WHEN 3 THEN assoc_ymd WHEN 4 THEN assoc_ymd WHEN 5 THEN impl_ymd

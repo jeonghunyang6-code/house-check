@@ -285,6 +285,12 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .wv.ax { height: 18px; font-size: 12px; color: var(--ink-3); } .wv.ax .tk span { position: absolute; top: 0; white-space: nowrap; }
 .wv.sp { height: 34px; } .wv.sp .tk { border-bottom: 1px solid var(--line); } .wv.sp .tk i { top: auto; bottom: 0; right: auto; width: 5px; border-radius: 2px 2px 0 0; }
 .wvp { position: relative; margin-top: 6px; } .wvg { position: absolute; inset: 18px 64px 0 calc(var(--wn) + 8px); pointer-events: none; } .wvg u { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.mv { display: grid; gap: 0; } .mvr { font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 0; text-align: left; display: grid; grid-template-columns: var(--mn, 52px) 1fr 14px; gap: 8px; align-items: center; width: 100%; cursor: pointer; font-size: 14px; } .mv > :first-child { border-top: 0; }
+.mvr > b { white-space: nowrap; } .mvr .bs { display: grid; gap: 3px; } .mvr .b1 { display: flex; align-items: center; gap: 0; font-size: 13px; line-height: 17px; } .mvr .b1 i { height: 12px; min-width: 0; flex: none; } .mvr .b1 i:first-child { border-radius: 3px 0 0 3px; } .mvr .b1 span { padding-left: 6px; white-space: nowrap; font-weight: 600; }
+.mvr .ar { color: var(--ink-3); font-size: 11px; transition: transform .15s; } .mvr[aria-expanded="true"] .ar { transform: rotate(90deg); }
+.mvi { background: var(--c1); } .mvo { background: var(--c2); } .mvs { background: repeating-linear-gradient(135deg, var(--c2) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--c2); }
+.mvl { display: grid; gap: 5px; padding: 0 0 11px; font-size: 13px; } .mvl p { margin: 0; display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; } .mvl p > :last-child { white-space: nowrap; } .mvl p > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mvk { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); } .mvk i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .wvh { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; } .wvh span { font-weight: 400; font-size: 12px; color: var(--ink-3); }
 /* 매매·전세 방향(2026-12-25) */
 #dirBox { margin-top: 14px; } #dirBox:not([open]) .dirw { display: none; } .dirw { font-weight: 400; font-size: 12px; margin-left: 4px; } .dirs { max-height: 300px; overflow-y: auto; overscroll-behavior: auto; }
@@ -493,6 +499,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <p class="src" id="flSrc"></p></div>
         <details class="more-f" id="wvBox" hidden><summary id="wvSum"></summary><div class="body" id="wvBody" style="gap:14px"></div></details>
         <details class="more-f" id="dirBox" hidden><summary id="dirSum"></summary><div class="body" id="dirBody" style="gap:10px"></div></details>
+        <details class="more-f" id="mvBox" hidden><summary id="mvSum"></summary><div class="body" id="mvBody" style="gap:14px"></div></details>
         </div>
       </div>
       <p class="fontchk" id="fontChk"></p>
@@ -2208,6 +2215,9 @@ function factsHtml(seq) {
   if (inf[17] && inf[20] != null) out.push(row('공원', `<b>${inf[17]} ${inf[20].toLocaleString()}m</b>${inf[18] ? ` · ${inf[18]}` : ''}${inf[19] ? ` ${inf[19] >= 10000 ? (inf[19] / 10000).toFixed(1) + '만' : inf[19].toLocaleString()}㎡` : ''}`));
   const z = (D.v2_lz || {})[seq], me = cxName(seq).replace(/\s/g, ''), ip = ((z && (D.v2_ipz || {})[z]) || []).filter(x => x[0].replace(/\s/g, '') !== me);
   out.push(row('6개월 입주', ip.length ? `<b>${ip.reduce((a, x) => a + x[1], 0).toLocaleString()}세대</b> · ${ip.slice(0, 2).map(x => x[0]).join(', ')}${ip.length > 2 ? ` 외 ${ip.length - 2}곳` : ''}` : '<span class="muted">없음</span>'));   // 같은 생활권 입주 예정. 입주장엔 전세가 눌림 📖 p.153~154, 6개월 🔧
+  // 주변 이주(S7 📺 2026-12-20, 2026-12-26 시안): 직선 3km 🔧 안 재건축·재개발의 기존 세대. 이주 중(최근 1년 시작) + 곧(관리처분 인가 2년 안)
+  const mvn = la && D['v2_mv'] ? D['v2_mv'].out.filter(x => x[3] < 2 && x[5] && distM(la, lo, x[5], x[6]) <= 3000).sort((a, b) => b[2] - a[2]) : [];
+  if (la && D['v2_mv']) out.push(row('주변 이주', mvn.length ? `<b>${mvn.reduce((a, x) => a + x[2], 0).toLocaleString()}세대</b> · ${mvn.slice(0, 2).map(x => `${x[1]}(${x[3] ? '곧' : '이주 중'})`).join(', ')}${mvn.length > 2 ? ` 외 ${mvn.length - 2}곳` : ''}` : '<span class="muted">없음</span>', mvn.length ? '3km 안 재건축·재개발' : ''));
   // 같은 시군구 신도시·신규택지(D7 추가 공급 토지 📖 p.218~219). 공급 효과는 입주 때(📖 p.54~56)라 입주·착공 목표를 같이
   const NTS = { '입주': 'acc', '착공': 'good', '지구지정': 'warn', '발표': 'none' }, nt = (D.v2_newtown || []).filter(t => t[1].includes(rc));
   // 일정은 청약홈 입주자모집공고 입주 예정 월(v2_newtown_ps, 2026-11-10 교차 확인: 기사 일정이 틀린 곳이 있음). 공고가 없으면 기사 일정
@@ -3527,7 +3537,7 @@ function drawSigMine() {   // 2026-12-18: 시장국면 칸의 관심 지역 1년
     ks = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2); }
   const nm = (k) => /^Z/.test(k) ? (LZ[k] ? LZ[k][0].split('·')[0].replace(/(.)동$/, '$1') : null) : (WR.v && WR.v[k] ? rn(k).replace(/^.+시 /, '').replace(/(.)[구시]$/, '$1') : null);
   MK_OPTS = [['seoul', '서울'], ...ks.map(k => [k, nm(k)]).filter(x => x[1]).slice(0, 4)];
-  drawMkHero(); signals(); drawProm(ks); drawWv(ks); drawDir(ks);
+  drawMkHero(); signals(); drawProm(ks); drawWv(ks); drawDir(ks); drawMv(ks);
 }
 /* 공급 약속 이행(2026-12-25 사용자, 접어 둠): 위 = 올해 수도권 착공 실적/목표(KOSIS), 아래 = 관심 지역 시군구의 약속(collector/promises.py).
    첫 입주는 청약홈 공고(v2_newtown_ps)가 있으면 그 값. 약속 칸이 없는 신도시·택지(newtowns.py)는 단계만. 기한 판단은 오늘 날짜로 */
@@ -3595,6 +3605,37 @@ function drawWv(ks) {
     if ($('#wvMore')) $('#wvMore').onclick = () => { WVALL = true; draw(); };
   };
   draw(); $('#wvBox').hidden = false;
+}
+/* 입주·이주 물량(2026-12-26 사용자 '이주 물량 시안'). 📺 S7 송희구 2026-12-20: 입주만 보지 말고 멸실·이주도 내 생활권 안에서.
+   입주 = 앞으로 24개월, 이주 = 최근 1년 시작(이주 중) + 관리처분 인가 2년 안·이주 전(곧). 기존 세대수 기준, 기준 해는 🔧. 작가가 숫자 기준을 말하지 않아 판정은 안 하고 나란히만 */
+let MVO = null, MVALL = false;
+const MV_K = ['이주 중', '곧 이주', '그다음'];
+function drawMv(ks) {
+  const V = D['v2_mv']; if (!V) return;
+  const nm = (k) => rn(k).replace(/^.+시 (.+)구$/, '$1').replace(/^(..+)[구시군]$/, '$1'), lab = Object.fromEntries(MK_OPTS), n0 = (x) => x.toLocaleString(), ym = (d) => d ? `${d.slice(2, 4)}.${+d.slice(4)}월` : '';
+  const zn = MK_OPTS.filter(o => /^Z/.test(o[0])).map(o => o[1]), cnt = {}; [...watch].forEach(s => { const o = infoOf(s), rc = o[1] || (main(s) || {}).rc; if (rc && !zn.some(z => String(o[0] || '').startsWith(z))) cnt[rc] = (cnt[rc] || 0) + 1; });
+  const mine = [...new Set([...ks, ...Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])])].filter(k => k !== 'seoul').slice(0, 5);
+  const mk = (k) => { const z = /^Z/.test(k), I = V.in.filter(r => (z ? r[1] : r[0]) === k), O = z ? [] : V.out.filter(r => r[0] === k), sm = (a, i) => a.reduce((t, r) => t + r[i], 0), g = [0, 1, 2].map(j => O.filter(r => r[3] === j));
+    return { k, z, n: lab[k] || nm(k), I, O, i: sm(I, 3), a: sm(g[0], 2), b: sm(g[1], 2), c: sm(g[2], 2), nc: g[2].length }; };
+  const A = mine.map(mk), rest = [...(window.HC_MINE || [])].filter(k => !mine.includes(k)).map(mk).filter(r => r.a + r.b > r.i).sort((x, y) => (y.a + y.b - y.i) - (x.a + x.b - x.i));
+  if (!A.length && !rest.length) return;
+  const over = A.filter(r => r.a + r.b > r.i);
+  $('#mvSum').innerHTML = `<span>입주·이주 물량<span class="prt"> · ${over.length ? `${over.map(r => r.n).join('·')}는 이주가 더 많음` : '내 지역은 입주가 더 많음'}</span></span>`;
+  const draw = () => {
+    const show = MVALL ? rest : rest.slice(0, 3), mx = Math.max(1, ...[...A, ...show].flatMap(r => [r.i, r.a + r.b])), w = (x) => `calc((100% - 52px) * ${(x / mx).toFixed(4)})`;
+    const list = (r) => { const L = [...r.I.filter(x => x[3] >= 50).map(x => ['입주', x[2], `${n0(x[3])} · ${ym(x[4])}`, x[5] === '임대' ? ' (임대)' : '']), ...r.O.map(x => [MV_K[x[3]], x[1], `${n0(x[2])}${x[3] === 0 ? ` · ${ym(x[4])}~` : ''}`, ''])];
+      return `<div class="mvl">${L.map(x => `<p><span class="muted">${x[0]}</span><span>${escA(x[1])}${x[3]}</span><span class="num">${x[2]}</span></p>`).join('') || '<p style="display:block">2년 안 입주·이주 자료가 없어요.</p>'}${!r.z && /^41/.test(r.k) && r.O.length ? '<p class="muted" style="display:block">경기는 이주 시작일 자료가 없어요.</p>' : ''}</div>`; };
+    const row = (r) => `<div><button type="button" class="mvr" data-k="${r.k}" aria-expanded="${MVO === r.k}"><b>${r.n}</b><span class="bs">${r.i + r.a + r.b === 0 ? '<span class="muted" style="font-size:13px">2년 안 예정 없음</span>' : `<span class="b1"><i class="mvi" style="width:${w(r.i)}"></i><span>${r.i ? n0(r.i) : '0'}</span></span><span class="b1"><i class="mvo" style="width:${w(r.a)}"></i><i class="mvs" style="width:${w(r.b)}"></i><span>${n0(r.a + r.b)}</span></span>`}</span><span class="ar" aria-hidden="true">▶</span></button>${MVO === r.k ? list(r) : ''}</div>`;
+    const wn = Math.max(...[...A, ...show].map(r => [...r.n].length * 14 + 4), 44);
+    $('#mvBody').style.setProperty('--mn', wn + 'px');
+    $('#mvBody').innerHTML = `<div class="mvk"><span><i class="mvi"></i>입주</span><span><i class="mvo"></i>이주 중</span><span><i class="mvs"></i>곧 이주</span><span class="muted" style="margin-left:auto">세대</span></div>
+      ${A.length ? `<div><div class="wvh">내 지역, 앞으로 2년<span>누르면 단지 목록</span></div><div class="mv">${A.map(row).join('')}</div></div>` : ''}
+      ${rest.length ? `<div><div class="wvh">이주가 더 많은 다른 곳<span>차이 큰 순</span></div><div class="mv">${show.map(row).join('')}</div>${show.length < rest.length ? `<button type="button" class="more" id="mvMore">${rest.length - show.length}곳 더 보기</button>` : ''}</div>` : ''}
+      <p class="src" style="margin:0">이주 = 재건축·재개발로 비우는 기존 집</p>`;
+    $$('#mvBody .mvr').forEach(b => b.onclick = () => { const k = b.dataset.k; MVO = MVO === k ? null : k; draw(); const n = $(`#mvBody .mvr[data-k="${k}"]`); if (n) n.focus({ preventScroll: true }); });
+    if ($('#mvMore')) $('#mvMore').onclick = () => { MVALL = true; draw(); };
+  };
+  draw(); $('#mvBox').hidden = false;
 }
 /* 매매·전세 방향(2026-12-25 사용자: 리치고 대표 영상의 '매매·전세 방향' 그래프 → 그래프·표, 흐름 칸 대장 아래에 접어 둠).
    지역 = 가격 탭 관심권 40곳(HC_MINE, 2026-12-25 사용자 '점이 좀 많은데').
