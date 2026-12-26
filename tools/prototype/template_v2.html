@@ -464,7 +464,10 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .p-st dt { font-size: 14px; color: var(--ink-2); } .p-st dd { font-size: 26px; font-weight: 600; line-height: 1.35; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px !important; } .p-st small { display: block; font-size: 13px; color: var(--ink-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .p-tabs { display: flex; gap: 28px; margin-top: 28px; border-bottom: 1px solid var(--line); } .p-tabs button { font: inherit; background: none; border: 0; padding: 0; height: 44px; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; } .p-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
   .p-bd { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 56px; padding: 32px 0 40px; align-items: start; } .p-bd[hidden] { display: none; }
-  .pcv section:not([hidden]) ~ section { margin-top: 44px; } .pcv section[hidden] { display: none; }
+  /* 여러 줄 화면(p-ml): 줄(p-rw)마다 칸 폭을 중요도로 정하고(기본 2:1 · r11 반반 · r111 세 칸 · r1 전체), pEven() 이 같은 줄의 칸 끝을 주석까지 똑같이 맞춤 */
+  .p-bd.p-ml { display: block; } .p-bd.p-ml[hidden] { display: none; } .p-rw { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 56px; align-items: start; } .p-rw + .p-rw { margin-top: 48px; } .p-rw > * { min-width: 0; }
+  .p-rw.r11 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .p-rw.r111 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .p-rw.r1 { grid-template-columns: minmax(0, 1fr); }
+  .pcv section:not([hidden]) ~ section { margin-top: 44px; } .pcv .p-rw > section:not([hidden]) { margin-top: 0; } .pcv section[hidden] { display: none; }
   .pcv h2 { font-size: 18px; font-weight: 600; line-height: 28px; min-height: 36px; margin-bottom: 8px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; } .pcv h2 small { font-size: 13px; font-weight: 400; color: var(--ink-3); } .pcv h2 .seg { margin-left: auto; }
   .pcv .seg button { font-size: 14px; padding: 3px 12px; min-height: 30px; white-space: nowrap; }
   .p-t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .p-t th { font-size: 13px; font-weight: 400; color: var(--ink-3); text-align: left; height: 36px; padding: 0 8px; border-bottom: 1px solid var(--line); white-space: nowrap; } .p-t td { height: 45px; padding: 0 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -480,7 +483,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv .dfold > summary { pointer-events: none; list-style: none; padding: 0; min-height: 36px; } .pcv .dfold > summary::after { content: none !important; } .pcv .dfold > summary .fs { display: flex; align-items: baseline; gap: 8px; } .pcv .dfold > summary b { font-size: 18px; font-weight: 600; } .pcv .dfold > summary small { font-size: 13px; }
   .pcv .muted, .pcv .src, .pcv .fact .o, .pcv .proj .o, .pcv .legend { font-size: 13px !important; } .pcv svg.chart:not(.map) text { font-size: 13px !important; }
   .pcv .per, .pcv .per b { font-size: 14px; } .pcv .per th { font-size: 13px; font-weight: 400; } .pcv .per td { padding: 9px 4px; }
-  .pcv .fact { padding-block: 10px; } .pcv .nmap { height: 600px; border-radius: 8px; } .pcv .lmap { max-height: 600px; border-radius: 8px; }
+  .pcv .fact { padding-block: 10px; } .pcv .nmap { height: 680px; border-radius: 8px; } .pcv .lmap { height: 680px; max-height: none; border-radius: 8px; }
   .pcv #dDeals { display: none; } .pcv .xled { position: absolute; z-index: 6; width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; box-shadow: 0 8px 24px rgba(20, 35, 45, .14); } .pcv .xl a { font-size: 14px; }
   .pcv [hidden] { display: none !important; } .pcv .bfit { font-size: 15px; font-weight: 600; } .p-t .heart { color: var(--line); } .p-t tr:hover .heart { color: var(--ink-3); } .p-t .heart:hover, .p-t .heart:focus-visible { color: var(--bad) !important; }
   .pcv #askPasteBox, .pcv #visitBox { border: 0; padding: 0; margin: 0; } .pcv #askPasteBox > summary, .pcv #visitBox > summary { display: flex; align-items: center; justify-content: center; height: 44px; box-sizing: border-box; padding: 0; margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--ink); } .pcv #askPasteBox > summary::after, .pcv #visitBox > summary::after { content: none !important; }
@@ -492,9 +495,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv #dRaceSum { display: none; } .pcv .per td:first-child, .pcv .per th:first-child { padding-left: 0; } .pcv .per td:last-child, .pcv .per th:last-child { padding-right: 0; } .pcv .per tr[style] { background: none !important; } .pcv .per tr[style] b { color: var(--accent); }
   .pcv .cmp { font-size: 15px; margin: 0; } .pcv .cmp th { font-size: 14px; padding: 8px; text-align: right; } .pcv .cmp td { padding: 11px 8px; border-top: 0; border-bottom: 1px solid var(--line); text-align: right; } .pcv .cmp th:first-child, .pcv .cmp td:first-child { text-align: left; padding-left: 0; } .pcv .cmp th:last-child, .pcv .cmp td:last-child { padding-right: 0; }
   /* 시장·찾기·계획 */
-  .p-tabs button small { font-size: 13px; font-weight: 600; color: var(--accent); } .pcv .p-bad { color: var(--bad); } .pcv .p-warn { color: var(--warn); } .p-map { padding: 4px 16px 0; } .p-map svg { max-height: 480px; }
+  .p-tabs button small { font-size: 13px; font-weight: 600; color: var(--accent); } .pcv .p-bad { color: var(--bad); } .pcv .p-warn { color: var(--warn); } .p-map svg { max-height: 680px; } .p-map svg:not([style*="important"]) { height: 640px !important; }
   .pcv .msub { margin: 0; padding: 0; border: 0; } .pcv .msub > .row { margin-bottom: 4px; } .pcv details > summary { font-size: 14px; }
-  .pcv #flTop > div { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 32px !important; } .pcv #flTop .flCard .muted, .pcv #flTop .muted { font-size: 13px !important; } .pcv #flTop > div > div { padding: 12px 0 !important; gap: 14px !important; } .pcv #flTop > div > div > div > div:first-child, .pcv #flTop > div > div > div > div:nth-child(2) { font-size: 15px !important; }
+  .pcv #flTop > div { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0 20px !important; } .pcv #flTop .flCard .muted, .pcv #flTop .muted { font-size: 13px !important; } .pcv #flTop > div > div { padding: 12px 0 !important; gap: 14px !important; } .pcv #flTop > div > div > div > div:first-child, .pcv #flTop > div > div > div > div:nth-child(2) { font-size: 15px !important; }
   .pcv #wvBox, .pcv #dirBox, .pcv #mvBox, .pcv #blBox, .pcv #prBox { border: 0; padding: 0; margin: 0; } .pcv #wvBox > summary, .pcv #dirBox > summary, .pcv #mvBox > summary, .pcv #blBox > summary, .pcv #prBox > summary { pointer-events: none; list-style: none; padding: 0; font-size: 18px; font-weight: 600; color: var(--ink); min-height: 36px; } .pcv details:is(#wvBox, #dirBox, #mvBox, #blBox, #prBox):not(#pcA):not(#pcB) > summary::after { content: none !important; }
   .pcv .kpis { gap: 0; } .pcv .kpi { background: none; border: 0; border-radius: 0; padding: 8px 0; } .pcv .kpi .k, .pcv .kpi .d { font-size: 13px; } .pcv .kpi .v { font-size: 20px; }
   .pcv #polNew > details { display: none; } .pcv #polMore { height: 44px; margin-top: 16px; }
@@ -507,6 +510,16 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv #pStepList > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; } .pcv #pStepList > div:first-child { border-top: 1px solid var(--line); } .pcv #pStepList .stk { margin: 0; } .pcv #pStepList .stk > summary { display: none; } .pcv #pStepList .stk ul { margin: 0; padding: 0; font-size: 14px; line-height: 22px; word-break: keep-all; }
   .pcv #pStepList > div:not(:has(.stk)) > label { grid-column: 1 / -1; } .pcv #polCard { position: relative; } .pcv #polLegend { position: absolute; right: 0; top: 4px; margin: 0; }
   .pcv #polNew .pol { grid-template-columns: auto minmax(0, 1fr); gap: 0 32px; } .pcv #polNew .pol .pn { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+  .pcv #slFacts #dFacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 48px; margin: 0 !important; } .pcv #slFacts .fact { align-content: start; } .pcv #slFacts .fact:nth-child(-n+3) { border-top: 1px solid var(--line); } .pcv #slFacts .fact:last-child:nth-child(3n+1) { grid-column: 1 / -1; } .pcv #slFacts .fact:last-child:nth-child(3n+2) { grid-column: 2 / -1; }
+  .pcv #sigRb:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; } .pcv #sigRb > h2 { grid-column: 1 / -1; } .pcv #sigRbBody { gap: 28px !important; align-content: space-between; } .pcv #rentP > div { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }
+  .p-bd.p-solo { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
+  .p-rw.p-one { grid-template-columns: minmax(0, 1fr); row-gap: 44px; }
+  .p-rw:not(:has(> :not([hidden]))) { display: none; } .p-rw:not(:has(> :not([hidden]))) + .p-rw:has(> :not([hidden])) { margin-top: 48px; }
+  /* 단지마다 줄 수가 다른 칸: 한 줄 전체에 두 줄 격자 */
+  .pcv #pdDevL, .pcv #pdDevR .p-r, .pcv #slAuth #dAuth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; align-items: start; } .pcv #pdDevR .p-r.r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 40px; }
+  .pcv aside #pdJudge .p-r { grid-template-columns: minmax(0, 1fr); } .pcv aside #pdJudge .p-r li:nth-child(2) { border-top: 0; } .pcv #pdDevL .proj { align-self: stretch; } .pcv #pdDevL .proj:nth-child(-n+2) { border-top: 1px solid var(--line); } .pcv #pdDevR .p-r > li:nth-child(-n+2), .pcv #pdDevR .p-r.r4 > li:nth-child(-n+4) { border-top: 1px solid var(--line); } .pcv #slRace .src { margin-top: 12px; }
+  .pcv #slAuth #dAuth > .arow { align-self: stretch; } .pcv #slAuth #dAuth > details { order: 1; } .pcv #slAuth #dAuth > .arow:first-child { border-top: 0; }
+  .pcv #slRace .per tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; } .pcv #slRace .per tr { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); } .pcv #slRace .per tr:has(th) { display: none; } .pcv #slRace .per td { border: 0; }
   .pcv #bRule details { border-top: 0; } .p-sl { margin-left: auto; } .p-dt { display: inline-flex; gap: 4px; margin-right: 10px; vertical-align: 1px; } .p-dt i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); } .p-dt i.y { background: var(--accent); }
   .p-in input { font: inherit; letter-spacing: inherit; color: inherit; border: 0; border-bottom: 1px dashed var(--ink-3); background: none; padding: 0; min-width: 2ch; box-sizing: content-box; } .p-in input:focus { outline: 0; border-bottom: 1px solid var(--accent); }
   .p-t tr.sel .nmb { color: var(--accent); } .p-cd b { display: inline-block; width: 22px; } .p-sp button { display: flex; gap: 12px; } .p-wr { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -518,6 +531,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv .proj, .pcv .dvt, .pcv .dvn { font-size: 15px; } .pcv .proj { padding-block: 12px; } .pcv .dvn { background: none; padding: 0; margin-bottom: 16px; } .pcv .dvr { padding-block: 6px; }
 }
 @media (min-width: 1000px) and (max-width: 1359px) { .p-bd { grid-template-columns: minmax(0, 1fr) 312px; gap: 0 36px; } .p-t th, .p-t td { padding: 0 5px; } .p-t td, .p-r li { font-size: 14px; } .p-t .l2 { padding-left: 14px; } .p-t td > small { font-size: 12px; margin-left: 5px; } .pcv .per td, .pcv .per th { padding-inline: 3px; font-size: 13px; } .pcv .per td:first-child { white-space: normal; } }
+@media (min-width: 1000px) and (max-width: 1359px) { .p-rw { grid-template-columns: minmax(0, 1fr) 312px; gap: 0 36px; } }
+@media (min-width: 1000px) and (max-width: 1159px) { .p-rw:not(.r11):not(.r111):not(.r1) { grid-template-columns: minmax(0, 1fr); gap: 44px 0; } }
 @media (min-width: 1160px) and (max-width: 1300px) { #pwTab td > small { display: none; } }
 @media (min-width: 1000px) and (max-width: 1159px) { .p-bd { grid-template-columns: minmax(0, 1fr); } .p-bd > aside { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; } .p-bd > aside > section { margin-top: 0 !important; min-width: 0; } .p-st dd { font-size: 22px; } .p-st > div { padding-left: 16px; } }
 @media (min-width: 1000px) and (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pcv, :root:not([data-theme="dark"]) .tabbar, :root:not([data-theme="dark"]) .pcfind { --line: #e6eaed; } }   /* 시안의 옅은 선 */
@@ -531,16 +546,22 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="p-hd"><div><h1>시장</h1><p id="phSub"></p></div><div class="p-rt"><div class="seg" id="phReg" role="group" aria-label="지역" hidden></div></div></div>
       <dl class="p-st" id="phSt"></dl>
       <div class="p-tabs" id="phTabs" role="tablist"><button type="button" role="tab" data-v="p">가격</button><button type="button" role="tab" data-v="f">흐름</button><button type="button" role="tab" data-v="s">심리 · 거래</button><button type="button" role="tab" data-v="m">내 거래<small id="phNew"></small></button><button type="button" role="tab" data-v="g">정책</button></div>
-      <div class="p-bd" data-p="p"><div><section><h2><span id="phChT"></span> <small id="phChS"></small><span class="seg sm" id="phRng"><button type="button" data-v="m3">3개월</button><button type="button" data-v="y1">1년</button><button type="button" data-v="y3">3년</button></span></h2><div id="phCh"></div></section>
+      <div class="p-bd p-ml" data-p="p"><div class="p-rw"><section><h2><span id="phChT"></span> <small id="phChS"></small><span class="seg sm" id="phRng"><button type="button" data-v="m3">3개월</button><button type="button" data-v="y1">1년</button><button type="button" data-v="y3">3년</button></span></h2><div id="phCh"></div></section>
+          <section><h2><span id="phSigT"></span> <small id="phSigS"></small></h2><div id="phSig"></div></section></div>
+        <div class="p-rw r11"><section><h2>이번 주 가격 지도 <small id="phMapS"></small></h2><div class="p-map" id="slMkMap"></div></section>
           <section><h2>지역별 변동 <small id="phPerS"></small><span class="seg sm" id="phKind"><button type="button" data-v="t">매매</button><button type="button" data-v="j">전세</button></span></h2><div id="phPer"></div></section></div>
-        <aside><section><h2><span id="phSigT"></span> <small id="phSigS"></small></h2><div id="phSig"></div></section>
-          <section><h2>이번 주 가격 지도 <small id="phMapS"></small></h2><div class="p-map" id="slMkMap"></div></section>
+        <div class="p-rw r111"><section><h2><span id="phHiT"></span> <small>이번 주</small></h2><div id="phHi"></div></section>
           <section><h2><span id="phLowT"></span> <small>이번 주</small></h2><div id="phLow"></div></section>
-          <section id="phUpS"><h2>다가오는 일정</h2><div id="phUp"></div></section></aside></div>
-      <div class="p-bd" data-p="f" hidden><div><section id="slFl"></section><section id="slWv"></section></div><aside><section id="slDir"></section><section id="slMv"></section></aside></div>
-      <div class="p-bd" data-p="s" hidden><div><section id="slSup"></section><section id="slVol"></section><section id="slPb"></section></div><aside><section><h2>과열 신호 <small>수도권</small></h2><div id="phHot"></div></section><section><h2>대출 <small>전국</small></h2><div id="phLoan"></div></section><section id="slRb"></section></aside></div>
+          <section id="phUpS"><h2>다가오는 일정</h2><div id="phUp"></div></section></div></div>
+      <div class="p-bd p-ml" data-p="f" hidden><div class="p-rw r11"><section id="slFl"></section><section id="slDir"></section></div>
+        <div class="p-rw r11"><section id="slWv"></section><section id="slMv"></section></div></div>
+      <div class="p-bd p-ml" data-p="s" hidden><div class="p-rw"><section id="slSup"></section><div><section><h2>과열 신호 <small>수도권</small></h2><div id="phHot"></div></section><section><h2>대출 <small>전국</small></h2><div id="phLoan"></div></section></div></div>
+        <div class="p-rw r11"><section id="slVol"></section><section id="slPb"></section></div>
+        <div class="p-rw r1"><section id="slRb"></section></div></div>
       <div class="p-bd" data-p="m" hidden><div><section><h2>관심 단지 새 거래 <small id="phDlS"></small></h2><div id="phDl"></div></section></div><aside><section id="slToday"></section><section id="phBdS"><h2>내 예산대 거래 <small>최근 30일</small></h2><div id="phBd"></div></section><section id="phTopS"><h2>거래가 많은 관심 단지 <small>최근 30일</small></h2><div id="phTop"></div></section><section><h2>수도권 전체 <small>최근 등록</small></h2><div id="phAll"></div></section></aside></div>
-      <div class="p-bd" data-p="g" hidden><div><section id="slPol"></section><section id="phPnS"><h2>새 발표 후보 <small>뉴스에서 찾음 · 확인 전</small></h2><div id="slPnew"></div></section><section id="slBl"></section></div><aside><section id="phUp2S"><h2>예정 일정 <small id="phUp2N"></small></h2><div id="phUp2"></div></section><section id="slPr"></section></aside></div>
+      <div class="p-bd p-ml" data-p="g" hidden><div class="p-rw r11"><section id="slPol"></section><section id="phUp2S"><h2>예정 일정 <small id="phUp2N"></small></h2><div id="phUp2"></div></section></div>
+        <div class="p-rw r11"><section id="phPnS"><h2>새 발표 후보 <small>뉴스에서 찾음 · 확인 전</small></h2><div id="slPnew"></div></section><section id="slPr"></section></div>
+        <div class="p-rw r1"><section id="slBl"></section></div></div>
     </div>
     <div class="top wrap"><h1>지금 시장은</h1><span class="asof num" id="hAsof"></span></div>
     <div class="tab wrap">
@@ -804,11 +825,19 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <div class="p-tabs" id="pdTabs" role="tablist"><button type="button" role="tab" data-v="ask">호가 · 실거래</button><button type="button" role="tab" data-v="flow">시세 흐름</button><button type="button" role="tab" data-v="loc">입지</button><button type="button" role="tab" data-v="dev">개발 호재</button><button type="button" role="tab" data-v="chk">비교 · 점검</button></div>
       <div class="p-bd" data-p="ask"><div><section><h2>호가 매물 <small id="pdAskSub"></small><span class="seg sm" id="pdAskF"></span></h2><div id="pdAsk"></div></section><section id="pdJudgeS"><h2>가격 판단</h2><div id="pdJudge"></div></section></div>
         <aside><section id="pdDistS"><h2>호가 분포 <small id="pdDistSub"></small></h2><div id="pdDist"></div></section><section id="pdDealS"><h2>최근 실거래 <small id="pdDealSub"></small></h2><div id="pdDeal"></div></section><section id="pdFloorS"><h2>층별 가장 싼 호가</h2><div id="pdFloor"></div></section><section id="slPaste"></section></aside></div>
-      <div class="p-bd" data-p="flow" hidden><div><section id="slDeal"></section><section id="slJq"></section><section id="slTrendS"><h2>주마다 호가 흐름</h2><div id="slTrend"></div></section></div>
-        <aside><section id="pdRefS"><h2>기준 시세 근거</h2><div id="pdRef"></div></section><section id="pdJeonS"><h2>전세 <small>최근 새 계약</small></h2><div id="pdJeon"></div></section><section><h2>거래 목록 <small id="pdListSub"></small></h2><div id="pdList"></div></section></aside></div>
-      <div class="p-bd" data-p="loc" hidden><div><section id="slMap"></section></div><aside><section><h2>입지 사실표</h2><div id="slFacts"></div></section></aside></div>
-      <div class="p-bd" data-p="dev" hidden><div><section><h2>새 철도 시점</h2><div id="pdDevT"></div></section><section id="pdDevLS"><h2>노선별 자세히 <small id="pdDevN"></small></h2><div id="pdDevL"></div></section></div><aside><section id="slRm"></section><section id="pdDevR"></section></aside></div>
-      <div class="p-bd" data-p="chk" hidden><div><section id="slAuth"></section><section id="pdCmpS"><h2>다른 단지와 비교<label class="p-btn" style="margin-left:auto"><span id="pdCmpNm"></span> ▾<select id="pdCmpSel" aria-label="비교할 단지"></select></label></h2><div id="pdCmp"></div></section></div><aside><section id="slRival"></section><section id="slRace"></section></aside></div></div>
+      <div class="p-bd p-ml" data-p="flow" hidden><div class="p-rw"><section id="slDeal"></section><section id="pdRefS"><h2>기준 시세 근거</h2><div id="pdRef"></div></section></div>
+        <div class="p-rw"><section id="slJq"></section><div id="pdFlowR"><section id="pdJeonS"><h2>전세 <small>최근 새 계약</small></h2><div id="pdJeon"></div></section><section><h2>거래 목록 <small id="pdListSub"></small></h2><div id="pdList"></div><button type="button" class="p-all" id="pdListM" style="display:none"></button></section></div></div>
+        <div class="p-rw r1"><section id="slTrendS"><h2>주마다 호가 흐름</h2><div id="slTrend"></div></section></div></div>
+      <div class="p-bd p-ml" data-p="loc" hidden><div class="p-rw r1"><section id="slMap"></section></div>
+        <div class="p-rw r1"><section><h2>입지 사실표</h2><div id="slFacts"></div></section></div></div>
+      <div class="p-bd p-ml" data-p="dev" hidden><div class="p-rw r1"><section><h2>새 철도 시점</h2><div id="pdDevT"></div></section></div>
+        <div class="p-rw r1"><section id="pdDevLS"><h2>노선별 자세히 <small id="pdDevN"></small></h2><div id="pdDevL"></div></section></div>
+        <div class="p-rw r1"><section id="slRm"></section></div>
+        <div class="p-rw r1"><section id="pdDevR"></section></div></div>
+      <div class="p-bd p-ml" data-p="chk" hidden><div class="p-rw r1"><section id="slAuth"></section></div>
+        <div class="p-rw r1"><section id="pdCmpS"><h2>다른 단지와 비교<label class="p-btn" style="margin-left:auto"><span id="pdCmpNm"></span> ▾<select id="pdCmpSel" aria-label="비교할 단지"></select></label></h2><div id="pdCmp"></div></section></div>
+        <div class="p-rw r1"><section id="slRival"></section></div>
+        <div class="p-rw r1"><section id="slRace"></section></div></div></div>
     </div>
   </section>
 
@@ -1363,7 +1392,7 @@ function labelPt(k, g) {
 })();
 
 (function volume() { const draw = () => {
-  const big = PCV(), ms = D.monthly.slice(-24), svg = $('#volChart'), W = big ? 864 : 340, H = big ? 240 : 150, L = big ? 44 : 30, R = 4, T = 10, B = big ? 26 : 20;
+  const big = PCV(), ms = D.monthly.slice(-24), svg = $('#volChart'), W = big ? 612 : 340, H = big ? 260 : 150, L = big ? 44 : 30, R = 4, T = 10, B = big ? 26 : 20;
   svg.innerHTML = ''; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const max = Math.max(...ms.map(m => Math.max(m.n || 0, m.est || 0))) * 1.08;
   const bw = (W - L - R) / ms.length, y = (v) => T + (H - T - B) * (1 - v / max);
@@ -3299,7 +3328,7 @@ function drawAsks() {
   const dls = (DY[dSeq] || DEALS[dSeq] || []).filter(x => Math.abs(x[2] - ag) <= 1 && !x[5]).map(x => [weeks.indexOf((MO ? month(d2k(x[1])) : monday(d2k(x[1]))).getTime()), x]).filter(([i]) => i >= 0);
   const has = cols.filter(Boolean), tsvg = $('#askTrend'); tsvg.innerHTML = ''; $('#askTrendBox').hidden = !Object.keys(byW).length; $('#askTrendWrap').hidden = $('#askTrendBox').hidden;
   if (has.length) {
-    const BG = PCV(), [W, H, L, R, T, B] = BG ? [864, 300, 56, 4, 14, 48] : [340, 168, 37, 4, 10, 30], LY = BG ? 26 : 17, cw = (W - L - R) / NW, xs = (i) => L + cw * (i + 0.5);
+    const BG = PCV(), [W, H, L, R, T, B] = BG ? [1280, 300, 56, 4, 14, 48] : [340, 168, 37, 4, 10, 30], LY = BG ? 26 : 17, cw = (W - L - R) / NW, xs = (i) => L + cw * (i + 0.5);
     const refs = weeks.map((_, i) => refAt(i)), ps = has.flatMap(c => c.v).concat(refs.filter(Boolean), dls.map(([, x]) => x[4])), AX = niceAx(Math.min(...ps) * 0.995, Math.max(...ps) * 1.005), lo = AX.lo, hi = AX.hi; tsvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const y = (v) => T + (H - T - B) * (1 - (v - lo) / ((hi - lo) || 1)), cheap = (p, i) => refs[i] && p <= refs[i] * 0.95;   // 기준보다 5% 넘게 쌈 = 청록(목록 '급매'·실거래 점과 같은 규칙, 2026-11-15)
     const step = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(t => (hi - lo) / t <= 12) || 10000;   // 가격대 막대 한 칸(만원): 세로로 약 8~12칸(굵게)
@@ -3933,7 +3962,7 @@ function drawDir(ks) {
     const pc = (x) => `<span class="num ${x > 0 ? 'up' : x < 0 ? 'dn' : 'muted'}" style="font-weight:600">${sgn(x, 2)}</span>`;
     const pill = (r) => r.g === 'u' && r.j < 0 ? ['전세만 내림', 'warn'] : r.g === 'u' ? ['둘 다 오름', 'good'] : T[r.g];
     /* 그래프: 회색 점 = 관심권 지역, 색 점 = 표에 나온 지역(관심 지역은 4주 동안 온 길도). 이름은 겹치지 않는 자리에만 */
-    const w = 340, h = 190, pts = [...A, ...mine], xs = pts.map(r => r.s), ys = pts.map(r => r.j), x0 = Math.min(-0.5, ...xs) - 0.25, x1 = Math.max(0.5, ...xs) + 0.25, y0 = Math.min(-0.3, ...ys) - 0.15, y1 = Math.max(0.5, ...ys) + 0.15;
+    const w = PCV() ? 612 : 340, h = PCV() ? 250 : 190, pts = [...A, ...mine], xs = pts.map(r => r.s), ys = pts.map(r => r.j), x0 = Math.min(-0.5, ...xs) - 0.25, x1 = Math.max(0.5, ...xs) + 0.25, y0 = Math.min(-0.3, ...ys) - 0.15, y1 = Math.max(0.5, ...ys) + 0.15;
     const X = (v) => +((v - x0) / (x1 - x0) * w).toFixed(1), Y = (v) => +((y1 - v) / (y1 - y0) * h).toFixed(1), col = (r) => `var(--${T[r.g][1]})`;
     const top = show.slice(0, 8), boxes = top.map(r => [X(r.s) - 4, Y(r.j) - 4, X(r.s) + 4, Y(r.j) + 4]); boxes.push([0, 0, 76, 14], [w - 76, 0, w, 14], [0, h - 16, 70, h]);
     const names = top.map((r, i) => { const px = X(r.s), py = Y(r.j), tw = [...r.n].reduce((a, c) => a + (c === ' ' ? 3 : 12), 0);
@@ -4064,7 +4093,7 @@ const PSL = { slPick: '#askPick', slPaste: '#askPasteBox', slDeal: '#dDealCard',
   slWait: '#waitSeg', slResp: '#respForm', slStep: '#pStepList', slDate: '#pDates', slRg: '#aptRg', slMvW: '#mvWhen', slTree: '#mvTree', slTax: '#pTax', slFund: '#mvFund', slRd: '#mvRd' }, PHOME = {};
 const POPEN = new Set(['slWv', 'slDir', 'slMv', 'slBl', 'slPr']);   // PC 는 자리가 있어 펼쳐 두는 칸
 function pcPlace() {
-  const on = PCV(), o = store.get('v2-dfold', {}); if (!on) $$('#slStep .stk').forEach(d => { d.open = false; });   // PC 에서만 펼친 '챙길 것'
+  const on = PCV(), o = store.get('v2-dfold', {}); evOff(); if (!on) $$('#slStep .stk').forEach(d => { d.open = false; });   // PC 에서만 펼친 '챙길 것'
   Object.entries(PSL).forEach(([sl, q]) => { const e = $(q); if (!e) return;
     if (on && !PHOME[sl]) { PHOME[sl] = document.createComment(''); e.before(PHOME[sl]); $('#' + sl).prepend(e); if (e.classList.contains('dfold') || POPEN.has(sl)) e.open = true; }
     else if (!on && PHOME[sl]) { PHOME[sl].replaceWith(e); PHOME[sl] = null; if (e.classList.contains('dfold')) e.open = !!o[e.dataset.f]; else if (POPEN.has(sl)) e.open = false; } });
@@ -4133,33 +4162,39 @@ $('#pwAdd').addEventListener('click', () => $('#pcQ').focus());
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#pcFind')) shut(); }); }
 
 /* 상세 */
-let pdTab = 'ask', pdF = 'all', pdAll = false, pdAskSeq = null;
+let pdFit = 15, pdTab = 'ask', pdF = 'all', pdAll = false, pdAskSeq = null;
 function pcTab(v) { pdTab = v; $$('#pdTabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v)); $$('#pcD .p-bd').forEach(x => { x.hidden = x.dataset.p !== v; }); if (v === 'loc') { try { nmapFit(); } catch (_) {} } if (v === 'ask') pcAsks(); }
 $('#pdTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pcTab(b.dataset.v); });
-$('#pdSel').addEventListener('change', () => { dSeq = $('#pdSel').value; drawDaily(); });
+$('#pdSel').addEventListener('change', () => { pdListAll = false; dSeq = $('#pdSel').value; drawDaily(); });
 $('#pdOpen').addEventListener('click', () => { if (dSeq) openCx(dSeq); });
 $('#pdAskF').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pdF = b.dataset.v; pdAll = false; pcAsks(); } });
 $('#pdAsk').addEventListener('click', (e) => { if (e.target.closest('.p-all')) { pdAll = !pdAll; pcAsks(); } });
 $('#pdCmpSel').addEventListener('change', (e) => { store.set('v2-cmp', e.target.value); pcCmp(); });
 function pcCmp() { const L = dSeq ? cmpOthers(dSeq) : []; $('#pdCmpS').hidden = !L.length; if (!L.length) return; const k = store.get('v2-cmp', ''), c = L.includes(k) ? k : L[0];
-  $('#pdCmpSel').innerHTML = L.map(s => `<option value="${s}"${s === c ? ' selected' : ''}>${cxName(s)}</option>`).join(''); $('#pdCmpNm').textContent = cxName(c); $('#pdCmp').innerHTML = cmpHtml(dSeq, c); }
+  $('#pdCmpSel').innerHTML = L.map(s => `<option value="${s}"${s === c ? ' selected' : ''}>${cxName(s)}</option>`).join(''); $('#pdCmpNm').textContent = cxName(c); const t = document.createElement('div'); t.innerHTML = cmpHtml(dSeq, c); const R = [...t.querySelectorAll('tbody tr')].map(r => [...r.cells].map(x => x.innerHTML)), nm = [...t.querySelectorAll('thead th')].map(x => x.innerHTML);
+  $('#pdCmp').innerHTML = pTab([['단지'], ...R.map(r => [r[0], 'n'])], [1, 2].map(i => [[`<b>${nm[i]}</b>`, ...R.map(r => r[i].replace('<br>', ' · '))]])); }
 function pcAsks() {   // 호가 매물 표. 줄 수 = 오른쪽 칸 높이에 맞춤(접힌 나머지는 버튼)
   if (!dSeq) return; if (pdAskSeq !== dSeq + AREA) { pdAskSeq = dSeq + AREA; pdF = 'all'; pdAll = false; }
   const N = askNow(dSeq), { sale, jeon, ref, mark } = N, m = (x) => (mark.get(x) || [])[0], F = { all: sale, low: ref ? sale.filter(x => x.p <= ref * 0.95) : [], dn: sale.filter(x => m(x) === 'dn'), new: sale.filter(x => m(x) === 'new') };
   if (!F[pdF].length) pdF = 'all';
-  // 최근 실거래는 오른쪽 칸(시안). 매물이 아주 적으면(5개까지) 왼쪽이 비므로 표 아래로
-  if (sale.length <= 5) $('#pdJudgeS').before($('#pdDealS')); else $('#pdFloorS').before($('#pdDealS'));
   const chg = sale.some(x => mark.get(x));
   $('#pdAskSub').textContent = N.last ? `${sale.length}개 · ${pD(N.last)} 저장${jeon.length ? ` · 전세 ${jeon.length}개` : ''}` : '';
   $('#pdAskF').hidden = !sale.length; $('#pdAskF').innerHTML = [['all', '전체'], ['low', '급매선 아래'], ['dn', '내린 매물'], ['new', '신규']].filter(([k]) => k === 'all' || F[k].length).map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === pdF}">${t}${k === 'all' ? '' : ' ' + F[k].length}</button>`).join('');
-  if (!sale.length) { $('#pdAsk').innerHTML = `<p class="p-nt">${N.ag}㎡ 매매 호가 기록이 없어요. 네이버 부동산 단지 화면에서 ‘호가 저장’ 버튼을 누르거나, 오른쪽 ‘호가 넣기’에 붙여넣어 주세요.</p>`; return; }
+  $('#pdAsk').closest('.p-bd').classList.toggle('p-solo', !sale.length);   // 호가가 없으면 오른쪽에 놓을 것이 없어 한 칸으로
+  if (!sale.length) { $('#pdAsk').closest('section').after($('#pdDealS'), $('#pdJudgeS')); $('#pdAsk').innerHTML = `<p class="p-nt">${N.ag}㎡ 매매 호가 기록이 없어요. 네이버 부동산 단지 화면에서 ‘호가 저장’ 버튼을 누르거나, 아래 ‘호가 넣기’에 붙여넣어 주세요.</p>`; return; }
   const row = (x) => { const g = ref ? (x.p / ref - 1) * 100 : null, k = mark.get(x);
     return [[`<b>${x.dong ? escA(x.dong) + '동' : '–'}</b>`, x.fl ? `${escA(x.fl)}${x.tot ? '/' + x.tot : ''}층` : pNo, escA(x.dir || '') || pNo, x.conf ? (x.conf === '직접' ? '직접 기록' : escA(x.conf.slice(3))) : pNo, ...(chg ? [!k ? '' : k[0] === 'new' ? '신규' : `<span class="${k[0]}">${k[0] === 'dn' ? '▼' : '▲'} ${man(Math.abs(k[1]))}</span>`] : []), pGap(g), `<b>${eok(x.p)}</b>`]]; };
-  const L = F[pdF], side = $('#pcD .p-bd[data-p="ask"] > aside').offsetHeight, fit = innerWidth >= 1160 && side ? Math.max(15, Math.floor((side - 200 - ($('#pdJudgeS').hidden ? 0 : $('#pdJudgeS').offsetHeight + 44)) / 46)) : 18, n = pdAll || L.length <= fit + 3 ? L.length : fit;
+  const L = F[pdF];
   const br = (xs) => [...xs].sort((a, b) => a.p - b.p).slice(0, 4).map(x => `${x.dong ? escA(x.dong) + '동 ' : ''}${eok(x.p)}`).join(', ') + (xs.length > 4 ? ` 외 ${xs.length - 4}` : ''), cnt = [['내림', N.dn], ['올림', N.up], ['신규', N.fresh], ['빠짐', N.gone]].filter(x => x[1].length).map(([t, a]) => `${t} ${a.length}`).join(' · ');
-  $('#pdAsk').innerHTML = pTab([['동'], ['층'], ['향'], ['확인일'], ...(chg ? [['가격 변화']] : []), ['기준 대비', 'n'], ['호가', 'n']], L.slice(0, n).map(row))
-    + (n < L.length ? `<button type="button" class="p-all">나머지 ${L.length - n}개 보기</button>` : pdAll && L.length > fit + 3 ? '<button type="button" class="p-all">줄여 보기</button>' : '')
-    + (N.prevD ? `<p class="p-nt">지난 저장(${pD(N.prevD)})보다 ${cnt || '바뀐 것 없음'}${N.gone.length ? ` · 빠진 매물 ${br(N.gone)}` : ''}</p>` : '');
+  const put = (n, fit) => { $('#pdAsk').innerHTML = pTab([['동'], ['층'], ['향'], ['확인일'], ...(chg ? [['가격 변화']] : []), ['기준 대비', 'n'], ['호가', 'n']], L.slice(0, n).map(row))
+    + (n < L.length ? `<button type="button" class="p-all">나머지 ${L.length - n}개 보기</button>` : pdAll && L.length > fit ? '<button type="button" class="p-all">줄여 보기</button>' : '')
+    + (N.prevD ? `<p class="p-nt">지난 저장(${pD(N.prevD)})보다 ${cnt || '바뀐 것 없음'}${N.gone.length ? ` · 빠진 매물 ${br(N.gone)}` : ''}</p>` : ''); };
+  /* 가격 판단·최근 실거래를 왼쪽 표 아래에 둘지 오른쪽에 둘지: 네 가지 가운데 양쪽 끝이 가장 잘 맞는 것(되도록 오른쪽 = 호가 표가 길게). 표는 15줄 이상, 남는 만큼 더 보여 줌 */
+  const J = $('#pdJudgeS'), DL = $('#pdDealS'), sec = $('#pdAsk').closest('section');
+  if (innerWidth >= 1160 && sec.offsetHeight && pdF === 'all' && !pdAll) { evOff(); const T = sale.length, n0 = Math.min(T, 15); put(n0, n0); const h = (e) => e.offsetHeight ? e.offsetHeight + 44 : 0, base = h(sec), R0 = h($('#pdDistS')) + h($('#pdFloorS')) + h($('#slPaste')), hj = h(J), hd = h(DL);
+    const C = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([jl, dl]) => { const l = base + jl * hj + dl * hd, r = R0 + (1 - jl) * hj + (1 - dl) * hd, k = T > n0 + 3 ? Math.max(0, Math.min(T - n0, Math.round((r - l) / 46))) : 0; return { jl, dl, n: n0 + k, d: Math.abs(r - l - k * 46) }; }), m = Math.min(...C.map(x => x.d)), c = C.find(x => x.d <= Math.max(60, m)); pdFit = T <= c.n + 3 && T - c.n < 1 ? T : c.n;
+    if (c.dl) sec.after(DL); else $('#pdFloorS').before(DL); if (c.jl) sec.parentElement.append(J); else $('#pdDistS').after(J); }
+  const fit = innerWidth >= 1160 ? Math.max(pdFit, 5) : 18; put(pdAll || L.length <= fit ? L.length : fit, fit);
 }
 function pcDist(sale, ref) {   // 호가 분포: 가격대마다 매물 수. 기준 시세 +25% 넘는 값은 마지막 칸에
   const v = sale.map(x => x.p), lo0 = Math.min(...v, ref || Infinity), hi0 = Math.min(Math.max(...v, ref || 0), (ref || askMid(v)) * 1.25), st = [2500, 5000, 10000, 20000].find(s => Math.floor(hi0 / s) - Math.floor(lo0 / s) < 12) || 50000;
@@ -4205,7 +4240,7 @@ function pcDaily(V) {   // V = drawDaily 가 이미 계산한 값(단지·기준
   // 개발 호재
   const dv = devParts(seq); $('#pdDevT').innerHTML = dv.time; $('#pdDevLS').hidden = !dv.n; $('#pdDevN').textContent = `${dv.n}개`; $('#pdDevL').innerHTML = dv.list; 
   { const Z = dv.zone; $('#pdDevR').innerHTML = `<h2>주변 정비사업 <small>${Z.nm} ${Z.n}곳</small></h2>` + (Z.same.length ? pRows(Z.same.slice(0, 8).map(z => [`${escA(z.zone_nm)} <small>${z.biz_type || ''}${redevNote(z) ? ' · ' + redevNote(z) : ''}</small>`, `<b>${z.stage}</b>`])) + '<p class="p-nt">입주까지 = 서울 정비구역 단계별 중앙값 합 · 가장 큰 위험은 시간</p>' : `<p class="p-nt" style="margin:0 0 12px">${Z.umd || '같은 동'}에는 진행 중인 구역이 없어요.</p>`)
-      + (Z.st.length ? `<h2 style="margin-top:32px">단계별 <small>${Z.nm} 전체</small></h2>` + pRows(Z.st.map(([k, n]) => [k, `<b>${n}곳</b>`])) : ''); }
+      + (Z.st.length ? `<h2 style="margin-top:32px">단계별 <small>${Z.nm} 전체</small></h2>` + pRows(Z.st.map(([k, n]) => [k, `<b>${n}곳</b>`])).replace('p-r', 'p-r r4') : ''); }
   { const d = $('#dRace details'); if (d) { $('#dRace > table').hidden = $('summary', d).hidden = true; d.open = true; } }   // PC 는 자리가 있어 하락 레이스를 처음부터 전체로
   pcCmp();
   { const no = !['slAuth', 'slRival', 'slRace', 'pdCmpS'].some(k => !$('#' + k).hidden); $('#pdTabs [data-v="chk"]').hidden = no; pcTab(no && pdTab === 'chk' ? 'ask' : pdTab); }   // 기준 시세 없는 단지 = 점검할 것이 없음
@@ -4218,10 +4253,41 @@ const pPane = (root, v) => $$(root + ' > .p-bd').forEach(x => { x.hidden = x.dat
 const pcTb = () => { const t = store.get('v2-mtab', 'p'); return ['p', 'f', 's', 'm', 'g'].includes(t) ? t : 'p'; };
 let phAll = false, phDlAll = false, phSort = null;
 // 표 줄 수를 오른쪽 칸 끝에 맞춤: 다 그린 뒤 넘치는 줄만 숨기고 '나머지 보기'. 한 단으로 쌓이는 폭에선 16줄
+// 같은 줄의 칸 끝을 주석까지 똑같이: 짧은 칸의 줄 높이를 조금씩 늘림(한 줄에 최대 28px). 늘릴 줄이 없는 칸은 지도·그래프 자리를 키움. 손댄 값은 EV 에 적어 두고 그대로 되돌림(휴대폰 화면에 안 남게)
+let evT = 0; const EV = new Map(), EVP = ['padding-top', 'padding-bottom', 'height', 'box-sizing', 'margin-top', 'grid-column'];
+const evOff = () => { $$('.p-one').forEach(x => x.classList.remove('p-one')); EV.forEach((o, e) => EVP.forEach((p, i) => o[i][0] ? e.style.setProperty(p, ...o[i]) : e.style.removeProperty(p))); EV.clear(); };
+const evSet = (e, p, v) => { if (!EV.has(e)) EV.set(e, EVP.map(k => [e.style.getPropertyValue(k), e.style.getPropertyPriority(k)])); e.style.setProperty(p, v + (typeof v === 'number' ? 'px' : ''), 'important'); };
+const evEnd = (cell) => Math.max(-1e6, ...(cell.matches('section') ? [cell] : [...cell.children]).filter(x => x.offsetHeight).map(x => x.getBoundingClientRect().bottom));
+const EVQ = '.p-r > li, .p-t tbody > tr, .per tr:not(:has(th)), .cmp tbody > tr, .fact, .arow, .pol, .proj, .flCard, .bar2, .prr, #pStepList > div';
+let pdListAll = false;
+$('#pdListM').addEventListener('click', () => { pdListAll = !pdListAll; pEven(); });
+function pdListFit() {   // 시세 흐름 → 거래 목록: 왼쪽 매매·전세 그래프 끝에 맞는 만큼만(2건 이상), 나머지는 버튼
+  const L = [...$$('#pdList .p-r > li')], b = $('#pdListM'), nt = $('#pdList .p-nt'), put = (n) => { L.forEach((x, i) => { x.style.display = i < n ? '' : 'none'; }); if (nt && L.length) nt.style.display = n < L.length ? 'none' : ''; const t = n < L.length ? `나머지 ${L.length - n}건 보기` : '줄여 보기'; if (b.textContent !== t) b.textContent = t; b.style.display = n < L.length || pdListAll ? '' : 'none'; };
+  const jq = $('#slJq'), keep = pdListAll; if (!L.length) { b.style.display = 'none'; return; } pdListAll = false; put(L.length); const end = jq.offsetHeight ? jq.getBoundingClientRect().bottom : 1e6; let n = L.length;
+  while (n > 2 && evEnd($('#pdFlowR')) > end + 90) put(--n);
+  const cut = n < L.length; pdListAll = keep && cut; if (pdListAll) put(L.length); }
+function pEven() {
+  evOff(); if (!PCV()) return; const bd = [...document.querySelectorAll('.tab-page:not([hidden]) .pcv .p-bd')].find(x => !x.hidden); if (!bd) return;
+  if (bd.dataset.p === 'flow') pdListFit();
+  (bd.classList.contains('p-ml') ? [...bd.querySelectorAll(':scope > .p-rw')] : [bd]).forEach(rw => {
+    const C = [...rw.children].filter(x => x.offsetHeight); if (C.length === 1) evSet(C[0], 'grid-column', '1 / -1');   // 옆 칸에 자료가 없으면 남은 칸이 줄 전체
+    if (C.length < 2 || getComputedStyle(rw).gridTemplateColumns.split(' ').length < 2) return;
+    const to = Math.max(...C.map(evEnd)), left = (cell) => to - evEnd(cell);
+    const rowsOf = (cell) => { const rows = {}; [...cell.querySelectorAll(EVQ)].filter(x => x.checkVisibility() && x.offsetHeight && !x.parentElement.closest(EVQ)).forEach(e => { const k = Math.round(e.getBoundingClientRect().top); (rows[k] = rows[k] || []).push(e); }); return Object.values(rows); };   // 나란히 놓인 줄(두세 칸 격자)은 한 줄로 셈
+    const big = (cell) => [...cell.querySelectorAll('svg')].filter(x => x.checkVisibility() && x.getBoundingClientRect().height > 150).pop(), note = (cell) => [...cell.querySelectorAll('.src, .p-nt')].filter(x => x.checkVisibility() && x.offsetHeight).pop();
+    // 자료가 적어 끝을 맞출 수 없는 줄은 나란히 두지 않고 한 칸씩 폄('모두 보기'로 펼친 동안은 그대로)
+    if (rw !== bd && !(typeof phAll !== 'undefined' && phAll) && !pdListAll && C.some(c => left(c) > rowsOf(c).length * 28 + (big(c) ? 90 : 0) + (note(c) ? 30 : 0) + 2)) { rw.classList.add('p-one'); return; }
+    C.forEach(cell => { let d = left(cell); if (d < 0.5) return; const K = rowsOf(cell);
+      if (K.length) { const add = Math.min(28, d / K.length), S = K.flat().map(e => { if (e.tagName === 'TR') return [e.cells[0], e.getBoundingClientRect().height]; const s = getComputedStyle(e); return [e, parseFloat(s.paddingTop), parseFloat(s.paddingBottom)]; });
+        S.forEach(([e, x, y]) => { if (y == null) { evSet(e, 'box-sizing', 'border-box'); evSet(e, 'height', x + add); } else { evSet(e, 'padding-top', x + add / 2); evSet(e, 'padding-bottom', y + add / 2); } }); }
+      d = left(cell); if (d < 0.5) return; const G = big(cell); if (G && d <= 90) evSet(G, 'height', G.getBoundingClientRect().height + d);
+      d = left(cell); if (d < 0.5 || d > 30) return; const N = note(cell); if (N) evSet(N, 'margin-top', parseFloat(getComputedStyle(N).marginTop) + d); }); });
+}
+const pEvenSoon = () => { cancelAnimationFrame(evT); evT = requestAnimationFrame(pEven); };
 const p2col = (bd) => getComputedStyle(bd).gridTemplateColumns.split(' ').length > 1, pEnd = (el) => Math.max(0, ...[...el.children].filter(x => x.offsetHeight).map(x => x.getBoundingClientRect().bottom));
 function pFit(box, unit, all, rowH) {
   const tr = [...box.querySelectorAll('tbody tr')], bd = box.closest('.p-bd');
-  const n = p2col(bd) ? Math.max(8, tr.length - Math.round((pEnd(bd.firstElementChild) + 60 - pEnd(bd.lastElementChild)) / rowH)) : 16;
+  evOff(); const n = p2col(bd) ? Math.max(8, tr.length - Math.round((pEnd(bd.firstElementChild) + 60 - pEnd(bd.lastElementChild)) / rowH)) : 16;
   if (tr.length <= n + 2) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'p-all';
   if (all) b.textContent = '줄여 보기'; else { tr.slice(n).forEach(x => { x.hidden = true; }); b.textContent = `나머지 ${tr.length - n}${unit} 보기`; }
@@ -4268,7 +4334,7 @@ function pcHomeDraw() {
     // 지역별 변동: 수도권·서울은 늘 위, 그 아래 관심 단지가 있는 곳 → 관심권(1년 높은 순). 제목을 누르면 그 기간 순
     pOn('#phKind', k); const val = (o, p) => o ? (p ? o[p + k] : o[k]) : null, yv = (c) => wv[c]['y' + k] ?? -99, own = [...new Set([...watch].map(s => infoOf(s)[1] || (main(s) || {}).rc).filter(c => c && wv[c]))].sort((a, b) => yv(b) - yv(a)), rest = [...(window.HC_MINE || [])].filter(c => wv[c] && !own.includes(c)).sort((a, b) => yv(b) - yv(a));
     let L = [...own, ...rest]; if (phSort) L.sort((a, b) => { const x = val(wv[a], phSort.k.slice(1)), y = val(wv[b], phSort.k.slice(1)); return x == null ? 1 : y == null ? -1 : (x - y) * phSort.d; });
-    const cells = (o, tw) => PER.map(([, p, d]) => pNum(p ? val(o, p) : tw ?? val(o, ''), d)), n = 15, cut = !phAll && L.length > n + 2;
+    const cells = (o, tw) => PER.map(([, p, d]) => pNum(p ? val(o, p) : tw ?? val(o, ''), d)), n = 10, cut = !phAll && L.length > n + 2;
     $('#phPerS').textContent = W.date ? `${pD(W.date)} 주 기준` : '';
     $('#phPer').innerHTML = pTab([['지역'], ...PER.map(([t, p]) => [t, 'n', 'k' + p])], [[['<b>수도권</b>', ...cells(W.agg && W.agg.sudo, (tot['sudo_' + k] || {}).w)]], [['<b>서울</b>', ...cells(W.agg && W.agg.seoul, (tot['seoul_' + k] || {}).w)]], ...(cut ? L.slice(0, n) : L).map(c => [[snm(c) + (own.includes(c) ? '<small>관심 단지</small>' : ''), ...cells(wv[c])]])], phSort)
       + (cut ? `<button type="button" class="p-all">나머지 ${L.length - n}곳 보기</button>` : phAll ? '<button type="button" class="p-all">줄여 보기</button>' : '');
@@ -4276,7 +4342,8 @@ function pcHomeDraw() {
       $('#phSig').innerHTML = pRows([...X.rows.map(([n, v, on]) => [n, `<b class="${on ? (X.falling ? 'p-ok' : 'p-bad') : ''}">${v.replace('→', ' → ')}</b>`]), ...X.refs.map(([n, v]) => [`<span class="p-q">참고 · ${n}</span>`, `<span class="p-q">${v}</span>`])]) + `<p class="p-nt">${X.foot}</p>`; }
     const R = Object.keys(wv).filter(c => (window.HC_MINE || new Set()).has(c) && wv[c][k] != null).sort((a, b) => wv[a][k] - wv[b][k]).slice(0, 5);
     $('#phMapS').textContent = k === 'j' ? '전세' : '매매'; $('#phLowT').textContent = R.length && wv[R[0]][k] < 0 ? '많이 내린 곳' : '덜 오른 곳'; $('#phLow').innerHTML = pRows(R.map(c => [snm(c), pNum(wv[c][k], 2)]));
-    $('#phUpS').hidden = !UP.length; $('#phUp').innerHTML = up(UP.slice(0, 3));
+    { const U = Object.keys(wv).filter(c => (window.HC_MINE || new Set()).has(c) && wv[c][k] != null).sort((a, b) => wv[b][k] - wv[a][k]).slice(0, 5); $('#phHiT').textContent = U.length && wv[U[0]][k] > 0 ? '많이 오른 곳' : '덜 내린 곳'; $('#phHi').innerHTML = pRows(U.map(c => [snm(c), pNum(wv[c][k], 2)])); }
+    $('#phUpS').hidden = !UP.length; $('#phUp').innerHTML = up(UP.slice(0, 5));
   }
   if (tb === 's' && X) {
     $('#phHot').innerHTML = sr([['지금', X.hot.word || '–', X.hot.c], ['하위 지역 신고가', (X.hot.v ?? 0).toFixed(1) + '%', X.hot.vc], ...X.hot.rows]) + '<p class="p-nt">과열 = 하위 신고가 25%·상위 대비 0.6배 이상 🔧</p>';
@@ -4383,6 +4450,8 @@ $('#ppApt').addEventListener('click', (e) => { if (e.target.closest('.p-all')) {
 const pcAll = () => { pcHome(); pcFind(); pcPlan(); };
 PCQ.addEventListener('change', () => { pcPlace(); REDRAW.forEach(f => f()); drawWatch(); if (go.daily) drawDaily(); if (FLOW) drawFlowTab(); pcAll(); });
 PCR = true; pcPlace(); pcAll();
+$$('.pcv').forEach(e => new MutationObserver(pEvenSoon).observe(e, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] })); addEventListener('resize', pEvenSoon); pEvenSoon();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(pEvenSoon); new MutationObserver(pEvenSoon).observe($('#app'), { attributes: true, subtree: false }); $('#tabbar').addEventListener('click', pEvenSoon);
 REDRAW.push(() => drawMove());
 syncArea(); window.runBudget(); drawWatch(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawWhen(); drawTax(); drawApt();
 if (location.hash.startsWith('#ask=')) importAskHash(); else go((location.hash || '').slice(1) || store.get('v2-tab', 'home'));
