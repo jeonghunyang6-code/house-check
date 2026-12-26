@@ -57,5 +57,5 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
   }
   await b.close(); srv.close();
   if (bad.length) { console.error('화면 점검 실패 → 배포하지 않음\n' + bad.join('\n')); process.exit(1); }
-  console.log('화면 점검 통과(시장·찾기·관심·상세·계획, PC 관심·상세)');
+  console.log('화면 점검 통과(시장·찾기·관심·상세·계획, 휴대폰·PC)');
 })();

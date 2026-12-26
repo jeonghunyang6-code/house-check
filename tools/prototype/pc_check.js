@@ -1,11 +1,29 @@
 // 휴대폰·PC 두 화면의 숫자가 같은지 견줌(2026-12-26 '묶어서 만들기'): 계산은 한 벌인데 그리기가 둘이라, 한쪽만 고치면 여기서 걸린다.
-// 같은 페이지를 400px ↔ 1440px 로 바꿔 가며 상세(기준 시세·급매선·최저 호가·전세가율)와 관심(기준 시세·1년·최저 호가)을 읽음. 로그에 단지 이름을 적지 않는다(공개 저장소)
+// 같은 페이지를 400px ↔ 1440px 로 바꿔 가며 상세(기준 시세·급매선·최저 호가·전세가율)와 관심(기준 시세·1년·최저 호가), 시장(변동 표·신호·금리)·찾기(예산·후보)·계획(필요 현금·부족·조건·재산세)을 읽음. 로그에 단지 이름을 적지 않는다(공개 저장소)
 const PHONE = { width: 400, height: 900 }, PC = { width: 1440, height: 900 };
 const phoneDaily = () => { const t = document.querySelector('#dHead').innerText, g = (r) => (t.match(r) || [])[1] || null;
   return { '기준 시세': g(/기준 시세\s*([\d.,]+[억만])/), '급매선': g(/급매선\s*([\d.,]+[억만])/), '최저 호가': g(/호가 최저\s*([\d.,]+[억만])/), '전세가율': g(/전세가율 ([\d]+%)/), all: document.querySelector('#daily .tab').innerText }; };
 const pcDailyNow = () => Object.fromEntries([...document.querySelectorAll('#pdSt > div')].map(d => [d.querySelector('dt').innerText.trim(), d.querySelector('dd').innerText.trim()]));
 const phoneWatch = () => Object.fromEntries([...document.querySelectorAll('#wList .irow')].map(r => [r.querySelector('.open').dataset.s, { pr: (r.querySelector('.pr') || {}).innerText || '', low: ((r.innerText.match(/최저 호가 ([\d.,]+[억만])/)) || [])[1] || null, y1: ((r.innerText.match(/1년 ([+\-−][\d.]+%)/)) || [])[1] || null }]));
 const pcWatchNow = () => Object.fromEntries([...document.querySelectorAll('#pwTab tbody tr')].map(r => { const c = [...r.cells].map(x => x.innerText.trim()); return [r.querySelector('.nmb').dataset.s, { pr: c[1], y1: c[2], low: c[3] }]; }));
+
+// 시장·찾기·계획: [이름, 값] 순서쌍을 같은 이름으로 읽어 견줌
+const phoneRest = {
+  home: () => { const T = (s) => (document.querySelector(s) || {}).innerText || '', o = {}, g = T('#sigs');
+    o['1년 변동'] = (T('#headline').match(/[+\-][\d.]+%/) || [])[0]; o['전환 신호'] = (g.match(/(\d)\/3/) || [])[1]; o['주담대 금리'] = (g.match(/주담대 금리\s*([\d.]+%)/) || [])[1];
+    [...document.querySelectorAll('#perTab tr')].map(r => [...r.cells].map(c => c.innerText.trim())).filter(c => c.length === 5 && /^[+\-]?[\d.]+$/.test(c[4])).forEach(c => { o['변동 ' + c[0]] = c.slice(1).join(' '); }); return o; },
+  find: () => { const v = [...document.querySelectorAll('#bKpis .kpi .v')].map(e => e.innerText.trim()), o = { '볼 수 있는 집값': v[0], '받을 수 있는 주담대': v[1], '월 상환': v[2], '총 대출 이자': v[3], '부대비용': v[4], '후보 수': (document.querySelector('#cCount').innerText.match(/[\d,]+곳/) || [])[0] };
+    [...document.querySelectorAll('#cList .irow')].slice(0, 10).forEach((r, i) => { o['후보 ' + (i + 1)] = r.querySelector('.heart').dataset.s + ' ' + (r.querySelector('.pr').innerText.match(/[\d.]+억/) || [])[0]; }); return o; },
+  plan: () => { const X = (s) => document.querySelector(s).innerText.trim(), o = { '가진 돈': X('#pSeed'), '살 수 있는 집값': X('#pMax'), '움직일 때': (X('#pCondTab').match(/(\d+)곳이 조건/) || [, '0'])[1] };
+    [...document.querySelectorAll('#pWhenTab tr')].map(r => [...r.cells].map(c => c.innerText.trim())).filter(c => c.length === 4 && /억$/.test(c[1])).forEach((c, i) => { o['필요 현금 ' + (i + 1)] = c[1] + ' ' + (c[2] === '–' ? '살 수 있음' : c[2]); }); return o; } };
+const pcRest = {
+  home: () => { const k = [...document.querySelectorAll('#phSt > div')].map(d => [d.querySelector('dt').innerText, d.querySelector('dd').innerText.trim()]), f = (re) => (k.find(x => re.test(x[0])) || [])[1], o = { '1년 변동': f(/1년 변동/), '전환 신호': (f(/신호/) || '')[0], '주담대 금리': f(/금리/) };
+    [...document.querySelectorAll('#phPer tbody tr')].forEach(r => { const c = [...r.cells], n = c[0].cloneNode(true); n.querySelectorAll('small').forEach(e => e.remove()); o['변동 ' + n.textContent.trim()] = c.slice(2).map(x => x.innerText.replace('%', '').trim()).join(' '); }); return o; },
+  find: () => { const v = [...document.querySelectorAll('#pfSt dd')].map(e => e.innerText.trim()), o = { '볼 수 있는 집값': v[0], '받을 수 있는 주담대': v[1], '월 상환': v[2], '총 대출 이자': v[3], '부대비용': v[4], '후보 수': (document.querySelector('#pfN').innerText.match(/[\d,]+곳/) || [])[0] };
+    [...document.querySelectorAll('#pfTab tbody tr')].slice(0, 10).forEach((r, i) => { o['후보 ' + (i + 1)] = r.querySelector('.nmb').dataset.s + ' ' + (r.cells[r.cells.length - 2].innerText.match(/[\d.]+억/) || [])[0]; }); return o; },
+  plan: () => { const X = (s) => document.querySelector(s).innerText.trim(), o = { '가진 돈': X('#ppSeed'), '살 수 있는 집값': X('#ppMax'), '움직일 때': X('#ppGo').replace('곳', '') };
+    [...document.querySelectorAll('#ppTab tbody tr')].forEach((r, i) => { o['필요 현금 ' + (i + 1)] = r.cells[2].innerText.trim() + ' ' + r.cells[3].innerText.trim(); }); return o; } };
+const SUBS = { home: '#phTabs', find: null, plan: '#ppTabs' }, KO = { home: '시장', find: '찾기', plan: '계획' };
 
 // page: 자료까지 불러온 화면. max: 견줄 단지 수. 돌려주는 값: { bad: [문제], n: 견준 숫자 수, cx }
 module.exports = async (page, { max = 5, areas = ['84', '59'], wait = 60 } = {}) => {
@@ -33,6 +51,19 @@ module.exports = async (page, { max = 5, areas = ['84', '59'], wait = 60 } = {})
       await click('#pdTabs button[data-v="ask"]'); await size(PHONE);
       if ((await page.evaluate(phoneDaily)).all !== a.all) say(at + "PC 에 다녀온 뒤 휴대폰 화면이 달라짐");
     }
+  }
+  for (const T of ['home', 'find', 'plan']) {
+    await size(PHONE); await click(`#tabbar button[data-t="${T}"]`); await page.waitForTimeout(wait * 5);
+    const a = await page.evaluate(phoneRest[T]), t0 = await page.evaluate((s) => document.querySelector(`#${s} .tab`).innerText, T);
+    await size(PC); const b = await page.evaluate(pcRest[T]);
+    Object.keys(a).forEach(k => eq(`${KO[T]} ${/^(변동|후보 \d)/.test(k) ? k.split(' ')[0] + ' 줄' : k}`, a[k], b[k]));
+    for (const v of SUBS[T] ? await page.evaluate((s) => [...document.querySelectorAll(s + ' button')].filter(x => !x.hidden).map(x => x.dataset.v), SUBS[T]) : [null]) {
+      if (v) await click(`${SUBS[T]} button[data-v="${v}"]`); await page.waitForTimeout(wait);
+      const r = await page.evaluate(() => { const q = [...document.querySelectorAll('.tab-page:not([hidden]) .p-bd')].find(x => !x.hidden); return { len: q.innerText.trim().length, over: document.documentElement.scrollWidth - innerWidth, out: [...q.children].some(c => { const R = c.getBoundingClientRect(); return [...c.querySelectorAll('table, .p-r, .seg, svg')].some(e => { const k = e.getBoundingClientRect(); return k.width && k.right > R.right + 1.5; }); }), nan: /NaN|undefined|Infinity/.test(q.innerText) }; });
+      const at = `${KO[T]} ${v || ''} `; if (r.len < 20) say(at + '칸이 비어 있음'); if (r.over > 0 || r.out) say(at + '칸이 옆으로 넘침'); if (r.nan) say(at + '칸에 깨진 값');
+    }
+    if (SUBS[T]) await click(`${SUBS[T]} button`);
+    await size(PHONE); await page.waitForTimeout(wait * 2); if ((await page.evaluate((s) => document.querySelector(`#${s} .tab`).innerText, T)) !== t0) say(KO[T] + ' PC 에 다녀온 뒤 휴대폰 화면이 달라짐');
   }
   return { bad, n, cx };
 };
