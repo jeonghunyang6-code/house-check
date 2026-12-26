@@ -612,6 +612,52 @@ def run_hansight(db: Db, path: str = "han_osm.json.gz") -> int:
     return 0
 
 
+def run_gongsiview(db: Db) -> int:
+    """시험(DB 안 바꿈): 공시가격 파일의 호별 값에 한강 조망 차이가 있는지. 한강 물가 1.5km 안 단지만 묶어 로그로 낸다(공개 자료)."""
+    import base64
+    import csv
+    import gzip
+    import io
+    import json as J
+    import zipfile
+    from collections import defaultdict
+    from collector.datagokr_file import DownloadError, download
+    from jobs.gongsi import jibun_key, norm_jibun
+    want: dict[tuple[str, str], str] = {}
+    for c in select(db, "SELECT apt_seq, bjd_code, jibun FROM complexes WHERE han_bank_m < 1500 AND bjd_code IS NOT NULL"):
+        j = norm_jibun(c["jibun"])
+        if j:
+            want[(c["bjd_code"], j)] = c["apt_seq"]
+    try:
+        name, raw = download("3073746")
+    except DownloadError as e:   # 보안문자·403·429 도 여기 → 멈춤
+        print(f"  멈춤: {e}", file=sys.stderr)
+        return 2
+    print(f"  {name} {len(raw) / 1e6:.0f}MB, 찾는 단지 {len(want)}", flush=True)
+    z = zipfile.ZipFile(io.BytesIO(raw))
+    big = max(z.infolist(), key=lambda i: i.file_size)
+    rd = csv.reader(io.TextIOWrapper(z.open(big), encoding="utf-8-sig", newline=""))
+    head = next(rd)
+    print("  칸: " + ", ".join(head), flush=True)
+    ix = {h: i for i, h in enumerate(head)}
+    bj, bo, bu, sp, ar, pr = (ix[k] for k in ("법정동코드", "본번", "부번", "특수지코드", "전용면적", "공시가격"))
+    dg, ho = ix.get("동명"), ix.get("호명")
+    if dg is None or ho is None:
+        return 1
+    pre = {k[0] for k in want}
+    out = defaultdict(list)
+    for r in rd:
+        if r[bj] in pre and (r[sp] or "0") in ("0", "1"):
+            s = want.get(jibun_key(r[bj], r[bo], r[bu], r[sp] or "0"))
+            if s:
+                out[s].append([r[dg], r[ho], r[ar], int(r[pr]) // 10000])
+    print(f"  단지 {len(out)}, 호 {sum(map(len, out.values()))}")
+    b = base64.b64encode(gzip.compress(J.dumps(out, ensure_ascii=False, separators=(",", ":")).encode())).decode()
+    for i in range(0, len(b), 4000):
+        print("GV " + b[i:i + 4000])
+    return 0
+
+
 CLOSED = ("폐점", "예정")   # 이름에 이 말이 있으면 문을 닫았거나 아직 안 연 곳
 
 
@@ -648,7 +694,7 @@ def run_mart(db: Db, path: str | None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["stations", "schoolzone", "midzone", "elem", "academy", "hospital", "park", "mart", "access", "hanbank", "hanosm", "hansight"])
+    ap.add_argument("mode", choices=["stations", "schoolzone", "midzone", "elem", "academy", "hospital", "park", "mart", "access", "hanbank", "hanosm", "hansight", "gongsiview"])
     ap.add_argument("--dir", help="stations: 미리 받아 둔 st_<번호>.csv 폴더, access: <번호>.bin 역간거리 파일 폴더")
     ap.add_argument("--file", help="mart: 대형마트 TSV")
     ap.add_argument("--db", choices=["api", "psql"])
@@ -661,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
         rc = {"stations": lambda: run_stations(db, a.dir), "schoolzone": lambda: run_schoolzone(db),
               "midzone": lambda: run_midzone(db), "elem": lambda: run_elem(db),
               "academy": lambda: run_academy(db), "hospital": lambda: run_hospital(db), "park": lambda: run_park(db), "mart": lambda: run_mart(db, a.file),
-              "access": lambda: run_access(db, a.dir), "hanbank": lambda: run_hanbank(db), "hansight": lambda: run_hansight(db)}[a.mode]()
+              "access": lambda: run_access(db, a.dir), "hanbank": lambda: run_hanbank(db), "hansight": lambda: run_hansight(db), "gongsiview": lambda: run_gongsiview(db)}[a.mode]()
     except DbError as e:
         print(f"[infra] DB 오류: {e}", file=sys.stderr)
         rc = 1
