@@ -3,10 +3,12 @@
     python -m jobs.signal_alert --dir house-check          # 화면에서 읽고, 지난번 알린 것과 다르면 보냄
     python -m jobs.signal_alert --dir house-check --dry    # 글만 출력(지역 이름이 나오므로 Actions 에서는 쓰지 말 것)
 
-보는 것: 과열신호 · 주담대 금리(보통/부담/위험) · 전환 칸(서울 + 사용자가 고른 지역, 비공개 user_state 'v2-mkregs').
+보는 것: 과열신호 · 주담대 금리(보통/부담/위험) · 전환 칸(서울 + 사용자가 고른 지역, 비공개 user_state 'v2-mkregs')
+        · 하락 번짐(관심 지역이 오름 → 멈춤 → 내림, 2026-12-26 사용자 '꺾임 알림 만들기').
 판정은 화면(template_v2.html signals)에서 그대로 읽는다(tools/prototype/sig_read.js). 여기서는 다시 계산하지 않는다.
 - 단계(조용→주의→경고, 아직→조짐→반등 신호)나 칸(하락 전환↔반등 전환)이 바뀔 때만. 켜진 수만 바뀌면 안 보냄
 - 전환은 새 주간 자료(부동산원·KB)가 들어왔을 때만 비교: 급매 비중은 날마다 바뀌어 오르내릴 수 있다
+- 하락 번짐도 새 주가 왔을 때만. 멈춤은 오르다 멈출 때만(내리다 4주가 플러스가 되면 '내림이 끝남'), 멈춤 → 다시 오름은 안 보냄
 - 밤(22~07시)이라 못 보냈으면 기억을 고치지 않는다 → 다음 화면 갱신 때 다시
 - 로그에는 개수만 찍는다(지역 이름은 비공개)
 """
@@ -26,7 +28,7 @@ from pathlib import Path
 from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
 
-SEEN = "sig_seen"   # user_state: 마지막으로 알린 상태 {'hot': [단계, 값], 'rate': [...], 'turn': {지역: {turn, word, on, week}}}
+SEEN = "sig_seen"   # user_state: 마지막으로 알린 상태 {'hot': [단계, 값], 'rate': [...], 'turn': {지역: {turn, word, on, week}}, 'wave': {지역: [상태, 주]}}
 READER = Path(__file__).resolve().parents[1] / "tools" / "prototype" / "sig_read.js"
 RANK = {"조용": 0, "주의": 1, "경고": 2, "아직": 0, "조짐": 1, "반등 신호": 2}
 HOT = {"보통": 0, "주의": 1, "과열": 2}
@@ -75,7 +77,32 @@ def snapshot(sig: list[dict], old: dict | None) -> dict:
             new["turn"][k] = {x: s[x] for x in ("turn", "word", "on", "week")}
         elif prev:
             new["turn"][k] = prev
+    new["wave"] = wave_state(first.get("wave"), old.get("wave"))
     return new
+
+
+def wave_state(w: dict | None, was: dict | None) -> dict:
+    """지역 → [오름·멈춤·내림, 주]. 못 읽었거나 지난번보다 새 주가 아니면 지난 것 그대로. 관심에서 뺀 지역은 잊는다."""
+    was = was or {}
+    if not w or not w.get("rows"):
+        return was
+    return {r["key"]: was[r["key"]] if r["key"] in was and was[r["key"]][1] >= w["week"] else [r["st"], w["week"]] for r in w["rows"]}
+
+
+def wave_lines(w: dict | None, old: dict | None, new: dict) -> list[str]:
+    out = []
+    for r in (w or {}).get("rows") or []:
+        a, b = (old or {}).get(r["key"]), new.get(r["key"])
+        if not a or not b or a[0] == b[0] or b[0] != r["st"]:
+            continue
+        nm, g, k = html.escape(r["name"]), f"4주 {r['g']:+.2f}%", f"이번 주 {r['w']:+.2f}%"
+        if b[0] == "내림":
+            out.append(f"📉 <b>{nm} 집값이 내림으로 바뀜</b>\n    {g} · {k}\n    관심권 {w['of']}곳 중 {w['n']}곳이 내리는 중")
+        elif a[0] == "내림":
+            out.append(f"📈 <b>{nm} 내림이 끝남</b>\n    {g} · {k}")
+        elif b[0] == "멈춤":
+            out.append(f"⏸ <b>{nm} 상승이 멈춤</b> (아직 내림은 아님)\n    {k} · {g}")
+    return out
 
 
 def _day(d: str | None) -> str:
@@ -113,7 +140,7 @@ def lines(sig: list[dict], old: dict, new: dict) -> list[str]:
             up = b["turn"] == "반등 전환"
             mark = ("🔼" if RANK[b["word"]] > RANK[a["word"]] else "▫️") if up else _step(RANK, a["word"], b["word"])
             out.append(f"{mark} <b>{nm} {b['turn']}</b> {a['word']} → <b>{b['word']}</b> ({b['on']}/3)\n    {_rows(s)}")
-    return out
+    return out + wave_lines(sig[0].get("wave"), old.get("wave"), new["wave"])
 
 
 def start_text(sig: list[dict], new: dict) -> list[str]:
@@ -122,7 +149,8 @@ def start_text(sig: list[dict], new: dict) -> list[str]:
         out.append(f"· 과열신호 <b>{new['hot'][0]}</b> ({new['hot'][1]:.1f}%)")
     if new.get("rate"):
         out.append(f"· 주담대 금리 <b>{new['rate'][0]}</b> ({new['rate'][1]:.2f}%)")
-    return out + [f"· {html.escape(s['name'])} {t['turn']} <b>{t['word']}</b> ({t['on']}/3)" for s in sig if (t := new["turn"].get(s["key"]))]
+    out += [f"· {html.escape(s['name'])} {t['turn']} <b>{t['word']}</b> ({t['on']}/3)" for s in sig if (t := new["turn"].get(s["key"]))]
+    return out + [f"· {html.escape(r['name'])} 집값 <b>{r['st']}</b> (4주 {r['g']:+.2f}%)" for r in (sig[0].get("wave") or {}).get("rows") or []]
 
 
 def message(sig: list[dict], old: dict | None, new: dict, url: str = "") -> tuple[str | None, int]:
@@ -158,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
             print(text or "바뀐 것 없음")
             return 0
         got = T.send(db, text) if text else "none"
-        print(f"  신호 {len(sig) + 2}개 확인 · 바뀐 것 {n}개 · {got} ({datetime.now(T.KST):%H:%M} KST)")
+        print(f"  신호 {len(sig) + 2 + len(new['wave'])}개 확인 · 바뀐 것 {n}개 · {got} ({datetime.now(T.KST):%H:%M} KST)")
         if got in ("sent", "none") and new != old:
             db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(SEEN)}, {lit(json.dumps(new, ensure_ascii=False))}::jsonb) "
                      "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
