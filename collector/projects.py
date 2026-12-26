@@ -45,14 +45,16 @@ PROJECTS: tuple[Project, ...] = (
             ("41480", "41287", "41281", "11380", "11140", "11680", "41135", "41463", "41597"), "https://www.newspim.com/news/view/20260608000776",
             stations=('운정중앙', '킨텍스', '대곡', '연신내', '서울', '수서', '성남', '구성', '동탄'),
             more=("https://www.etoday.co.kr/news/view/2432820", "https://www.newsis.com/view/NISX20241227_0003012601"), checked=date(2026, 11, 10)),
-    Project("GTX-A 서울역~수서(삼성역)", "착공", None, "삼성역 철근 누락으로 무정차 통과 2027 상반기 검토(약 1년 지연, 2026-11)",
+    Project("GTX-A 서울역~수서(삼성역)", "착공", None, "삼성역 기둥 80개 보강(2026-12-21 결정) → 2027-05~06 삼성역에 서지 않고 전 구간 연결 예정, 삼성역 정차는 2028-10보다 늦어짐",
             ("사대문", "강남"), ("11140", "11680"), "https://www.newspim.com/news/view/20260608000776",
             stations=('삼성',),
-            more=("https://www.mt.co.kr/index.php/estate/2026/11/03/2026110310274951459", "https://www.hankyung.com/article/202611032921i"), checked=date(2026, 11, 10)),
-    Project("GTX-B 인천대입구~마석", "착공", None, "개통 목표 2030", ("여의도", "사대문"),
+            more=("https://www.mt.co.kr/index.php/estate/2026/11/03/2026110310274951459", "https://www.hankyung.com/article/202611032921i",
+                  "https://www.redaily.co.kr/news/articleView.html?idxno=18616", "https://www.khan.co.kr/article/202612212026015/"), checked=date(2026, 12, 26)),
+    Project("GTX-B 인천대입구~마석", "착공", None, "개통 목표 2031(당초 2030)", ("여의도", "사대문"),
             ("28185", "28200", "28237", "41192", "11530", "11560", "11170", "11140", "11230", "11260", "41360"), "https://v.daum.net/v/20250302060029026",
             stations=('인천대입구', '인천시청', '부평', '부천종합운동장', '신도림', '여의도', '용산', '서울', '청량리', '망우', '별내', '평내호평', '마석'),
-            more=("https://www.newsis.com/view/NISX20250401_0003122490", "https://news.ifm.kr/news/articleView.html?idxno=393383"), checked=date(2026, 11, 10)),
+            more=("https://www.newsis.com/view/NISX20250401_0003122490", "https://news.ifm.kr/news/articleView.html?idxno=393383",
+                  "https://www.fnnews.com/news/202612181616259746", "https://www.korearailroad.kr/news/articleView.html?idxno=232607"), checked=date(2026, 12, 26)),
     Project("GTX-C 덕정~수원", "착공", date(2026, 9, 15), "공사비 중재 뒤 공사 재개, 개통 목표 2031", ("강남",),
             ("41630", "41150", "11320", "11350", "11230", "11200", "11680", "11650", "41290", "41173", "41410", "41115", "41271"),
             "https://news.bizwatch.co.kr/article/real_estate/2026/09/14/0015",
@@ -77,13 +79,22 @@ PROJECTS: tuple[Project, ...] = (
             new_stations=(('길동생태공원', 37.53821, 127.15243), ('한영외고', 37.54813, 127.15722), ('고덕강일1지구', 37.56080, 127.17095)),
             more=("https://news.bizwatch.co.kr/article/real_estate/2023/01/03/0008", "https://www.khan.co.kr/article/202301031100001"), checked=date(2026, 11, 10)),
     # 2026-12-18 사용자 '호재 목록 고쳐줘': 개통 목표가 기사마다 달라 규칙대로 범위(한국경제 '2030년 이후' · 재경일보 '2027 기본계획, 2035 개통 목표')
-    Project("위례신사선", "확정", date(2026, 3, 10), "재정사업 전환 뒤 신속예타 통과, 기본계획 2027 수립 · 개통 목표 2030년 이후~2035(기사마다 다름)", ("강남",),
+    Project("위례신사선", "확정", date(2026, 3, 10), "재정사업 전환 뒤 신속예타 통과, 기본계획 2027 수립 · 개통 목표 2030~2035(기사마다 다름)", ("강남",),
             ("11710", "41131", "41450", "11680"), "https://www.mt.co.kr/policy/2026/02/13/2026021308445848671",
             # '위례중앙광장 → 가락시장 → 학여울 → 삼성 → 청담 → 신사(3호선)', 11개 역(dailian.co.kr/news/view/1002940). 나머지 새 역 이름·위치는 확인 못 함
             stations=('가락시장', '학여울', '삼성', '청담', '신사'),
             new_stations=(('위례중앙광장', 37.47300, 127.14185),),
             more=("https://www.newspim.com/news/view/20260310001052", "https://www.newsis.com/view/NISX20260310_0003542416",
                   "https://www.hankyung.com/article/2026031018921", "https://news.jkn.co.kr/post/1159211"), checked=date(2026, 12, 18)),
+    # 2026-12-26 추가(사용자 '고쳐서 올리기'). 12-18 민간투자사업심의위원회가 민간투자대상사업 지정·제3자 제안공고 의결(국토부 보도자료를 실은 기사들).
+    # 정부과천청사 → 양재시민의숲에서 압구정 / 문정 법조타운으로 갈라짐, 28.25km·정거장 16곳. 세부 노선·역은 실시협약 때 확정(과천시는 주암지구 역을 요구) → 끝 역과 갈라지는 역만 넣음.
+    # 법조타운 역 위치는 미정이라 서울동부지방법원 주소로 근사. 기사 원문은 이 환경에서 안 열려 검색 발췌로 확인
+    Project("위례과천선(정부과천청사~압구정·법조타운)", "확정", date(2026, 12, 18), "사업자 모집 의결, 우선협상대상자 2027 2분기 · 실시협약 2028 · 착공 목표 2029 · 역 위치 미정", ("강남",),
+            ("41290", "11650", "11680", "11710"), "https://www.hankyung.com/article/202612189548i",
+            stations=('정부과천청사', '양재시민의숲', '압구정'),
+            geo_stations=(('법조타운', '서울특별시 송파구 법원로 101'),),
+            more=("https://www.hkbs.co.kr/news/articleView.html?idxno=841835", "http://www.conslove.co.kr/news/articleView.html?idxno=90579",
+                  "https://www.khan.co.kr/article/202411071729001"), checked=date(2026, 12, 26)),
     # 2026-12-18 추가(사용자: 위례는 교통 개발도 봐야). 마천(5호선)~복정(8호선·수인분당) 본선 + 남위례(8호선) 지선, 5.4km·정거장 12곳 노면전차.
     # 업무지구 직결 아님(📖 p.68~70: 어디서 내리는지) → cbd 비움. 새 정거장 위치는 확인 못 함. 남위례역은 station 표에 없어 stations 에서 뺌
     Project("위례선 트램(마천~복정·남위례)", "착공", None, "공정 97%·시운전 중. 2026-12 개통 무산 → 2027-03 안전진단 뒤 상반기에 개통 일정 발표 예정", (),
