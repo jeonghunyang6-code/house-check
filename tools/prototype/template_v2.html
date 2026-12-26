@@ -3569,7 +3569,7 @@ function drawWv(ks) {
   draw(); $('#wvBox').hidden = false;
 }
 /* 입주·이주 물량(2026-12-26 사용자 '이주 물량 시안'). 📺 S7 송희구 2026-12-20: 입주만 보지 말고 멸실·이주도 내 생활권 안에서.
-   입주 = 앞으로 24개월, 이주 = 최근 1년 시작(이주 중) + 관리처분 인가 2년 안·이주 전(곧). 기존 세대수 기준, 기준 해는 🔧. 작가가 숫자 기준을 말하지 않아 판정은 안 하고 나란히만 */
+   입주 = 앞으로 24개월(파일이 담은 달까지), 이주 = 최근 1년 시작(이주 중) + 관리처분 인가 2년 안·이주 전(곧). 기존 세대수 기준, 기준 해는 🔧. 작가가 숫자 기준을 말하지 않아 판정은 안 하고 나란히만 */
 let MVO = null, MVALL = false;
 const MV_K = ['이주 중', '곧 이주', '그다음'];
 function drawMv(ks) {
@@ -3579,6 +3579,7 @@ function drawMv(ks) {
   const mine = [...new Set([...ks, ...Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])])].filter(k => k !== 'seoul').slice(0, 5);
   const mk = (k) => { const z = /^Z/.test(k), I = V.in.filter(r => (z ? r[1] : r[0]) === k), O = z ? [] : V.out.filter(r => r[0] === k), sm = (a, i) => a.reduce((t, r) => t + r[i], 0), g = [0, 1, 2].map(j => O.filter(r => r[3] === j));
     return { k, z, n: lab[k] || nm(k), I, O, i: sm(I, 3), a: sm(g[0], 2), b: sm(g[1], 2), c: sm(g[2], 2), nc: g[2].length }; };
+  const end = V.in.reduce((m, r) => r[4] > m ? r[4] : m, '');   // 부동산원 파일이 담은 마지막 달(반기 파일이라 24개월보다 짧을 수 있음)
   const A = mine.map(mk), rest = [...(window.HC_MINE || [])].filter(k => !mine.includes(k)).map(mk).filter(r => r.a + r.b > r.i).sort((x, y) => (y.a + y.b - y.i) - (x.a + x.b - x.i));
   if (!A.length && !rest.length) return;
   const over = A.filter(r => r.a + r.b > r.i);
@@ -3586,12 +3587,12 @@ function drawMv(ks) {
   const draw = () => {
     const show = MVALL ? rest : rest.slice(0, 3), mx = Math.max(1, ...[...A, ...show].flatMap(r => [r.i, r.a + r.b])), w = (x) => `calc((100% - 52px) * ${(x / mx).toFixed(4)})`;
     const list = (r) => { const L = [...r.I.filter(x => x[3] >= 50).map(x => ['입주', x[2], `${n0(x[3])} · ${ym(x[4])}`, x[5] === '임대' ? ' (임대)' : '']), ...r.O.map(x => [MV_K[x[3]], x[1], `${n0(x[2])}${x[3] === 0 ? ` · ${ym(x[4])}~` : ''}`, ''])];
-      return `<div class="mvl">${L.map(x => `<p><span class="muted">${x[0]}</span><span>${escA(x[1])}${x[3]}</span><span class="num">${x[2]}</span></p>`).join('') || '<p style="display:block">2년 안 입주·이주 자료가 없어요.</p>'}${!r.z && /^41/.test(r.k) && r.O.length ? '<p class="muted" style="display:block">경기는 이주 시작일 자료가 없어요.</p>' : ''}</div>`; };
-    const row = (r) => `<div><button type="button" class="mvr" data-k="${r.k}" aria-expanded="${MVO === r.k}"><b>${r.n}</b><span class="bs">${r.i + r.a + r.b === 0 ? '<span class="muted" style="font-size:13px">2년 안 예정 없음</span>' : `<span class="b1"><i class="mvi" style="width:${w(r.i)}"></i><span>${r.i ? n0(r.i) : '0'}</span></span><span class="b1"><i class="mvo" style="width:${w(r.a)}"></i><i class="mvs" style="width:${w(r.b)}"></i><span>${n0(r.a + r.b)}</span></span>`}</span><span class="ar" aria-hidden="true">▶</span></button>${MVO === r.k ? list(r) : ''}</div>`;
+      return `<div class="mvl">${L.map(x => `<p><span class="muted">${x[0]}</span><span>${escA(x[1])}${x[3]}</span><span class="num">${x[2]}</span></p>`).join('') || '<p style="display:block">입주·이주 자료가 없어요.</p>'}${!r.z && /^41/.test(r.k) && r.O.length ? '<p class="muted" style="display:block">경기는 이주 시작일 자료가 없어요.</p>' : ''}</div>`; };
+    const row = (r) => `<div><button type="button" class="mvr" data-k="${r.k}" aria-expanded="${MVO === r.k}"><b>${r.n}</b><span class="bs">${r.i + r.a + r.b === 0 ? '<span class="muted" style="font-size:13px">예정 없음</span>' : `<span class="b1"><i class="mvi" style="width:${w(r.i)}"></i><span>${r.i ? n0(r.i) : '0'}</span></span><span class="b1"><i class="mvo" style="width:${w(r.a)}"></i><i class="mvs" style="width:${w(r.b)}"></i><span>${n0(r.a + r.b)}</span></span>`}</span><span class="ar" aria-hidden="true">▶</span></button>${MVO === r.k ? list(r) : ''}</div>`;
     const wn = Math.max(...[...A, ...show].map(r => [...r.n].length * 14 + 4), 44);
     $('#mvBody').style.setProperty('--mn', wn + 'px');
-    $('#mvBody').innerHTML = `<div class="mvk"><span><i class="mvi"></i>입주</span><span><i class="mvo"></i>이주 중</span><span><i class="mvs"></i>곧 이주</span><span class="muted" style="margin-left:auto">세대</span></div>
-      ${A.length ? `<div><div class="wvh">내 지역, 앞으로 2년<span>누르면 단지 목록</span></div><div class="mv">${A.map(row).join('')}</div></div>` : ''}
+    $('#mvBody').innerHTML = `<div class="mvk"><span><i class="mvi"></i>입주${end ? `(~${ym(end)})` : ''}</span><span><i class="mvo"></i>이주 중</span><span><i class="mvs"></i>곧 이주</span><span class="muted" style="margin-left:auto">세대</span></div>
+      ${A.length ? `<div><div class="wvh">내 지역<span>누르면 단지 목록</span></div><div class="mv">${A.map(row).join('')}</div></div>` : ''}
       ${rest.length ? `<div><div class="wvh">이주가 더 많은 다른 곳<span>차이 큰 순</span></div><div class="mv">${show.map(row).join('')}</div>${show.length < rest.length ? `<button type="button" class="more" id="mvMore">${rest.length - show.length}곳 더 보기</button>` : ''}</div>` : ''}
       <p class="src" style="margin:0">이주 = 재건축·재개발로 비우는 기존 집</p>`;
     $$('#mvBody .mvr').forEach(b => b.onclick = () => { const k = b.dataset.k; MVO = MVO === k ? null : k; draw(); const n = $(`#mvBody .mvr[data-k="${k}"]`); if (n) n.focus({ preventScroll: true }); });
