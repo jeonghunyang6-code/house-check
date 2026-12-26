@@ -61,7 +61,7 @@ def complex_prices(db: Db, hist_dir: str | None) -> dict[str, dict[str, float]]:
 
 
 def run(db: Db, hist_dir: str | None) -> int:
-    cx = select(db, "SELECT apt_seq, region_code, lat, lng, adm_cd, station_name, station_m FROM complexes WHERE lat IS NOT NULL")
+    cx = select(db, "SELECT apt_seq, region_code, lat, lng, adm_cd, station_name, station_m, lifezone_id FROM complexes WHERE lat IS NOT NULL")
     stations = lz.station_keys(select(db, "SELECT name, lines, lat, lng FROM station"))
     side = {r["adm_cd"]: r["han_side"] for r in select(db, "SELECT adm_cd, han_side FROM adm_dong")}
     adm_nm = {r["adm_cd"]: r["adm_nm"] for r in select(db, "SELECT adm_cd, adm_nm FROM adm_dong")}
@@ -95,7 +95,7 @@ def run(db: Db, hist_dir: str | None) -> int:
     for u, r in groups.items():
         by_root[r].append(u)
     n = {u: units[u]["n"] for u in units}
-    zid = {r: f"Z{i:04d}" for i, r in enumerate(sorted(by_root, key=lambda r: (-sum(n[u] for u in by_root[r]), r)), 1)}
+    zid = lz.keep_ids({k: groups[u] for k, u in unit.items()}, {c["apt_seq"]: c["lifezone_id"] for c in cx})   # 번호는 되도록 그대로(고른 지역·분양 공고가 번호로 이어짐)
     zones = [(zid[r], lz.zone_name(us, n, adm_nm), us) for r, us in by_root.items()]
 
     zone_of = {k: zid[groups[u]] for k, u in unit.items()}
