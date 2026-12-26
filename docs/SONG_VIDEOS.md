@@ -3,7 +3,7 @@
 클라우드에서는 유튜브가 로봇 확인으로 막아서 사용자 PC 의 house-check 폴더에서 한다(2026-12-13 에 이 방식으로 끝까지 됨). 사용자는 개발자가 아니니 보고는 짧은 한국어로.
 
 1. `git status --short` 로 저장 안 한 변경이 있는지 본다. 있으면 지우거나 덮지 말고 멈춰서 알린다. 없으면 `git fetch origin claude/inspiring-bell-73ixlm` 뒤 거기서 새 브랜치 `claude/song-videos-<오늘 월일>`(이미 있으면 뒤에 -2).
-2. CLAUDE.md, docs/HANDOFF.md 의 '송희구 새 영상' 항목, docs/insights/viewpoints.md 전체를 읽고 어디까지 했는지 확인한다. 2026-12-26 기준 마지막 = 2026-12-12 영상. 아직 합치지 않은 `claude/song-videos-*` 브랜치에 더 최근 기록이 있으면 그 뒤부터 하고, 새 브랜치도 그 브랜치에서 만든다.
+2. CLAUDE.md, docs/HANDOFF.md 의 '송희구 새 영상' 항목, docs/insights/viewpoints.md 전체를 읽고 어디까지 했는지 확인한다. 2026-12-26 기준 마지막 = 2026-12-25 영상(HANDOFF 기록이 더 최근이면 그것). 아직 합치지 않은 `claude/song-videos-*` 브랜치에 더 최근 기록이 있으면 그 뒤부터 하고, 새 브랜치도 그 브랜치에서 만든다.
 3. 받기: `.venv/Scripts/python.exe -m pip install -q -U -r tools/insight_crawler/requirements.txt` → `PYTHONUTF8=1 .venv/Scripts/python.exe -m tools.insight_crawler.crawl --limit 20`. `.venv` 가 없으면 `py -3.13 -m venv .venv`(기본 파이썬 3.8 에는 최신 yt-dlp 가 안 깔림).
    **로봇 확인(Sign in to confirm)·403·429 가 나오면 바로 멈추고 알린다.** 쿠키·브라우저 위장·IP 변경은 하지 않는다.
 4. 마지막 기록 뒤에 올라온 영상을 자막 있음 / 회원 전용 / 자막 없음으로 나눠 적고, 자막 있는 것은 처음부터 끝까지 읽는다. 새 영상이 없으면 아무것도 바꾸지 말고 "새 영상 없음"으로 끝낸다.
