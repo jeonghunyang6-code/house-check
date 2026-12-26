@@ -1,0 +1,52 @@
+(() => { const $ = (q, r = document) => r.querySelector(q), mk = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+const pn = (t, s, ...k) => { const e = mk('section', 'pn'); if (t) e.append(mk('h3', '', t + (s ? ` <small>${s}</small>` : ''))); k.filter(Boolean).forEach(x => e.append(x)); return e; };
+const gr = (c, ...k) => { const e = mk('div', 'gr ' + c); e.append(...k); return e; }, app = $('#app');
+const T = [['home', '시장'], ['find', '찾기'], ['watch', '관심'], ['daily', '상세'], ['plan', '계획']], cur = window.PCT;
+app.prepend(mk('header', 'pbar', `<div><span class="logo">house-check</span><nav>${T.map(([k, n]) => `<button class="${k === cur ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="r"><span>${$('#hAsof').textContent}</span>${cur === 'home' ? '' : '<span class="seg sm"><button aria-pressed="false">84㎡</button><button aria-pressed="true">59㎡</button></span>'}</span></div>`));
+if (cur === 'daily') {
+  const tab = $('#daily > .tab'), seqs = [...$('#dSel').options].map(o => o.value).filter((v, i, a) => a.indexOf(v) === i), pg = mk('div', 'pg pcd'), M = mk('main');
+  const A = JSON.parse(localStorage.getItem('v2-naver') || '{}');
+  const rows = seqs.map(s => { const ref = askRef(s); return `<button class="${s === dSeq ? 'on' : ''}"><span>${cxName(s)}</span><b>${ref ? eok(ref) : '–'}</b></button>`; }).join('');
+  const rail = mk('aside', 'rail', `<h3>관심 단지 <small>${seqs.length}곳</small></h3><div class="ls">${rows}</div>`);
+  const i = INFO[dSeq] || [], K = [...document.querySelectorAll('#dPrice .kpi')].map(e => ({ v: $('.v', e).textContent, d: $('.d', e).textContent })), k0 = $('#dHead > .kpis .kpi'), ref = askRef(dSeq), a = lastAsks(dSeq);
+  const hd = mk('div', 'hd', `<div><h1>${cxName(dSeq)}</h1><p>${[i[2], $('#dFactsSum').textContent].filter(Boolean).join(' · ')}</p></div><div class="ac"><a class="icon-btn">네이버 부동산 ↗</a><a class="icon-btn">단지 정보</a></div>`);
+  const jr = $('#dPrice .rmnext b').textContent;
+  hd.className = 'hd2'; hd.innerHTML = `<div class="l"><h1>${cxName(dSeq)}</h1><p>${[i[2], $('#dFactsSum').textContent].join(' · ')}</p></div><div class="big"><span>최저 호가</span><b>${K[2].v}</b><em>기준보다 ${Math.abs((a.min / ref - 1) * 100).toFixed(1)}% 쌈</em></div><dl><div><dt>기준 시세</dt><dd>${$('.v', k0).textContent}</dd></div><div><dt>급매선</dt><dd>${K[0].v}</dd></div><div><dt>전세가율</dt><dd>${jr}</dd></div></dl>`;
+  const TN = ['가격 · 호가', '시세 흐름', '입지 · 호재', '비교 · 점검'], TI = window.PCTAB || 0;
+  const tb = mk('div', 'tb', TN.map((t, j) => `<button class="${j === TI ? 'on' : ''}">${t}</button>`).join('') + '<span class="e"><a>네이버 부동산 ↗</a><a>단지 정보</a></span>');
+  const deals = [...document.querySelectorAll('#dDeals .deal')].slice(0, 4).map(d => { const c = d.children, p = $('.p', d), g = p.children[0].textContent; return `<tr><td class="m">${c[0].textContent}</td><td>${c[1].textContent.replace(/^\d+㎡ · /, '')}</td><td class="n m">${g}</td><td class="n pp">${p.lastChild.textContent.trim()}</td></tr>`; }).join('');
+  const all = [...document.querySelectorAll('#askList .deal')].map(d => { const c = d.children, s = c[1], cf = ($('.muted', s) || {}).textContent || '', t = [...s.childNodes].filter(n => n.nodeType === 3)[0].data.trim().split(' '), tg = [...s.children].filter(x => x.tagName === 'SPAN' && !x.classList.contains('muted')).map(x => x.outerHTML).join(''), p = $('.p', d); return [c[0].textContent, t[0], t[1] || '', tg, cf.replace('확인 ', ''), $('.pill', p).textContent, p.lastChild.textContent.trim()]; });
+  document.querySelectorAll('#daily details').forEach(d => d.open = true); const N = 12, tr = (x) => `<tr><td>${x[0]}</td><td>${x[1]} <span class="m">${x[2]}</span></td><td>${x[3]}</td><td class="n ${parseFloat(x[5]) <= -5 ? 'g' : 'm'}">${x[5].replace('-', '−')}</td><td class="n pp">${x[6]}</td></tr>`;
+  const F = [...document.querySelectorAll('#askFloor > .fact')], fl = [...document.querySelectorAll('#askFloor table tr')].slice(1).map(r => [...r.children].map(c => c.childNodes[0].textContent));
+  const L = $('#askLadder'), sum = $('.rmnext', L), cap = $('p.muted', L), dt0 = $('#dChartTitle'); if (cap) cap.remove(); const nn = sum.textContent.match(/\d+(?=개)/g).map(Number), mx = Math.max(...nn); sum.remove();
+  const bd = mk('table', 'bd btm', [['급매선 아래', '−5%', 'var(--accent)'], ['기준 근처', '±', 'var(--c3)'], ['설명 가능', '+3~5%', '#c9a66b'], ['비쌈', '+5% 넘음', 'var(--up2)']].map((x, k) => `<tr><td>${x[0]} <small>${x[1] === '±' ? '' : x[1]}</small></td><td><i style="--c:${x[2]};width:${nn[k] / mx * 100}%"></i></td><td class="n">${nn[k]}개</td></tr>`).join(''));
+  const p1 = pn('호가 분포', `매물 ${all.length}개 · 점 1개 = 매물 1개`, L, bd), p2 = pn('최근 실거래', '90일', $('#dChart'), mk('table', 'pt', deals));
+  const p3 = pn('호가 매물', $('#askAsof').textContent, mk('table', 'pt', `<tr><th>동</th><th>층 · 향</th><th>변화</th><th class="n">기준 대비</th><th class="n">호가</th></tr>` + all.slice(0, N).map(tr).join('')), mk('button', 'mr2', `나머지 ${all.length - N}개 보기`));
+  p1.classList.add('col'); p3.insertBefore(mk('div', 'chips', `<button class="on">전체 ${all.length}</button><button>급매선 아래 ${nn[0]}</button><button>내린 매물 3</button><button>신규 2</button>`), p3.children[1]);
+  const p4 = pn('매물 요약', '', mk('div', 'kvl', `<div><span>중간 호가</span><b>${$('#askSum .kpi:nth-child(2) .v').textContent}</b></div><div><span>집중 호가</span><b>${$('.v b', F[1]).textContent}</b><small>매물이 가장 많이 몰린 가격</small></div><div><span>소진 기간</span><b>${$('.v b', F[0]).textContent}</b><small>매물 수 ÷ 한 달 평균 거래</small></div><div><span>전세 매물</span><b>8개</b></div>`), mk('h3', '', '층별 하단'), mk('table', 'pt', fl.map(r => `<tr><td>${r[0]}</td><td class="m">${r[1]}개</td><td class="n m">${r[4].replace('-', '−')}</td><td class="n pp">${r[2]}</td></tr>`).join('')));
+  p4.children[2].style.cssText = 'margin:22px 0 6px;font-size:15px';
+  const tp = $('#askTrendTitle'), p5 = pn('주마다 호가 흐름', '8주', tp, $('#askTrend'), $('#askLegend')); tp.style.cssText = 'font-size:13px;margin:0 0 6px'; p5.classList.add('col'); p5.lastElementChild.style.marginTop = 'auto';
+  p2.classList.add('col'); $('table', p2).classList.add('btm');
+  const fx = $('#dFacts'), pf = pn('입지 사실표', '', fx); fx.className = 'fx'; fx.removeAttribute('style');
+  const grab = (id, t, s) => { const e = $(id); if (!e) return null; e.removeAttribute('style'); return pn(t, s, e); };
+  { const t = document.querySelectorAll('#dRace table'); if (t.length > 1) t[0].remove(); }
+  const chg = [...document.querySelectorAll('#askList > details:first-child > div')].map(d => `<p>${d.innerHTML}</p>`).join(''); p4.append(mk('h3', 'h2b', '지난 저장 대비'), mk('div', 'chg', chg));
+  const pj = grab('#dJq', '매매 · 전세 흐름', $('#dJqSub').textContent), pr = grab('#dRace', '주변 하락 레이스', '반경 1km'), pd = grab('#dDev', '개발 호재 · 주변 정비사업', ''), pa = grab('#dAuth', '작가 기준 점검', '참고만');
+  const pm = pn('주변 지도', '반경 1.5km', $('#dMap'), $('#dMapLg'));
+  bd.remove(); const side = mk('section', 'pn side'), s1 = mk('div'), s2 = mk('div'); s1.append(...p1.childNodes); s2.append(...p2.childNodes); side.append(s1, s2);
+  s1.append(mk('h3', 'h2b', '층별 하단 <small>싼 쪽 호가 3개의 가운데 값</small>'), p4.querySelector('table'));
+  const V = [[gr('r2', p3, side)], [gr('r1', pj, p5)], [gr('r23', pm, pf), gr('', pd)], [gr('r1', pr, pa)]];
+  M.append(hd, tb, ...V[TI]); pg.append(rail, M); tab.replaceChildren(pg);
+} else if (cur === 'home') {
+  const tab = $('#home > .tab'), pg = mk('div', 'pg'), sg = [...document.querySelectorAll('#sigs .sgt')].map(b => `<button><span class="t">${$('.t', b).textContent}</span><span class="n ${b.querySelector('.n.bad') ? 'bad' : ''}">${$('.n', b).textContent}</span><span class="pr">${$('.pr', b).innerHTML}</span></button>`).join('');
+  const td = mk('section', 'pn tdy', `<b>오늘 볼 것</b><span>⚠️ 가계대출 <b>둔화</b></span><span>📅 <b>D-5</b> 수도권 주담대 스트레스 금리 3% 유지 기한</span><span class="e">일정 2건 더 보기</span>`);
+  const hero = mk('section', 'pn hero'), t0 = mk('div', 'tp0'), nm = mk('div', 'nm'); t0.append($('#mkTitle'), $('#mkPill'), $('#mkReg')); nm.append($('#headline'), $('#mkRng')); hero.append(t0, nm, $('#mkChart'), $('#mkSrc'));
+  const its = document.querySelectorAll('#sigs .sgt').length, S = []; for (let k = 0; k < its; k++) { const b = document.querySelectorAll('#sigs .sgt')[k], hd = [$('.t', b).textContent, $('.n', b).textContent, !!b.querySelector('.n.bad'), $('.pr', b).innerHTML]; b.click(); const c = $('.sgc'); S.push([...hd, c ? $('.rows', c).outerHTML : '']); const b2 = document.querySelectorAll('#sigs .sgt')[k]; if (b2) b2.click(); }
+  const sgp = mk('section', 'pn sg', `<h3>핵심 신호</h3>` + S.map(x => `<div class="it"><div class="h">${x[0]} ${x[3]}<span class="n ${x[2] ? 'bad' : ''}">${x[1]}</span></div>${x[4]}</div>`).join(''));
+  const box = [...document.querySelectorAll('#mBox .msub')], B0 = box[0], ctl = $('.row', B0), rk = $('#wkRank'), w = mk('section', 'pn'), g = mk('div', 'mw'), l = mk('div'), r = mk('div'); ctl.className = 'ctl'; ctl.removeAttribute('style');
+  l.append($('#map'), $('#mapScale')); document.querySelectorAll('#perTab details').forEach(d => d.open = true); const al = [...document.querySelectorAll('#wkAllRows > div')].map(d => [d.children[0].textContent, d.lastElementChild.textContent]).filter(x => /%/.test(x[1])).sort((p, q) => parseFloat(q[1]) - parseFloat(p[1]));
+  const tt = (n, a, c) => `<div><h4>${n}</h4><table class="pt">${a.map(x => `<tr><td>${x[0].replace(/^\d+/, '')}</td><td class="n ${c}">${x[1].replace('-', '−')}</td></tr>`).join('')}</table></div>`;
+  r.append(ctl, $('#wkKpis'), mk('div', 'rk', tt('많이 오른 곳', al.slice(0, 8), 'up') + tt('많이 내린 곳', al.slice(-8).reverse(), 'dn'))); const w1 = pn('이번 주 가격', $('#wkDate').textContent, l), w2 = pn('오른 곳 · 내린 곳', '', r), w3 = pn('기간별 변동', '부동산원 매매지수 · %', $('#perKind'), $('#perTab'));
+  const tb = mk('div', 'tb', ['가격', '흐름', '심리 · 거래', '내 거래', '정책'].map((t, j) => `<button class="${j ? '' : 'on'}">${t}</button>`).join(''));
+  pg.append(td, gr('m1', hero, sgp), tb, gr('m3', w1, w2, w3)); tab.replaceChildren(pg);
+} })();
