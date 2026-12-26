@@ -28,7 +28,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: 공간 라이브러리
-        run: pip install -q pyproj pyshp shapely
+        run: pip install -q pyproj pyshp shapely numpy pillow
+      - name: 건물 모양 다시 쓰기(OSM 서버를 여러 번 안 부르게)
+        if: ${{ inputs.mode == 'hansight' }}
+        uses: actions/cache@v4
+        with:
+          path: han_osm.json.gz
+          key: han-osm-v1
       - name: psql 확인
         run: command -v psql || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
       - name: 실행

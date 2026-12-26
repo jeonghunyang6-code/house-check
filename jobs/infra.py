@@ -587,6 +587,31 @@ def run_hanosm(path: str) -> int:
     return 0
 
 
+def run_hansight(db: Db, path: str = "han_osm.json.gz") -> int:
+    """한강 시야 추정 시험(collector/hansight.py): DB 는 읽기만, 결과는 로그로(전 단지, 물가 2km 안)."""
+    import gzip
+    import json as J
+    from collector import hanbank as H, hansight as V
+    if not os.path.exists(path):
+        rc = run_hanosm(path)
+        if rc:
+            return rc
+    D = J.load(gzip.open(path, "rt", encoding="utf-8"))
+    box = f"lat BETWEEN {H.BBOX[0]} AND {H.BBOX[2]} AND lng BETWEEN {H.BBOX[1]} AND {H.BBOX[3]}"
+    cx = select(db, f"SELECT c.apt_seq, c.apt_name, c.lat, c.lng, (SELECT max(top_floor) FROM kapt_complexes k WHERE k.apt_seq = c.apt_seq) AS tf FROM complexes c WHERE {box}")
+    dongs: dict[str, list] = {}
+    for r in select(db, f"SELECT d.apt_seq, d.dong, d.floors, d.height FROM complex_dong d JOIN complexes c USING (apt_seq) WHERE {box}"):
+        dongs.setdefault(r["apt_seq"], []).append((r["dong"], r["floors"], r["height"]))
+    print(f"  단지 {len(cx)}, 동 자료 단지 {len(dongs)}, 건물 {len(D['b'])}", flush=True)
+    g = V.Ground.load()
+    t0 = time.monotonic()
+    out = V.run(cx, dongs, H.segments(D["river"]), D["b"], g)
+    print(f"  계산 {time.monotonic() - t0:.0f}s, 단지 {len(out)}, " + J.dumps(dict(Counter(v["grade"] for v in out.values())), ensure_ascii=False))
+    for s, v in sorted(out.items()):
+        print("HV " + J.dumps([s, v["name"], v["grade"], round(v["share"], 3), v["floor"], v["n"], v["dongs"]], ensure_ascii=False, separators=(",", ":")))
+    return 0
+
+
 CLOSED = ("폐점", "예정")   # 이름에 이 말이 있으면 문을 닫았거나 아직 안 연 곳
 
 
@@ -623,7 +648,7 @@ def run_mart(db: Db, path: str | None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["stations", "schoolzone", "midzone", "elem", "academy", "hospital", "park", "mart", "access", "hanbank", "hanosm"])
+    ap.add_argument("mode", choices=["stations", "schoolzone", "midzone", "elem", "academy", "hospital", "park", "mart", "access", "hanbank", "hanosm", "hansight"])
     ap.add_argument("--dir", help="stations: 미리 받아 둔 st_<번호>.csv 폴더, access: <번호>.bin 역간거리 파일 폴더")
     ap.add_argument("--file", help="mart: 대형마트 TSV")
     ap.add_argument("--db", choices=["api", "psql"])
@@ -636,7 +661,7 @@ def main(argv: list[str] | None = None) -> int:
         rc = {"stations": lambda: run_stations(db, a.dir), "schoolzone": lambda: run_schoolzone(db),
               "midzone": lambda: run_midzone(db), "elem": lambda: run_elem(db),
               "academy": lambda: run_academy(db), "hospital": lambda: run_hospital(db), "park": lambda: run_park(db), "mart": lambda: run_mart(db, a.file),
-              "access": lambda: run_access(db, a.dir), "hanbank": lambda: run_hanbank(db)}[a.mode]()
+              "access": lambda: run_access(db, a.dir), "hanbank": lambda: run_hanbank(db), "hansight": lambda: run_hansight(db)}[a.mode]()
     except DbError as e:
         print(f"[infra] DB 오류: {e}", file=sys.stderr)
         rc = 1
