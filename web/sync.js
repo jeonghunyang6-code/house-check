@@ -21,15 +21,27 @@
     return send({ k: 'v2-naver', patch: patch }).then(function () { Object.keys(patch).forEach(function (s) { last[s] = JSON.stringify(patch[s]); }); });
   }
   // 2026-10-25: 화면 코드는 data.json 이 온 뒤 돌므로(build_v2 --web 로더) 기록도 같이 비동기로 받아 둔다. 로더가 window.__stateP 를 기다림
-  window.__stateP = fetch('/api/state', { headers: { 'x-hc-key': key } }).then(function (r) {
+  // 2026-12-19: Supabase 전송량 줄이기 — 지난번 받은 수정 시각(VK)을 보내 바뀐 키만 받는다(api/state ?d=1).
+  // 받기에 실패하면 VK 가 지워진 채로 남아 다음에 전부 받는다(이 기기에만 남은 기록은 예전처럼 서버 기록으로 덮임)
+  var VK = 'hc-state-ver', since = '';
+  try { since = localStorage.getItem(VK) || ''; localStorage.removeItem(VK); } catch (e) {}
+  window.__stateP = fetch('/api/state?d=1' + (since ? '&since=' + encodeURIComponent(since) : ''), { headers: { 'x-hc-key': key } }).then(function (r) {
     if (r.status === 401) { W.bad = true; return null; }
     return r.ok ? r.json() : null;
-  }).then(function (S) {
-    if (!S) return;
+  }).then(function (R) {   // 서버엔 있는데 이 기기에 없는 키가 있으면(지워졌거나 다른 기록) 한 번 전부 받는다
+    if (!R || !R.keys || !since) return R;
+    var miss = (R.all || []).filter(function (k) { return !(k in R.keys) && localStorage.getItem(k) === null; });
+    return miss.length ? fetch('/api/state?d=1', { headers: { 'x-hc-key': key } }).then(function (r) { return r.ok ? r.json() : null; }) : R;
+  }).then(function (R) {
+    if (!R || !R.keys) return;
+    var S = R.keys, all = {};
+    (R.all || []).forEach(function (k) { all[k] = 1; });
     W.ok = true;
-    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (SYNC.test(k) && !(k in S)) post(k, JSON.parse(localStorage.getItem(k))).catch(function () {}); }   // 서버에 없던 이 기기 기록은 올림
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (SYNC.test(k) && !all[k]) post(k, JSON.parse(localStorage.getItem(k))).catch(function () {}); }   // 서버에 없던 이 기기 기록은 올림
     Object.keys(S).forEach(function (k) { localStorage.setItem(k, JSON.stringify(S[k])); });
-    last = snap(S['v2-naver']);
+    var nv = null; try { nv = 'v2-naver' in S ? S['v2-naver'] : JSON.parse(localStorage.getItem('v2-naver') || 'null'); } catch (e) {}
+    last = snap(nv);
+    if (R.ver) try { localStorage.setItem(VK, R.ver); } catch (e) {}
   }).catch(function () {});
   var t = {};
   window.hcSync = function (k, v) { if (!W.ok || !SYNC.test(k)) return; clearTimeout(t[k]); t[k] = setTimeout(function () { (k === 'v2-naver' ? postNaver(v) : post(k, v)).catch(function () {}); }, 400); };
