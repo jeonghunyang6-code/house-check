@@ -1,6 +1,7 @@
 # 정책 발표 감지 (jobs/policy_news.py → policy_news, 0067): 네이버 뉴스 제목·요약문에서 새로 결정된 부동산 정책을 찾는다.
 # 새 후보가 있으면 GitHub 이슈 + 텔레그램(TELEGRAM_BOT_TOKEN 이 있으면)으로 알린다.
 # 언론사 5곳+·이틀 이상이면 자동 추가(status='auto', 0082) → 화면 정책 목록 '자동' + 텔레그램(틀리면 답장 '빼줘'). 정책브리핑 보도자료와 맞으면 '자동' 표시를 뗀다.
+# 철도 소식(착공·개통 연기 등, collector/rail_news.py)도 함께 찾아 텔레그램으로 알린다(2026-12-26).
 # 필요한 시크릿: NAVER_CLIENT_ID·NAVER_CLIENT_SECRET(NAVER API HUB 뉴스), DATABASE_URL
 name: policy_news
 
