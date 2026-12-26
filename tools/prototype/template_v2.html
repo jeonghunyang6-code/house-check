@@ -332,12 +332,26 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 /* 정비 진행 현황(2026-11-15 사용자 시안 확정): 단계 막대 10칸 + 지난 단계 목록 + 남은 단계 접기 */
 .rmhd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .rmhd b { font-size: 15px; }
-.evl { position: relative; margin: 6px 0 2px 8px; border-left: 2px solid var(--line); padding-left: 14px; }
-.evl > div { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 6px; padding: 4px 0; font-size: 13px; }
-.evl i { position: absolute; left: -21px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--ink-3); box-sizing: border-box; }
-.evl .done i { background: var(--ink-3); }
-.evl .now i { background: var(--accent); border-color: var(--accent); }
-.evl .now span { color: var(--accent); font-weight: 700; }
+/* 호재 시점 띠(devTime, 2026-12-26 사용자 'A 올리기') */
+.dvn { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; background: var(--sunk); border-radius: 10px; padding: 9px 12px; font-size: 14px; margin: 2px 0 10px; }
+.dvn .k { color: var(--ink-3); font-size: 12.5px; }
+.dvh, .dvx { position: relative; height: 18px; font-size: 12px; color: var(--ink-3); }
+.dvh span, .dvx span { position: absolute; white-space: nowrap; }
+.dvh .s { color: var(--accent); font-weight: 700; }
+.dvx span { top: 2px; }
+.dvg { position: relative; }
+.dvg > u { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--ink-3); opacity: .55; z-index: 2; }
+.dvg > u.s { border-left: 2px solid var(--accent); opacity: 1; }
+.dvr { padding: 6px 0 7px; display: grid; grid-template-columns: minmax(0, 1fr); }
+.dvt { display: flex; gap: 6px; align-items: center; font-size: 13.5px; position: relative; z-index: 3; }
+.dvt > b, .dvt > .muted { background: var(--surface); white-space: nowrap; }
+.dvt > .muted { flex: none; box-shadow: -6px 0 0 var(--surface), 3px 0 0 var(--surface); } .dvt > .st { flex: 0 1 auto; overflow: hidden; box-shadow: none; text-overflow: ellipsis; min-width: 0; }
+.dvt .pill { margin-left: auto; flex: none; }
+.dvb { position: relative; height: 10px; margin-top: 5px; background: var(--sunk); border-radius: 5px; overflow: hidden; }
+.dvb i { position: absolute; top: 0; bottom: 0; }
+.dv-w { background: #c9b27a; } .dv-g { background: #a9d3b5; } .dv-o { background: #2f8f52; }
+.dv-u { background: repeating-linear-gradient(90deg, #c9b27a 0 6px, transparent 6px 10px); }
+.dvl i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 2px; }
 .rmbar { display: grid; gap: 3px; margin: 2px 0 4px; }
 .rmbar i { height: 8px; border-radius: 2px; background: var(--line); }
 .rmbar i.on { background: var(--accent); } .rmbar i.now { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
@@ -1922,6 +1936,10 @@ function drawCond() {
 }
 $('#pCondTab').addEventListener('click', (e) => { const t = e.target.closest('tr[data-cond]'); if (!t) return; condSel = t.dataset.cond; drawCond(); });
 $('#pSave').value = (store.get('v2-plan', {}) || {}).save ?? 250;
+{ const m = (store.get('v2-plan', {}) || {}).move || {}; [['b', '#f_bought'], ['s', '#f_sell']].forEach(([k, id]) => { if (m[k]) $(id).value = m[k]; });   // 산 때·팔 때(2026-12-26): 상세의 호재 시점 띠도 쓰므로 서버 저장
+  ['#f_bought', '#f_sell'].forEach(id => $(id).addEventListener('change', () => { if (!/^\d{4}\D+(0?[1-9]|1[0-2])\s*$/.test($(id).value.trim())) return;
+    store.set('v2-plan', { ...(store.get('v2-plan', {}) || {}), move: { b: $('#f_bought').value.trim(), s: $('#f_sell').value.trim() } });
+    if (dSeq && $('#dDev').innerHTML) { $('#dDev').innerHTML = devHtml(dSeq); devSum(); } })); }
 { const R = ['why', 'hold', 'wait', 'move'], cur = (store.get('v2-plan', {}) || {}).resp || {};   // F9 대응 원칙(v2-plan.resp, 서버 저장)
   const show = (c) => { $('#respSrc').textContent = c.at ? `${c.at} 적음` : '송희구: 적어 두고 나중에 비교'; };
   R.forEach(k => { $('#r_' + k).value = cur[k] || ''; $('#r_' + k).addEventListener('change', () => {
@@ -2231,26 +2249,46 @@ function factsHtml(seq) {
   // 점수·가중치·순위를 매기지 않는다(M3 📖 p.356: 실거래가가 최종 점수). 화면 문구는 2026-11-10 사용자 요청으로 뺐지만 원칙은 그대로
   return out.join('') || '<p class="muted">이 단지는 입지 자료가 없습니다.</p>';
 }
-/* 다음 이벤트 줄: [정렬값, 날짜 글, 내용, 'done'|'now'|'plan'].
-   전망 글의 '착공 목표 2027 상반기'·'개통 목표 2031~2032'·'2028-08' 꼴만 쓰고, 날짜가 없으면 '미발표'(글에 미발표) 또는 '미정'으로 맨 뒤. 취소·예타 탈락 뺌 */
-const EVRX = /(착공|개통) 목표 (\d{4})(?:-(\d{2}))?(?: ([상하])반기)?(?:~(\d{4}))?/g;
-function evLine(by, ps) {
-  const yy = (y) => String(y).slice(2), ev = [];
-  if (by) ev.push([+by, `${by}`, '준공', 'done']);
-  const now = new Date(), ny = now.getFullYear(), nm = now.getMonth() + 1;
-  ev.push([ny + (nm - 1) / 12, `${yy(ny)}.${String(nm).padStart(2, '0')}`, '지금', 'now']);
-  ps.forEach(([p, b]) => {
-    if (/취소|탈락/.test(p.status)) return;
-    const nm0 = p.name.split('(')[0].trim().split(' ').filter(w => !/[~·]/.test(w)).join(' '), st = b ? ` <span class="muted">${(b[1] / 1000).toFixed(1)}km</span>` : '';
-    if (p.status === '개통') { if (p.status_date) ev.push([+p.status_date.slice(0, 4) + (+p.status_date.slice(5, 7) - 1) / 12, `${p.status_date.slice(0, 4)}.${p.status_date.slice(5, 7)}`, `${nm0} 개통${st}`, 'done']); return; }
-    const ms = [...(p.outlook || '').matchAll(EVRX)];
-    if (!ms.length) { ev.push([9999, /미발표/.test(p.outlook || '') ? '미발표' : '미정', `${nm0} 개통${st}`, 'plan']); return; }
-    ms.forEach(m => ev.push([+m[2] + (m[3] ? (+m[3] - 1) / 12 : m[4] === '하' ? 0.5 : m[4] === '상' ? 0 : 0.99) - (m[1] === '착공' ? 0.001 : 0),
-      `${yy(m[2])}${m[3] ? '.' + m[3] : ''}${m[4] ? ` ${m[4]}반기` : ''}${m[5] ? '~' + yy(m[5]) : ''}`, `${nm0} ${m[1]}${m[1] === '개통' ? st : ''}`, 'plan']));
-  });
-  ev.sort((a, c) => a[0] - c[0]);
-  return `<div class="evl">${ev.map(([, d, t, k]) => `<div class="${k}"><i></i><b>${d}</b><span>${t}</span></div>`).join('')}</div>`
-    + `<p class="src">앞 날짜는 목표라 늦어질 수 있음 · km = 가까운 역까지</p>`;   // 목표 = 언론사 2곳 이상 확인한 전망 글. 가칭 역 포함. 역 1.5km 안(같은 시군구는 3km 안) 사업. 학교 개교는 아직 자료 없음
+/* 호재 시점(2026-12-26 사용자 'A 올리기', 전엔 '다음 이벤트' 세로 목록): 계획 탭 산 때·팔 때(f_bought·f_sell)에 새 철도가 어떤 상태인지.
+   전망 글(collector/projects.py, 언론사 2곳+)의 '착공 목표 2027 상반기'·'개통 목표 2031~2032'·'2028-08' 꼴만 읽음. 목표대로일 때이고 늦어짐은 계산에 안 넣음 */
+const DVRX = /(착공|개통) 목표 (\d{4})(?:-(\d{2}))?(?: ([상하])반기)?(?:~(\d{4}))?/g;
+function devGoal(p) {   // {착공, 개통: [이르면, 늦으면]} 소수 연도, 글에 없으면 없음
+  const g = {};
+  for (const m of (p.outlook || '').matchAll(DVRX)) {
+    if (g[m[1]]) continue;
+    const y = +m[2], a = y + (m[3] ? (+m[3] - 1) / 12 : m[4] === '하' ? 0.5 : 0);
+    g[m[1]] = [a, m[5] ? +m[5] + 1 : m[3] ? a + 1 / 12 : m[4] === '상' ? y + 0.5 : y + 1];
+  }
+  return g;
+}
+function devAt(p, t) {   // t(소수 연도)에 목표대로면 어떤 상태인가
+  const g = devGoal(p), o = g['개통'], s = g['착공'];
+  if (!o) return p.status === '착공' ? ['개통일 미정', 'none'] : ['개통 전', 'none'];
+  if (t >= o[1]) return ['개통 예상', 'good'];
+  if (t >= o[0]) return o[1] - o[0] > 2 ? ['개통 불확실', 'none'] : ['개통 무렵', 'warn'];   // 기사마다 목표가 2년 넘게 다르면 불확실
+  return p.status === '착공' || (s && t >= s[1]) ? ['공사 중', 'warn'] : ['개통 전', 'none'];
+}
+const dvDate = (id, dflt) => { const m = String($(id).value || '').match(/(\d{4})\D+(\d{1,2})/); return m && +m[2] >= 1 && +m[2] <= 12 ? [+m[1] + (+m[2] - 1) / 12, `${m[1]}.${m[2].padStart(2, '0')}`] : dflt; };
+const dvNm = (p) => p.name.split('(')[0].trim().split(' ').filter(w => !/[~·]/.test(w)).join(' ');
+/* near = devHtml 의 [{p, best, inReg}]. 역 1.5km 안, 같은 시군구는 3km 🔧 안(미사 9호선 5단계 신미사역 1.6km) */
+const dvRows = (near) => near.filter(x => x.best && !/개통|취소|탈락/.test(x.p.status) && (x.best[1] <= 1500 || (x.inReg && x.best[1] <= 3000))).sort((a, b) => a.best[1] - b.best[1]).slice(0, 4);
+function devTime(inf, near) {
+  const now = inf[5] ? `<div class="dvn"><span class="k">지금 있는 역</span><b>${inf[5]}역 ${Math.round(inf[6]).toLocaleString()}m</b>${inf[9] != null ? `<span>강남 ${inf[9]}분</span>` : ''}</div>` : '';
+  const R = dvRows(near); if (!R.length) return now + '<p class="muted">가까이 새로 생기는 철도가 없습니다.</p>';
+  const [b] = dvDate('#f_bought', [YEAR + 1]), [s, sTxt] = dvDate('#f_sell', [b + 3, `${Math.floor(b + 3)}`]);
+  const x0 = Math.floor(Math.min(b, s)), ends = R.map(x => devGoal(x.p)['개통']).filter(Boolean).map(o => Math.ceil(o[1]) + 1);
+  const x1 = Math.max(Math.ceil(s) + 1, Math.min(x0 + 11, Math.max(x0 + 4, ...ends)));
+  const X = (t) => Math.max(0, Math.min(100, (t - x0) / (x1 - x0) * 100)), seg = (a, c, k) => X(c) > X(a) ? `<i class="${k}" style="left:${X(a).toFixed(1)}%;width:${(X(c) - X(a)).toFixed(1)}%"></i>` : '';
+  const rows = R.map(({ p, best }) => {
+    const g = devGoal(p), o = g['개통'], st = devAt(p, s), c0 = p.status === '착공' ? x0 : g['착공'] ? g['착공'][0] : null;
+    return `<div class="dvr"><div class="dvt"><b>${dvNm(p)}</b><span class="muted st">${best[0]}역</span><span class="muted">${best[1] < 1000 ? Math.round(best[1] / 10) * 10 + 'm' : (best[1] / 1000).toFixed(1) + 'km'}</span><span class="pill ${st[1]}">${st[0]}</span></div>
+      <div class="dvb">${o ? (c0 != null ? seg(c0, o[0], 'dv-w') : '') + seg(o[0], o[1], 'dv-g') + seg(o[1], x1, 'dv-o') : c0 != null ? seg(c0, x1, 'dv-u') : ''}</div></div>`;
+  }).join('');
+  let yrs = ''; for (let y = x0, k = x1 - x0 > 14 ? 5 : x1 - x0 > 7 ? 2 : 1; y < x1; y += k) yrs += `<span style="left:${X(y).toFixed(1)}%">${String(y).slice(2)}</span>`;
+  const at = (t) => `left:${X(t).toFixed(1)}%;transform:translateX(-${X(t).toFixed(0)}%)`;   // 끝에 붙어도 글씨가 안 잘리게
+  return now + `<div aria-label="새 철도 공사·개통 목표와 팔 때"><div class="dvh">${Math.abs(X(s) - X(b)) > 26 ? `<span style="${at(b)}">살 때</span>` : ''}<span class="s" style="${at(s)}">팔 때 ${sTxt}</span></div>
+    <div class="dvg"><u style="left:${X(b).toFixed(1)}%"></u><u class="s" style="left:${X(s).toFixed(1)}%"></u>${rows}</div><div class="dvx">${yrs}</div></div>
+    <p class="src dvl"><i class="dv-w"></i>공사 <i class="dv-g"></i>목표 <i class="dv-o"></i>개통 · 오른쪽 = 팔 때(지연 잦음)</p>`;
 }
 function devHtml(seq) {
   const inf = infoOf(seq), rc = inf[1] || (main(seq) || {}).rc, umd = inf[2] || (main(seq) || {}).umd, la = inf[3], lo = inf[4];
@@ -2269,16 +2307,13 @@ function devHtml(seq) {
   const zones = (D.v2_redev || []).filter(z => z.rc === rc);
   const sameDong = zones.filter(z => z.umd === umd), byStage = {};
   zones.forEach(z => { byStage[z.stage] = (byStage[z.stage] || 0) + 1; });
-  // 다음 이벤트(2026-12-04 사용자, 리치고 '다음 이벤트' 참고): 준공 → 지금 → 철도 착공·개통 목표를 시간 순 한 줄로. 목표는 전망 글(collector/projects.py, 출처 2곳+)에서 뽑은 것만
-  // 줄에는 같은 시군구 3km 안 사업도(미사 9호선 5단계 신미사역 1.6km 등, 3km 🔧)
-  const evs = evLine(inf[15], near.map(x => [x.p, x.best]).concat(nearAll.filter(x => x.inReg && x.best && x.best[1] > 1500 && x.best[1] <= 3000).map(x => [x.p, x.best]), far.map(p => [p, null])));
   const list = (near.length ? near.map(({ p, best }) => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
       <span class="o">${best[0]}역${best[2] ? '(가칭)' : ''} ${Math.round(best[1]).toLocaleString()}m · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('') : '<p class="muted">반경 1.5km 안에 역이 생기거나 지나는 철도 사업이 없습니다.</p>')
     // 같은 시군구인데 새 역 좌표가 없는 사업도 단계·전망을 같이(2026-11-10 사용자: 사실표엔 '확정'이 있는데 여기는 왜 없나)
     + far.map(p => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
       <span class="o">새 역 위치 미확인 · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('');
-  return `<p style="font-weight:700;font-size:13.5px">다음 이벤트</p>${evs}`
-    + (near.length + far.length ? `<details class="more-f"><summary>교통 호재 자세히 ${near.length + far.length}개</summary>${list}</details>` : '')
+  return devTime(inf, nearAll)
+    + (near.length + far.length ? `<details class="more-f"><summary>노선별 자세히 ${near.length + far.length}개</summary>${list}</details>` : '')
     + `<p style="font-weight:700;font-size:13.5px;margin-top:10px">주변 정비사업 <span class="muted" style="font-weight:400">${rn(rc)} ${zones.length}곳</span></p>`
     + (zones.length ? `<div class="row">${Object.entries(byStage).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill none">${k} ${n}</span>`).join('')}</div>` : '')
     + (sameDong.length ? sameDong.slice(0, 6).map(z => `<div class="proj"><span class="pill ${z.stage_no >= 3 ? 'acc' : 'warn'}">${z.stage}</span><span>${z.zone_nm} <span class="muted">${z.biz_type || ''}</span></span><span class="o">${redevNote(z)}</span></div>`).join('')
@@ -2691,6 +2726,7 @@ $('#wSort').addEventListener('change', (e) => { wSort = e.target.value; store.se
 
 /* ───── ④ 상세: 관심 단지 매일 보기 ───── */
 let dSeq = null;
+function devSum() { const x = $('#dDev').querySelector('.dvt'); $('#dDevSum').textContent = x ? `팔 때 ${x.children[0].textContent} ${x.querySelector('.pill').textContent}` : '새 철도·정비사업'; }   // 접힌 카드 요약 한 줄
 /* 바로가기(2026-11-21 사용자 A안 → 같은 날 '호갱노노만'): 호갱노노 이야기 탭 링크. 커뮤니티 글은 가져오지 않고 링크만(약관·접근 제한, CLAUDE.md).
    네이버부동산·아실은 사용자가 뺌(아실은 단지마다 고정 주소가 없음). 호갱노노는 검색어가 주소에 안 남아 저장 안 한 단지는 첫 화면.
    붙여넣은 주소에서 단지 코드만 뽑아 저장(v2-xlinks {단지: {hg: 코드}}, 서버 동기화)하고 링크는 여기서 만든다 → 주소 형식이 바뀌면 HG_URL 한 줄만.
@@ -2840,10 +2876,10 @@ function drawDaily() {
     + (clist.length > 12 ? `<details class="more-f"><summary>나머지 ${clist.length - 12}건 보기</summary>${clist.slice(12).map(drow).join('')}</details>` : '')
     || `<p class="muted">최근 ${SPN} 거래가 없습니다.</p>`;
   if (RGM) $('#dDeals').insertAdjacentHTML('beforeend', '<p class="src" style="margin-top:6px">노랑 = 계약 60일 넘게 등기 전(해제됐을 수도)</p>'   /* 잔금 전이거나 해제 */);
-  drawAsks(); drawMap(seq); $('#dDev').innerHTML = devHtml(seq); $('#dFacts').innerHTML = factsHtml(seq);
+  drawAsks(); drawMap(seq); $('#dDev').innerHTML = devHtml(seq); devSum(); $('#dFacts').innerHTML = factsHtml(seq);
   { const wk = [['강남', inf[9]], ['여의도', inf[8]], ['사대문', inf[7]]].filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0];   // ⑥ 접힌 카드 요약 한 줄
     $('#dFactsSum').textContent = [inf[5] && inf[6] != null ? `${inf[5]}역 ${inf[6].toLocaleString()}m` : '', wk ? `${wk[0]} ${wk[1]}분` : ''].filter(Boolean).join(' · ') || '역·업무지구·학교·규제';
-    const nx = $('#dDev').querySelector('.evl .plan'); $('#dDevSum').textContent = nx ? '다음: ' + [...nx.children].slice(1).map(x => x.textContent.trim()).join(' ') : '다음 이벤트·정비사업'; }
+    }
   { const v = verdict(seq); $('#dVerdict').innerHTML = v; $('#dVerdict').hidden = !v; } { const h = remodelHtml(seq); $('#dRemodel').innerHTML = h; $('#dRmCard').hidden = !h; }
   { const h = authHtml(seq, () => { if (dSeq === seq) drawDaily(); }); $('#dAuth').innerHTML = h; $('#dAuthCard').hidden = !h; drawRival(seq); drawRace(seq); $('#dAuthSub').textContent = areaRow(seq) ? `${areaRow(seq).ag}㎡` : ''; }   // 2026-11-21 사용자: 상세 탭 맨 아래
   { const h = priceHtml(seq), r = areaRow(seq); $('#dPrice').innerHTML = h; $('#dPriceWrap').hidden = !h; $('#dPriceSub').textContent = r ? `${r.ag}㎡ · 작가 기준` : ''; }
