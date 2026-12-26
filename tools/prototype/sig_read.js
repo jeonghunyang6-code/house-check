@@ -26,6 +26,7 @@ const srv = http.createServer((q, r) => {
     await p.waitForFunction(() => document.body.classList.contains('hc-b') || document.body.classList.contains('hc-fail'), null, { timeout: 60000 });
     const got = await p.evaluate(() => MK_OPTS.map(([k]) => { store.set('v2-mkreg', k); window.HC_SIG = null; signals(); return { key: k, ...window.HC_SIG }; }));
     if (!got.length || got.some(x => !x.turn)) throw new Error('판정을 못 읽음');
+    got[0].wave = await p.evaluate(() => window.HC_WV || null);   // 하락 번짐: 관심 지역마다 오름·멈춤·내림
     fs.writeFileSync(out, JSON.stringify(got), { mode: 0o600 });
   } catch (e) {
     console.error('신호 읽기 실패: ' + String(e.message || e).split('\n')[0].slice(0, 160)); process.exitCode = 1;
