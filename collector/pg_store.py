@@ -11,6 +11,7 @@ from datetime import date
 from typing import Callable
 
 from collector.db import Db, lit, select
+from collector.regions import REGIONS
 from collector.snapshot import Diff, Event, diff_snapshot, keyed
 from collector.sources.molit import Deal, Rent
 
@@ -226,6 +227,12 @@ def done_cells(db: Db, kind: Kind, regions: list[str], months: list[str]) -> set
     return {(r["region_code"], r["contract_month"]) for r in rows}
 
 
+def _sgg(d: Deal) -> str:
+    """단지의 시군구 = 법정동 코드 앞 5자리. 2026-12-26: 국토부가 다른 구 응답에 섞어 준 거래로 처음 들어온 단지 3곳이 틀린 구로 남아 있었다."""
+    b = (d.bjd_code or "")[:5]
+    return b if b in REGIONS else d.region_code
+
+
 def complexes_sql(deals: list[Deal], today: date) -> str:
     """실거래 응답의 단지 속성을 complexes 에 upsert (K-apt 연결용, 0008). 연결 결과(kapt_code)는 건드리지 않는다."""
     latest: dict[str, Deal] = {}
@@ -235,18 +242,18 @@ def complexes_sql(deals: list[Deal], today: date) -> str:
     if not latest:
         return ""
     vals = ", ".join(
-        "(" + ", ".join(lit(v) for v in (d.apt_seq, d.apt_name, d.region_code, d.bjd_code or None, d.umd_name or None,
+        "(" + ", ".join(lit(v) for v in (d.apt_seq, d.apt_name, _sgg(d), d.bjd_code or None, d.umd_name or None,
                                          d.jibun or None, d.road_addr or None, d.build_year, today)) + ")"
         for d in latest.values()
     )
     return (
         "INSERT INTO complexes (apt_seq, apt_name, region_code, bjd_code, umd_name, jibun, road_addr, build_year, updated_at) "
-        f"VALUES {vals} ON CONFLICT (apt_seq) DO UPDATE SET apt_name = EXCLUDED.apt_name, "
+        f"VALUES {vals} ON CONFLICT (apt_seq) DO UPDATE SET apt_name = EXCLUDED.apt_name, region_code = EXCLUDED.region_code, "
         "bjd_code = COALESCE(EXCLUDED.bjd_code, complexes.bjd_code), umd_name = COALESCE(EXCLUDED.umd_name, complexes.umd_name), "
         "jibun = COALESCE(EXCLUDED.jibun, complexes.jibun), road_addr = COALESCE(EXCLUDED.road_addr, complexes.road_addr), "
         "build_year = COALESCE(EXCLUDED.build_year, complexes.build_year), updated_at = EXCLUDED.updated_at "
         # 2026-12-06: 값이 같으면 다시 쓰지 않는다(매일 단지 수천 행을 updated_at 만 바꿔 쓰던 것). updated_at 은 읽는 곳 없음
-        "WHERE (complexes.apt_name, complexes.bjd_code, complexes.umd_name, complexes.jibun, complexes.road_addr, complexes.build_year) "
-        "IS DISTINCT FROM (EXCLUDED.apt_name, COALESCE(EXCLUDED.bjd_code, complexes.bjd_code), COALESCE(EXCLUDED.umd_name, complexes.umd_name), "
+        "WHERE (complexes.apt_name, complexes.region_code, complexes.bjd_code, complexes.umd_name, complexes.jibun, complexes.road_addr, complexes.build_year) "
+        "IS DISTINCT FROM (EXCLUDED.apt_name, EXCLUDED.region_code, COALESCE(EXCLUDED.bjd_code, complexes.bjd_code), COALESCE(EXCLUDED.umd_name, complexes.umd_name), "
         "COALESCE(EXCLUDED.jibun, complexes.jibun), COALESCE(EXCLUDED.road_addr, complexes.road_addr), COALESCE(EXCLUDED.build_year, complexes.build_year));"
     )

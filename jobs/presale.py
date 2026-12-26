@@ -247,15 +247,15 @@ def rezone(db: Db) -> int:
     """좌표가 있는 공고의 시군구·생활권을 지금 단지 기준으로 다시 붙인다(가장 가까운 단지, NEAR_M 안).
     2026-12-26: 좌표를 처음 찾을 때만 붙여서, 생활권을 다시 만든 뒤(12-05) 1,180건 중 1,029건이 옛 번호로 남았다."""
     cells: dict = {}
-    codes = set()   # 시군구는 이미 있으면 그대로(경계 근처에서 옆 구로 바뀌지 않게), 없어진 코드일 때만 새로
+    codes = set()   # 시군구는 주소에서(2026-12-26: 가까운 단지를 따라 23건이 옆 구로 잡혔음), 못 읽으면 있던 값, 없어진 코드면 가까운 단지
     for c in select(db, "SELECT lat, lng, region_code, lifezone_id FROM complexes WHERE lat IS NOT NULL"):
         codes.add(c["region_code"])
         la, lo = float(c["lat"]), float(c["lng"])
         cells.setdefault((int(la / 0.03), int(lo / 0.04)), []).append((la, lo, c["region_code"], c["lifezone_id"]))
     vals = []
-    for p in select(db, "SELECT house_no, lat, lng, region_code, lifezone_id FROM presale WHERE lat IS NOT NULL"):
+    for p in select(db, "SELECT house_no, lat, lng, address, region_code, lifezone_id FROM presale WHERE lat IS NOT NULL"):
         rc, z = nearest(float(p["lat"]), float(p["lng"]), cells)
-        rc = p["region_code"] if p["region_code"] in codes else rc
+        rc = sgg_of(p.get("address"), REGIONS) or (p["region_code"] if p["region_code"] in codes else rc)
         if (rc, z) != (p["region_code"], p["lifezone_id"]):
             vals.append(f"({lit(p['house_no'])}, {lit(rc)}, {lit(z)})")
     if vals:

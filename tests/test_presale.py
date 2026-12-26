@@ -77,13 +77,13 @@ def test_rezone_follows_current_lifezone(monkeypatch):
     from jobs import presale as P
     cx = [{"lat": 37.55, "lng": 127.17, "region_code": "11740", "lifezone_id": "Z0126"},
           {"lat": 37.36, "lng": 126.93, "region_code": "41410", "lifezone_id": "Z0128"}]
-    ps = [{"house_no": "1", "lat": 37.551, "lng": 127.171, "region_code": "11740", "lifezone_id": "Z0128"},   # 옛 번호
-          {"house_no": "2", "lat": 37.361, "lng": 126.931, "region_code": "41410", "lifezone_id": "Z0128"},   # 맞음
-          {"house_no": "3", "lat": 36.0, "lng": 127.0, "region_code": None, "lifezone_id": "Z0001"}]          # 가까운 단지 없음
+    ps = [{"house_no": "1", "address": "경기도 하남시 망월동 1", "lat": 37.551, "lng": 127.171, "region_code": "11740", "lifezone_id": "Z0128"},   # 옛 번호
+          {"house_no": "2", "address": "경기도 군포시 대야미동 1", "lat": 37.361, "lng": 126.931, "region_code": "41410", "lifezone_id": "Z0128"},   # 맞음
+          {"house_no": "3", "address": "없음", "lat": 36.0, "lng": 127.0, "region_code": None, "lifezone_id": "Z0001"}]          # 가까운 단지 없음
     monkeypatch.setattr(P, "select", lambda db, q: cx if "FROM complexes" in q else ps)
     sent = []
     P.rezone(type("D", (), {"query": lambda self, q: sent.append(q)})())
-    assert "('1', '11740', 'Z0126')" in sent[0] and "('3', NULL, NULL)" in sent[0] and "('2'" not in sent[0]
+    assert "('1', '41450', 'Z0126')" in sent[0] and "('3', NULL, NULL)" in sent[0] and "('2'" not in sent[0]
 
 
 def test_plan_region_from_address():
