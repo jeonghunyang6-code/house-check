@@ -31,3 +31,38 @@ def test_same_as_psqldb_and_survives_errors():
     finally:
         s.query("DROP TABLE IF EXISTS hc_sess_t;")
         s.close()
+
+
+def test_compact_rows():
+    """2026-12-26: 칸 이름을 한 번만 받는다. 빈 결과·값 밀림."""
+    from collector.db import DbError, PsqlDb, rows_json, select, unpack
+    assert unpack([["a", "b"], [[1, None], [2, "x"]]]) == [{"a": 1, "b": None}, {"a": 2, "b": "x"}]
+    assert unpack([None, None]) == [] and unpack([]) == []
+    import pytest
+    with pytest.raises(DbError):
+        unpack([["a", "b"], [[1]]])
+
+    class Fake(PsqlDb):
+        def __init__(self):
+            pass
+
+        def query(self, sql):
+            assert sql == rows_json("SELECT 1 a") + ";"
+            return [["a"], [[1]]]
+    assert select(Fake(), "SELECT 1 a") == [{"a": 1}]
+
+
+def test_compact_rows_on_postgres():
+    """빈 값·배열·중첩·줄바꿈·끝 주석·칸 이름 't'(12-11 사고)·정렬이 그대로인지 실제 psql 로."""
+    import os
+    url = os.environ.get("HC_TEST_PG_URL")
+    if not url:
+        return
+    from collector.db import PsqlDb, PsqlSession, select
+    q = """SELECT i AS zz, NULL::int AS n, ARRAY[1,2] AS arr, '{"b":null,"a":[1,{"c":2}]}'::jsonb AS j, true AS t, E'한"글\\n줄' AS s, 0.10::numeric AS d
+      FROM generate_series(3, 1, -1) i -- 끝 주석"""
+    for db in (PsqlDb(url), PsqlSession(url)):
+        got = select(db, q)
+        assert [r["zz"] for r in got] == [3, 2, 1]
+        assert got[0] == {"zz": 3, "n": None, "arr": [1, 2], "j": {"b": None, "a": [1, {"c": 2}]}, "t": True, "s": '한"글\n줄', "d": 0.10}
+        assert select(db, "SELECT 1 AS a WHERE false") == []
