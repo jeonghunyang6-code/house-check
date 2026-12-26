@@ -46,6 +46,12 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     const pc = await require('./pc_check.js')(p, { max: 4 }); bad.push(...pc.bad);
     if (pc.n < 20) bad.push(`PC 에서 견준 숫자가 너무 적음(${pc.n}개) → 화면 글자가 바뀌었는지 확인`);
     console.log(`PC ↔ 휴대폰 숫자 ${pc.n}개 비교(단지 ${pc.cx}번)`);
+    // PC 네이버 지도 칸 크기(tools/prototype/map_check.js, 가짜 지도)
+    const mc = require('./map_check.js'), q = await b.newPage({ viewport: { width: 1440, height: 900 } });
+    q.on('pageerror', e => bad.push('화면 오류(PC 지도): ' + String(e).slice(0, 300)));
+    await q.route(/oapi\.map\.naver\.com/, rt => rt.fulfill({ contentType: 'text/javascript', body: mc.script })); await q.route(/fonts\.(googleapis|gstatic)\.com/, rt => rt.abort());
+    await q.goto(url); await q.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 });
+    bad.push(...await mc(q)); await q.close();
   } catch (e) {
     bad.push('점검 중 멈춤: ' + String(e).slice(0, 300));
   }

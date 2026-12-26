@@ -1037,7 +1037,7 @@ function go(t) {
   TABS.forEach(x => { $('#' + x).hidden = x !== t; });
   [...$('#tabbar').children].forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   store.set('v2-tab', t); scrollTo(0, 0);
-  if (t === 'daily' && typeof NMAPS !== 'undefined' && NMAPS.map) setTimeout(nmapFit, 0);   // 숨은 탭에서 만든 지도는 크기가 0 → 보일 때 다시 맞춤
+  if (t === 'daily' && typeof NMAPS !== 'undefined') setTimeout(nmapFit, 0);   // 숨은 탭에서 만든 지도는 크기가 0 → 보일 때 다시 맞춤
   if (t === 'daily' && !go.daily && typeof drawDaily === 'function') { go.daily = 1; drawDaily(); }   // 상세 탭은 처음 볼 때 그림(첫 화면 약 0.07초)
 }
 $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.t); });
@@ -2955,7 +2955,7 @@ function drawDaily() {
   drawJq(seq);
   // 90일 차트: 면적 같은 거래 점, 기준 시세 점선. 2026-10-28 사용자: 점 옆 가격, 가로축 달 이름, 기준은 위 한 줄(호가 그래프와 같게)
   // '6개월'(비밀 문구가 맞을 때만, web/api/deals.js. 2026-10-28 사용자: 1년 대신 6개월): 기준 시세는 주마다 그때 값(계단 점선), 점 색도 그 주 기준과 비교
-  const dy = lite ? null : dealsY(seq, () => { if (dSeq === seq) { if (store.get('v2-dspan', '90') === '6m' || (refInfo(seq) || {}).days === 180 || PCV()) drawDaily(); else drawAsks(); } });   // 180일 창 기준 시세는 받은 뒤 건수·범위를 다시 그림(⑤)
+  const dy = lite ? null : dealsY(seq, () => { if (dSeq === seq) drawDaily(); });   // 1년치 거래는 늦게 올 수 있음 → 받으면 전체를 다시(등기 표시·180일 기준 시세 건수·6개월 그래프). 2026-12-26: 전에는 일부만 다시 그려 '등기 전' 표시가 가끔 빠졌음
   const yr = !!dy && store.get('v2-dspan', '90') === '6m', CD = yr ? 182 : DAYS;
   $('#dSpan').hidden = lite || !(window.HC_WEB && HC_WEB.ok); $$('#dSpan button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (yr ? '6m' : '90')));
   const SPN = CD === 365 ? '1년' : CD === 182 ? '6개월' : '90일';
@@ -3311,9 +3311,16 @@ function nmapLoad() {
   return NMAPS.p;
 }
 function nmapOff(msg) { $('#dNmap').hidden = true; $('#dMapType').hidden = true; $('#dMapZ').hidden = true; svgShow(true); if (NMAPS.seq) drawSvg(NMAPS.seq); if (msg) $('#dMapSub').textContent = msg; }
-function nmapFit() { const M = window.naver && naver.maps, b = $('#dNmap'); if (!M || !NMAPS.map || b.hidden) return; NMAPS.map.setSize(new M.Size(b.clientWidth, b.clientHeight)); if (NMAPS.center) NMAPS.map.setCenter(NMAPS.center); }
+/* 안 보이는 칸(PC 의 다른 안쪽 탭 등)에서는 지도를 만들지도 재지도 않는다: 크기가 0 으로 재어지고, 지도가 그 크기를 칸에 적어 두면 보일 때 다시 재도 0 (2026-12-26 사용자 '네이버 지도가 잘 안 나와').
+   그래서 보일 때까지 미뤘다가(NMAPS.wait) 그리고, 잴 때는 적힌 크기를 지우고 원래 칸 크기를 잰다 */
+const nmapSeen = () => $('#dMapCard').clientWidth > 0;
+function nmapFit() { const M = window.naver && naver.maps, b = $('#dNmap'); if (!M || !nmapSeen()) return;
+  if (NMAPS.wait) { const f = NMAPS.wait; NMAPS.wait = null; return f(); }
+  if (!NMAPS.map || b.hidden) return; b.style.width = b.style.height = ''; NMAPS.map.setSize(new M.Size(b.clientWidth, b.clientHeight)); if (NMAPS.center) NMAPS.map.setCenter(NMAPS.center); }
+if (window.ResizeObserver) { let w0 = 0; new ResizeObserver(() => { const w = $('#dMapCard').clientWidth; if (w === w0) return; w0 = w; if (w) nmapFit(); }).observe($('#dMapCard')); }   // 숨었다 보일 때·창 폭이 바뀔 때
 function nmapDraw(seq, M) {
-  const inf = infoOf(seq), la = inf[3], lo = inf[4]; if (!la) { nmapOff(); return; }
+  NMAPS.wait = null; const inf = infoOf(seq), la = inf[3], lo = inf[4]; if (!la) { nmapOff(); return; }
+  if (!nmapSeen()) { NMAPS.wait = () => nmapDraw(seq, M); return; }
   const box = $('#dNmap'); box.hidden = false; svgShow(false); $('#dMapType').hidden = false; $('#dMapZ').hidden = false; $('#dMapSub').textContent = '확대·이동 가능 · 핀을 누르면 정보';
   const C = new M.LatLng(la, lo); NMAPS.center = C;
   if (!NMAPS.map) NMAPS.map = new M.Map(box, { center: C, zoom: 15, scaleControl: true, mapDataControl: false, zoomControl: true, zoomControlOptions: { position: M.Position.TOP_RIGHT } });
