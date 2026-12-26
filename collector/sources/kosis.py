@@ -61,12 +61,25 @@ SERIES = {
 }
 
 
+# 2026-12-26: KOSIS 가 이틀(12-24·25) 응답이 없어 항목마다 5분 30초(60초 × 5번)씩 기다리다 rone 작업이 2시간 제한에 끊기고 뒤 단계(KB·갈아타기 후보)가 못 돎
+#   → 한 항목이 다섯 번 다 끊기면 다음 항목은 한 번만 물어보고, 그것도 끊기면 이번 실행에서는 더 부르지 않는다. 한 번이라도 받으면 처음으로
+DOWN_AFTER = 2
+_lost = 0   # 이어서 끝까지 끊긴 항목 수(프로세스 안에서만)
+
+
 def _call(params: dict, retries: int = 5) -> list | dict:
+    global _lost
+    if _lost >= DOWN_AFTER:
+        raise ApiError("KOSIS 응답 없음 → 이번 실행은 건너뜀")
+    if _lost:
+        retries = 1
     q = urllib.parse.urlencode({"method": "getList", "apiKey": os.environ["KOSIS_API_KEY"], "format": "json", "jsonVD": "Y", **params})
     for attempt in range(retries):
         try:
             with urllib.request.urlopen(URL + "?" + q, timeout=60) as r:
-                return json.loads(r.read())
+                got = json.loads(r.read())
+            _lost = 0
+            return got
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 raise QuotaExceeded("HTTP 429") from None
@@ -74,6 +87,7 @@ def _call(params: dict, retries: int = 5) -> list | dict:
         # 2026-11-21: 응답이 중간에 끊긴 것(http.client.IncompleteRead)은 재시도 대상에 없어 rone 작업 전체가 실패했다 → HTTPException 도 재시도
         except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError, json.JSONDecodeError):
             if attempt == retries - 1:
+                _lost += 1
                 raise ApiError("connection failed") from None
             time.sleep(2 * 2**attempt)
     raise AssertionError("unreachable")

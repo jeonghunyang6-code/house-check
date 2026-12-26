@@ -1,16 +1,18 @@
 """자동 작업(GitHub Actions) 실패 모으기 — jobs/notify.py daily 가 텔레그램 한 줄씩(2026-10-27 사용자 요청).
 
 Actions 안에서만: GITHUB_TOKEN(github.token, actions: read)·GITHUB_REPOSITORY·GITHUB_REF_NAME(기본 브랜치).
-기본 브랜치에서 돈 실패만(작업 브랜치 시험 실행 제외). 실패한 단계 이름까지. 지난번 알린 때(user_state 'ops_seen') 뒤 것만.
+기본 브랜치에서 돈 실패와 시간 초과만(작업 브랜치 시험 실행 제외). 실패한 단계 이름까지. 지난번 알린 때(user_state 'ops_seen') 뒤 것만.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 API = "https://api.github.com"
 # 사용자에게 보이는 이름. IMPORTANT = 화면·알림·기록이 멈추는 작업(⚠️), 나머지는 다음 실행에 다시 하는 보조 작업(▫️)
@@ -33,6 +35,33 @@ def _get(path: str, token: str, opener=urllib.request.urlopen) -> dict:
             return json.load(r)
     except Exception as e:  # noqa: BLE001 - 알림 본문은 보내야 하므로 여기서 멈추지 않는다
         raise OpsError(f"{type(e).__name__}: {e}") from None
+
+
+def _t(s: str) -> datetime:
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def limits(folder: Path = Path(__file__).resolve().parents[1] / ".github/workflows") -> dict[str, int]:
+    """작업 이름 → 시간 제한(분). job 이 여럿이면 가장 짧은 것."""
+    out = {}
+    for f in folder.glob("*.yml"):
+        s = f.read_text(encoding="utf-8")
+        name, mins = re.search(r"^name:\s*(\S+)", s, re.M), re.findall(r"^\s+timeout-minutes:\s*(\d+)", s, re.M)
+        if name and mins:
+            out[name[1]] = min(map(int, mins))
+    return out
+
+
+def timed_out(run: dict, jobs: list[dict], limit: dict[str, int]) -> str | None:
+    """'취소'로 끝난 실행이 시간 제한에 걸린 것이면 멈춘 단계 이름, 아니면(스스로·사람이 취소) None.
+    GitHub 는 시간 초과를 cancelled 로 적는다(2026-12-24·25 rone 이 2시간에 끊겼는데 알림이 없었음)."""
+    mins = limit.get(run.get("name", ""))
+    for job in jobs:
+        if not mins or job.get("conclusion") != "cancelled" or not job.get("started_at") or not job.get("completed_at"):
+            continue
+        if _t(job["completed_at"]) - _t(job["started_at"]) >= timedelta(minutes=mins - 0.5):
+            return next((s["name"] for s in job.get("steps", []) if s.get("conclusion") == "cancelled"), "") + " · 시간 초과"
+    return None
 
 
 def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | None:
@@ -67,6 +96,19 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
         name = run.get("name", "")
         out.append({"name": name, "label": LABEL.get(name, name), "important": name in IMPORTANT, "step": step,
                     "at": datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")), "url": run.get("html_url", "")})
+    # 시간 초과: 취소 목록에서 오래 돈 것만. 못 받으면 실패 목록만 알린다
+    try:
+        limit = limits()
+        qc = urllib.parse.urlencode({"status": "cancelled", "branch": branch, "created": ">" + since.strftime("%Y-%m-%dT%H:%M:%SZ"), "per_page": 100})
+        for run in _get(f"/repos/{repo}/actions/runs?{qc}", token, opener).get("workflow_runs", []):
+            name, at = run.get("name", ""), _t(run["created_at"])
+            if (name in ok and ok[name] > at) or not limit.get(name) or _t(run.get("updated_at") or run["created_at"]) - at < timedelta(minutes=limit[name] - 0.5):
+                continue
+            step = timed_out(run, _get(f"/repos/{repo}/actions/runs/{run['id']}/jobs", token, opener).get("jobs", []), limit)
+            if step is not None:
+                out.append({"name": name, "label": LABEL.get(name, name), "important": name in IMPORTANT, "step": step, "at": at, "url": run.get("html_url", "")})
+    except OpsError:
+        pass
     return sorted(out, key=lambda r: r["at"])
 
 
