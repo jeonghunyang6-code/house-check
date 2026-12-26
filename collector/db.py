@@ -217,14 +217,26 @@ class PsqlSession(PsqlDb):
 
 
 def rows_json(select_sql: str) -> str:
-    """두 경로에서 같은 모양(list[dict])을 받도록 SELECT 를 JSON 배열 한 줄로 감싼다."""
-    # json_agg 는 여러 줄로 출력되므로 jsonb::text 로 한 줄을 보장한다
-    return f"SELECT coalesce(jsonb_agg(t), '[]'::jsonb)::text AS j FROM ({select_sql}) t"
+    """psql 로 받는 SELECT 를 JSON 한 줄 [[칸 이름…], [[값…], …]] 로 감싼다. 풀기는 unpack().
+    2026-12-26: 전엔 [{이름: 값}, …] 이라 줄마다 이름이 되풀이돼 받는 양의 대부분이었다(사이트 한 번 68MB, 하루 여러 번 → Supabase 한 달 한도 초과).
+    jsonb 는 같은 칸이면 모든 줄의 이름 순서가 같다 → 이름은 첫 줄에서 한 번만."""
+    return ("WITH hc_t AS MATERIALIZED (SELECT to_jsonb(hc_r) AS o FROM (" + select_sql + "\n) hc_r) "
+            "SELECT jsonb_build_array((SELECT jsonb_agg(k) FROM (SELECT jsonb_object_keys(o) AS k FROM (SELECT o FROM hc_t LIMIT 1) a) b), "
+            "(SELECT jsonb_agg(jsonb_path_query_array(o, 'strict $.*')) FROM hc_t))::text AS j")
+
+
+def unpack(got: list) -> list[dict]:
+    if not got or not got[1]:
+        return []
+    keys, rows = got
+    if any(len(r) != len(keys) for r in rows):   # 이름과 값 수가 다르면 값이 밀린 것 → 조용히 넘기지 않음
+        raise DbError("psql 결과의 칸 수가 이름 수와 다름")
+    return [dict(zip(keys, r)) for r in rows]
 
 
 def select(db: Db, select_sql: str) -> list[dict]:
     if isinstance(db, PsqlDb):
-        return db.query(rows_json(select_sql) + ";")
+        return unpack(db.query(rows_json(select_sql) + ";"))
     return db.query(select_sql)
 
 
