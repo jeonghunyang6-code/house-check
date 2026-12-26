@@ -598,7 +598,7 @@ def run_hansight(db: Db, path: str = "han_osm.json.gz") -> int:
             return rc
     D = J.load(gzip.open(path, "rt", encoding="utf-8"))
     box = f"lat BETWEEN {H.BBOX[0]} AND {H.BBOX[2]} AND lng BETWEEN {H.BBOX[1]} AND {H.BBOX[3]}"
-    cx = select(db, f"SELECT c.apt_seq, c.apt_name, c.lat, c.lng, (SELECT max(top_floor) FROM kapt_complexes k WHERE k.apt_seq = c.apt_seq) AS tf FROM complexes c WHERE {box}")
+    cx = select(db, f"SELECT c.apt_seq, c.apt_name, c.lat, c.lng, (SELECT max(top_floor) FROM kapt_complexes k WHERE k.kapt_code = c.kapt_code) AS tf FROM complexes c WHERE {box}")
     dongs: dict[str, list] = {}
     for r in select(db, f"SELECT d.apt_seq, d.dong, d.floors, d.height FROM complex_dong d JOIN complexes c USING (apt_seq) WHERE {box}"):
         dongs.setdefault(r["apt_seq"], []).append((r["dong"], r["floors"], r["height"]))
