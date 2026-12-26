@@ -3560,7 +3560,7 @@ function drawProm(ks) {
 }
 /* 하락 번짐(2026-12-26 사용자 '번짐 순서 시안' → 'A 올리기'). 관심권 40곳(HC_MINE)을 매매 지수 4주 변동이 마이너스로 바뀐 주 순서로.
    지금까지 이어진 내림만 셈(한 주라도 4주 변동이 0 이상이면 다시 시작). 관심 지역 = 그래프 지역 + 관심 단지 구(굵게), 생활권은 시군구 가중 평균.
-   '멈춘 곳' = 4주는 플러스인데 이번 주 변동이 0 이하. 예측·판정·알림에는 안 씀 */
+   '멈춘 곳' = 4주는 플러스인데 이번 주 변동이 0 이하. 예측·판정에는 안 씀. 관심 지역이 멈춤·내림으로 바뀌면 텔레그램(HC_WV → jobs/signal_alert.py, 2026-12-26) */
 let WVALL = false;
 function drawWv(ks) {
   const W = D['v2_wkr']; if (!W || !W.v || !W.d || W.d.length < 20) return;
@@ -3574,6 +3574,7 @@ function drawWv(ks) {
   const A = [...(window.HC_MINE || [])].map(k => mk(k, nm(k))).filter(Boolean); if (!A.length) return;
   const X0 = mine.filter(k => !HC_MINE.has(k)).map(k => mk(k, lab[k] || nm(k))).filter(Boolean), all = [...A, ...X0];   // 관심권 밖(생활권 등)은 줄에만, 곳 수에는 안 셈
   const nF = A.filter(r => r.s).length, dn = all.filter(r => r.s).sort((a, b) => a.s.localeCompare(b.s) || a.g - b.g), up = A.filter(r => !r.s), slow = up.filter(r => r.w <= 0).sort((a, b) => a.w - b.w), mu = all.filter(r => !r.s && M.has(r.k));
+  window.HC_WV = { week: ds[N - 1], n: nF, of: A.length, rows: all.filter(r => M.has(r.k)).map(r => ({ key: r.k, name: r.n, g: r.g, w: r.w, st: r.s ? '내림' : r.w <= 0 ? '멈춤' : '오름' })) };
   const md = (d) => `${+d.slice(5, 7)}.${+d.slice(8)}`, T = (d) => +new Date(d), DAY = 864e5, end = T(ds[N - 1]), pc = (x) => `<span class="num ${x > 0 ? 'up' : x < 0 ? 'dn' : 'muted'}">${sgn(x, 2)}</span>`;
   $('#wvSum').innerHTML = `<span>하락 번짐<span class="prt"> · ${A.length}곳 중 ${nF}곳 내림</span><span class="dirw muted"> ${A.length}곳 중 ${nF}곳 내림 (~${md(ds[N - 1])})</span></span>`;
   const draw = () => {

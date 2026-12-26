@@ -90,3 +90,32 @@ def test_dry_refused_in_actions_and_reader_failure_is_loud(monkeypatch, capsys):
     monkeypatch.setattr(A.subprocess, "run", lambda *a, **k: R())
     with pytest.raises(A.ReadError):
         A.read_screen(None, "x", run=A.subprocess.run)
+
+
+def wave(st="오름", g=0.54, w=0.07, week="2026-12-21"):
+    s = sig()
+    s[0]["wave"] = {"week": week, "n": 12, "of": 40, "rows": [{"key": "R9", "name": "다<라", "g": g, "w": w, "st": st}]}
+    return s
+
+
+def test_wave_stop_then_fall_then_end():
+    text, n = run(wave(), wave("멈춤", 0.2, -0.01, "2026-12-28"))[0]
+    assert n == 1 and "⏸ <b>다&lt;라 상승이 멈춤</b>" in text and "이번 주 -0.01% · 4주 +0.20%" in text
+    text, n = run(wave("멈춤"), wave("내림", -0.12, -0.08, "2026-12-28"))[0]
+    assert n == 1 and "📉 <b>다&lt;라 집값이 내림으로 바뀜</b>" in text and "40곳 중 12곳" in text
+    for st in ("오름", "멈춤"):
+        text, n = run(wave("내림"), wave(st, 0.05, 0.1, "2026-12-28"))[0]
+        assert n == 1 and "내림이 끝남" in text and "멈춤" not in text
+
+
+def test_wave_quiet_cases():
+    assert run(wave("멈춤"), wave("오름", week="2026-12-28"))[0] == (None, 0)            # 멈췄다 다시 오름
+    r = run(wave(), wave("내림", -0.1))
+    assert r[0] == (None, 0) and r[2]["wave"] == r[1]["wave"]                            # 같은 주
+    old = A.snapshot(sig(), None)
+    old.pop("wave")                                                                      # 알림을 넣기 전 기억
+    s = wave("내림", -0.1)
+    new = A.snapshot(s, old)
+    assert A.message(s, old, new) == (None, 0) and new["wave"] == {"R9": ["내림", "2026-12-21"]}
+    r = run(wave(), sig())
+    assert r[0] == (None, 0) and r[2]["wave"] == r[1]["wave"]                            # 화면에서 못 읽음
