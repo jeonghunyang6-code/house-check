@@ -608,7 +608,7 @@ def run_hansight(db: Db, path: str = "han_osm.json.gz") -> int:
     out = V.run(cx, dongs, H.segments(D["river"]), D["b"], g)
     print(f"  계산 {time.monotonic() - t0:.0f}s, 단지 {len(out)}, " + J.dumps(dict(Counter(v["grade"] for v in out.values())), ensure_ascii=False))
     for s, v in sorted(out.items()):
-        print("HV " + J.dumps([s, v["name"], v["grade"], round(v["share"], 3), v["floor"], v["n"], v["dongs"]], ensure_ascii=False, separators=(",", ":")))
+        print("HV " + J.dumps([s, v["name"], v["grade"], round(v["share"], 3), v["floor"], v["n"], v["dongs"], v["of"]], ensure_ascii=False, separators=(",", ":")))
     return 0
 
 

@@ -47,3 +47,9 @@ def test_open_and_blocked():
     assert lo[2] and 10 <= lo[2] <= 14
     hi = [d for d in _run([(0, 60, 1500, 10, None, "49")])["dongs"] if d[0] == "101"][0]
     assert hi[2] is None
+
+
+def test_neighbor_dong_numbers_and_missing_shape():
+    """붙어 있는 두 단지: 동 번호로 나눔. 건물 모양이 없는 새 단지는 단지 중심에 세움."""
+    pytest.importorskip("shapely")
+    assert V._dongs([("101동", 20, "60"), ("상가", 2, 8)]) == {"101": (20, 60.0)}

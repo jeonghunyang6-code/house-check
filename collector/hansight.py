@@ -123,33 +123,53 @@ def run(complexes: list[dict], dongs: dict[str, list], segs, blds: list[dict], g
                 tags.append(b["t"])
     polys = np.array(polys)
     cen = shapely.get_coordinates(shapely.centroid(polys))
-    # 건물 → 단지
+    # 건물 → 단지·높이. 붙어 있는 단지끼리 안 섞이게 동 번호(+층수)로 맞춘다. 대장이 있는데 번호도 층수도 안 맞으면 그 단지 건물로 안 봄(장애물로만)
     cp = np.array([xy(float(c["lat"]), float(c["lng"])) for c in complexes])
     ctree = STRtree(shapely.points(cp))
+    info = [_dongs(dongs.get(c["apt_seq"], [])) for c in complexes]
+    near_c: dict[int, list] = {}
+    q, dd0 = ctree.query_nearest(shapely.points(cen), max_distance=ASSIGN, return_distance=True, all_matches=False)
+    first = dict(zip(q[0].tolist(), q[1].tolist()))
+    for i, c in zip(*ctree.query(shapely.buffer(shapely.points(cen), ASSIGN), predicate="intersects").tolist()):
+        near_c.setdefault(i, []).append((math.hypot(*(cen[i] - cp[c])), c))
     owner = np.full(len(polys), -1)
-    apt = np.array([t.get("building") == "apartments" for t in tags])
-    q, d = ctree.query_nearest(shapely.points(cen), max_distance=ASSIGN, return_distance=True, all_matches=False)
-    for i, c in zip(*q):
-        if apt[i]:
-            owner[i] = c
-    # 높이: 대장(동 번호가 맞으면) > OSM 층수 > 단지 대장 가운데 층 > 단지 최고층 > 15층
     fl, hm, lab = np.zeros(len(polys), int), np.zeros(len(polys)), [None] * len(polys)
-    for i, t in enumerate(tags):
-        c = complexes[owner[i]] if owner[i] >= 0 else None
-        L = dongs.get(c["apt_seq"], []) if c else []
-        no = dong_no(t.get("name")) or dong_no(t.get("addr:housenumber")) or dong_no(t.get("ref"))
-        m = next((x for x in L if no and re.sub(r"\D", "", str(x[0])) == no), None)
-        lv = t.get("building:levels") or ""
-        if m and m[1]:
-            fl[i], hm[i] = m[1], float(m[2] or m[1] * FLOOR_M + 3)
-            lab[i] = str(m[0])
-        elif re.fullmatch(r"\d+", lv) and int(lv) > 2:
-            fl[i], hm[i] = int(lv), int(lv) * FLOOR_M + 3
-        else:
-            fs = sorted(x[1] for x in L if x[1])
-            fl[i] = fs[len(fs) // 2] if fs else int((c or {}).get("tf") or 15)
-            hm[i] = fl[i] * FLOOR_M + 3
-        lab[i] = lab[i] or no
+    for i, tg in enumerate(tags):
+        lv = tg.get("building:levels") or ""
+        lv = int(lv) if re.fullmatch(r"\d+", lv) and int(lv) > 2 else 0
+        fl[i], hm[i] = lv or 15, (lv or 15) * FLOOR_M + 3
+        if tg.get("building") != "apartments":
+            continue
+        no = dong_no(tg.get("name")) or dong_no(tg.get("addr:housenumber")) or dong_no(tg.get("ref"))
+        lab[i] = no
+        cand = [(abs(info[c][no][0] - lv) > 2 if lv else False, d, c) for d, c in near_c.get(i, []) if no and no in info[c]]
+        if cand:
+            _, _, c = min(cand)
+            owner[i], (fl[i], hm[i]) = c, info[c][no]
+            continue
+        c = first.get(i)
+        if c is None:
+            continue
+        L = sorted(info[c].values())
+        if not L:
+            owner[i] = c
+            if not lv:
+                fl[i] = int(complexes[c].get("tf") or 15)
+                hm[i] = fl[i] * FLOOR_M + 3
+        elif not no:
+            m = [x for x in L if lv and abs(x[0] - lv) <= 2]
+            if m or not lv:
+                owner[i] = c
+                fl[i], hm[i] = m[0] if m else L[len(L) // 2]
+    # 건물 모양이 없는 새 단지(3동 이하): 단지 중심에 30m 네모 하나로 세움(앞을 가리는 것도 계산). 큰 단지는 비워 둠 = 자료 부족
+    have = set(owner[owner >= 0].tolist())
+    add = [c for c in range(len(complexes)) if c not in have and 0 < len(info[c]) <= 3 and max(info[c].values())[0] >= 10]
+    if add:
+        polys = np.concatenate([polys, shapely.box(cp[add, 0] - 15, cp[add, 1] - 15, cp[add, 0] + 15, cp[add, 1] + 15)])
+        cen = np.concatenate([cen, cp[add]])
+        top_ = [max(info[c].values()) for c in add]
+        owner, fl, hm = np.r_[owner, add], np.r_[fl, [x[0] for x in top_]], np.r_[hm, [x[1] for x in top_]]
+        lab += ["단지 중심"] * len(add)
     gi = ground.ij(cen[:, 0], cen[:, 1])
     base = ground.bare[gi]
     top = base + hm
@@ -212,12 +232,23 @@ def run(complexes: list[dict], dongs: dict[str, list], segs, blds: list[dict], g
         for n, i in enumerate(idx):
             f = first_floor(eye[who == n].tolist(), float(base[i]), int(fl[i]), float((hm[i] - 3) / max(fl[i], 1)))
             _add(out, complexes[owner[i]], lab[i], fl[i], f, cen[i])
-    for v in out.values():
+    size = {c["apt_seq"]: len(info[i]) for i, c in enumerate(complexes)}
+    for s_, v in out.items():
+        v["of"] = size[s_]                                # 대장 동 수(0 = 대장 없음)
         F = sum(x[1] for x in v["dongs"])
         v["share"] = sum(x[1] - x[2] + 1 for x in v["dongs"] if x[2]) / F if F else 0
         v["n"] = sum(1 for x in v["dongs"] if x[2])
         v["floor"] = min((x[2] for x in v["dongs"] if x[2]), default=None)
         v["grade"] = grade(v["share"])
+    return out
+
+
+def _dongs(L) -> dict[str, tuple[int, float]]:
+    """대장 동 목록 → {동 번호: (층, 높이)}. 3층 이하(상가·경비실)는 뺌. 번호가 없으면 이름 그대로."""
+    out = {}
+    for d, f, h in L:
+        if f and f > 3:
+            out[re.sub(r"\D", "", str(d)) or str(d)] = (int(f), float(h or f * FLOOR_M + 3))
     return out
 
 
