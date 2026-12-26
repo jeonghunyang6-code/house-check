@@ -282,7 +282,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .pol .pe { font-size: 12px; white-space: nowrap; text-align: right; }
 .pol .pn { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }   /* 뉴스 후보 기사 제목: 줄을 따로(2026-11-02, 오른쪽 칸에 nowrap 으로 넣었더니 제목 칸이 눌림) */
 .pol .full { grid-column: 1 / -1; display: none; font-size: 12px; color: var(--ink-2); padding-top: 4px; }
-.pol.open .full { display: block; }
+.pol.open .full { display: block; } .ct { display: contents; }
 /* 공급 약속 이행(2026-12-25) */
 #prBox[open] .prt, #dirBox[open] .prt { display: none; }
 /* 하락 번짐(2026-12-26). --wn = 이름 칸 너비 */
@@ -491,6 +491,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv .fact { padding-block: 10px; } .pcv .nmap { height: 680px; border-radius: 8px; } .pcv .lmap { height: 680px; max-height: none; border-radius: 8px; }
   .pcv #dDeals { display: none; } .pcv .xled { position: absolute; z-index: 6; width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; box-shadow: 0 8px 24px rgba(20, 35, 45, .14); } .pcv .xl a { font-size: 14px; }
   .pcv [hidden] { display: none !important; } .pcv .bfit { font-size: 15px; font-weight: 600; } .p-t .heart { color: var(--line); } .p-t tr:hover .heart { color: var(--ink-3); } .p-t .heart:hover, .p-t .heart:focus-visible { color: var(--bad) !important; }
+  .pcv h2 .seg[hidden] + .p-btn { margin-left: auto; } #slPaste { border: 1px solid var(--line); border-radius: 8px; padding: 20px 24px; margin: 8px 0 20px; } #slPaste #askPasteBox > summary { display: none !important; } #slPaste .body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; padding: 0; } #slPaste .ct { display: grid; gap: 10px; align-content: start; } #slPaste .fsec { margin: 0 !important; border: 0; padding: 0; font-size: 14px; }
   .pcv #askPasteBox, .pcv #visitBox { border: 0; padding: 0; margin: 0; } .pcv #askPasteBox > summary, .pcv #visitBox > summary { display: flex; align-items: center; justify-content: center; height: 44px; box-sizing: border-box; padding: 0; margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--ink); } .pcv #askPasteBox > summary::after, .pcv #visitBox > summary::after { content: none !important; }
   .pcv .fact .k { font-size: 14px; } .pcv .fact .v { font-size: 15px; } .pcv .fact:first-child, .pcv #dAuth > .arow:first-child, #pdDevL > .proj:first-child { border-top: 1px solid var(--line); }
   .pcv .arow { grid-template-columns: 150px 1fr; padding: 11px 0; } .pcv .arow > .muted, .pcv .arow .av { font-size: 15px !important; } .pcv .arow > .muted { color: var(--ink-2); } .pcv #dAuth { margin-top: 0 !important; } .pcv #dAuth .more-f { border-top: 0; border-bottom: 1px solid var(--line); margin: 0 !important; padding: 10px 0; } .pcv #dAuth .more-f .body { max-width: 560px; }
@@ -793,18 +794,18 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
             <div class="seg sm" id="askSpan" style="flex:none"><button type="button" data-v="8w" aria-pressed="true">8주</button><button type="button" data-v="6m" aria-pressed="false">6개월</button></div></div>
           <svg class="chart" id="askTrend" viewBox="0 0 340 168" role="img" aria-label="주마다 매매 호가"></svg><div id="askLegend" style="font-size:var(--fs-note);color:var(--ink-3);text-align:right;margin-top:2px"></div></div></details>
         <div id="askList"></div>
-        <details class="more-f" id="askPasteBox"><summary>호가 넣기</summary><div class="body">
+        <details class="more-f" id="askPasteBox"><summary>호가 넣기</summary><div class="body"><div class="ct">
           <p class="fsec" style="margin:0">네이버에서 붙여넣기 <span class="muted" style="font-weight:400;font-size:12px">· 주 1회면 충분</span></p>
           <textarea id="askPaste" rows="3" placeholder="'호가 저장' 버튼으로 복사한 내용을 붙여넣기" style="font:inherit;font-size:14px;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:var(--ink)"></textarea>
           <button type="button" class="more" id="askSave">이 단지 호가로 저장</button>
           <p class="muted" id="askMsg"></p>
-          <p class="fsec" style="margin:6px 0 0">한 건 직접 기록</p>
+          </div><div class="ct"><p class="fsec" style="margin:6px 0 0">한 건 직접 기록</p>
           <form class="form" id="askForm" autocomplete="off">
             <label for="a_area">전용 (㎡)<input id="a_area" inputmode="numeric" value="84"></label>
             <label for="a_floor">층<input id="a_floor" inputmode="numeric" value="10"></label>
             <label for="a_price" style="grid-column:1/-1">매매 호가 (만원)<input id="a_price" inputmode="numeric" placeholder="네이버 부동산·중개소에서 본 가격"></label>
             <button type="submit" class="more" style="grid-column:1/-1">호가 기록</button>
-          </form></div></details><!-- 같은 주는 마지막 저장만 씀 -->
+          </form></div></div></details><!-- 같은 주는 마지막 저장만 씀 -->
       </div>
       <details class="card dfold" data-f="jq" id="dJqCard" hidden><summary><span class="fs"><b>매매·전세 흐름</b><small id="dJqSub"></small></span></summary><div id="dJq" style="margin-top:10px"></div></details>
       <div class="card" id="dMapCard"><h2>주변 지도 <small id="dMapSub">반경 1.5km</small><button type="button" class="icon-btn" id="dMapType" hidden style="margin-left:auto;font-size:12px">위성</button></h2><div class="src" id="dNear" hidden style="margin:0 0 8px;line-height:1.6"></div><div class="nmap" id="dNmap" hidden></div><svg class="lmap" id="dMap" viewBox="-1600 -1600 3200 3200" role="img" aria-label="단지 주변 역·병원·마트·중학교"></svg><div class="legend" id="dMapLg"></div>
@@ -826,8 +827,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="p-rt" id="pdRt"><div class="seg areaSeg" role="group" aria-label="평형"><button type="button" data-v="84" aria-pressed="true">84㎡</button><button type="button" data-v="59" aria-pressed="false">59㎡</button></div><button type="button" class="p-btn" id="pdHeart" aria-pressed="true"></button><button type="button" class="p-btn" id="pdCard">동·층 정보</button><a class="p-btn" id="pdNav" target="_blank" rel="noopener">네이버 부동산 ↗</a></div></div>
       <div id="pdBody"><dl class="p-st" id="pdSt"></dl>
       <div class="p-tabs" id="pdTabs" role="tablist"><button type="button" role="tab" data-v="ask">호가 · 실거래</button><button type="button" role="tab" data-v="flow">시세 흐름</button><button type="button" role="tab" data-v="loc">입지</button><button type="button" role="tab" data-v="dev">개발 호재</button><button type="button" role="tab" data-v="chk">비교 · 점검</button></div>
-      <div class="p-bd" data-p="ask"><div><section><h2>호가 매물 <small id="pdAskSub"></small><span class="seg sm" id="pdAskF"></span></h2><div id="pdAsk"></div></section><section id="pdJudgeS"><h2>가격 판단</h2><div id="pdJudge"></div></section></div>
-        <aside><section id="pdDistS"><h2>호가 분포 <small id="pdDistSub"></small></h2><div id="pdDist"></div></section><section id="pdDealS"><h2>최근 실거래 <small id="pdDealSub"></small></h2><div id="pdDeal"></div></section><section id="pdFloorS"><h2>층별 가장 싼 호가</h2><div id="pdFloor"></div></section><section id="slPaste"></section></aside></div>
+      <div class="p-bd" data-p="ask"><div><section><h2>호가 매물 <small id="pdAskSub"></small><span class="seg sm" id="pdAskF"></span><button type="button" class="p-btn" id="pdPaste" aria-expanded="false" aria-controls="slPaste">호가 넣기</button></h2><div id="slPaste" hidden></div><div id="pdAsk"></div></section><section id="pdJudgeS"><h2>가격 판단</h2><div id="pdJudge"></div></section></div>
+        <aside><section id="pdDistS"><h2>호가 분포 <small id="pdDistSub"></small></h2><div id="pdDist"></div></section><section id="pdDealS"><h2>최근 실거래 <small id="pdDealSub"></small></h2><div id="pdDeal"></div></section><section id="pdFloorS"><h2>층별 가장 싼 호가</h2><div id="pdFloor"></div></section></aside></div>
       <div class="p-bd p-ml" data-p="flow" hidden><div class="p-rw"><section id="slDeal"></section><section id="pdRefS"><h2>기준 시세 근거</h2><div id="pdRef"></div></section></div>
         <div class="p-rw"><section id="slJq"></section><div id="pdFlowR"><section id="pdJeonS"><h2>전세 <small>최근 새 계약</small></h2><div id="pdJeon"></div></section><section><h2>거래 목록 <small id="pdListSub"></small></h2><div id="pdList"></div><button type="button" class="p-all" id="pdListM" style="display:none"></button></section></div></div>
         <div class="p-rw r1"><section id="slTrendS"><h2>주마다 호가 흐름</h2><div id="slTrend"></div></section></div></div>
@@ -1309,7 +1310,7 @@ function labelPt(k, g) {
   // 관심권(2026-10-26 사용자 지정, 고정): 서울 25개 구 + 경기 15곳(토허 40곳과 같음). 넣고 빼기는 여기
   const MINE = new Set([...Object.keys(G).filter(k => k.startsWith('11')), '41111', '41115', '41117', '41131', '41133', '41135', '41173', '41210', '41290', '41310', '41430', '41450', '41463', '41465', '41597']);
   window.HC_MINE = MINE;   // 기간별 변동 표도 같은 관심권
-  const st = { scope: 'mine', kind: 't' };
+  const st = { scope: 'mine', kind: 't' }, OUTL = { 41115: [5.2, 1.2], 41117: [7.2, 2.6] };   // 이름을 밖에 쓸 곳: 글자 크기의 몇 배만큼 왼쪽·아래
   const bbox = (ks) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; ks.forEach(k => (G[k].d.match(/-?[\d.]+,-?[\d.]+/g) || []).forEach(p => { const [x, y] = p.split(',').map(Number); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
     const pad = (x1 - x0) * 0.03; return [x0 - pad, y0 - pad, x1 - x0 + pad * 2, y1 - y0 + pad * 2].map(v => Math.round(v)); };
   const VB = { seoul: [600, 692, 346, 286], sudo: [90, 100, 1384, 1414], mine: bbox([...MINE]) };
@@ -1318,7 +1319,7 @@ function labelPt(k, g) {
   const bin = (v) => BINS.find(b => v >= b[0] && v < b[1]) || BINS[3];
   const fmt = (v) => (v > 0 ? '+' : '') + v.toFixed(2) + '%';
   const short = (k) => names[k].replace(/^(서울|경기|인천) /, '').replace(/시 (.+구)$/, ' $1');
-  const tiny = (k) => short(k).replace(/(.{2,})[구시]$/, '$1');   // 관심권 지도 글씨: '강남' '성남 분당' '하남'(구·시 뺌)
+  const tiny = (k) => short(k).replace(/^.+ (.+구)$/, '$1').replace(/(.{2,})[구시]$/, '$1');   // 관심권 지도 글씨: '강남' '성남 분당' '하남'(구·시 뺌)
   $('#mapScale').innerHTML = '<span>-0.3%</span>' + BINS.map(b => `<span class="sw" style="background:var(${b[2]})"></span>`).join('') + '<span>+0.3%</span><span style="flex-basis:100%">파랑 하락 · 회색 보합(±0.02%) · 빨강 상승</span>';
   $('#wkSrc').innerHTML = '한국부동산원 R-ONE 주간 아파트 가격지수<br>관심권 = 서울 25개 구 + 경기 15곳';   // 2026-11-10 사용자: 두 줄로
   function draw() {
@@ -1348,6 +1349,10 @@ function labelPt(k, g) {
       for (const [dx, dy] of [[0, 0], [0, -fs * 0.9], [0, fs * 0.9], [-fs * 1.4, 0], [fs * 1.4, 0], [0, -fs * 1.6], [0, fs * 1.6]]) {
         const q = clamp([c0[0] + dx, c0[1] + dy]); if ((dx || dy) && c0.inside && !c0.inside(q[0], q[1])) continue; if (!hit(box(q))) { c = q; break; }
       }
+      /* 수원 팔달·영통은 칸이 좁아 숫자가 잘림 → 지도 왼쪽 빈 곳에 쓰고 선으로 이음(2026-12-26 시안) */
+      if (st.scope === 'mine' && OUTL[k]) { const v = V[k][st.kind], x = c0[0] - fs * OUTL[k][0], y = c0[1] + fs * OUTL[k][1];
+        el('path', { d: `M${x + fs * 0.3},${y - fs * 0.32}L${c0[0]},${c0[1]}`, stroke: 'var(--ink-2)', 'stroke-width': 0.6 * u, fill: 'none', 'pointer-events': 'none' }, svg); el('circle', { cx: c0[0], cy: c0[1], r: 1.4 * u, fill: 'var(--on-strong)', stroke: 'var(--ink-2)', 'stroke-width': 0.5 * u, 'pointer-events': 'none' }, svg);
+        const t = el('text', { x, y, 'font-size': fs, 'text-anchor': 'end', style: 'text-anchor:end', fill: 'var(--ink)' }, svg), a = el('tspan', { 'font-weight': 600 }, t), b = el('tspan', {}, t); a.textContent = short(k).replace(/구$/, ''); b.textContent = ' ' + fmt(v); return; }
       boxes.push(box(c));
       if (st.scope === 'sudo' && (k.startsWith('11') || G[k].a < 9000)) return;
       const v = V[k][st.kind], col = bin(v)[3] ? 'var(--on-strong)' : 'var(--ink)';
@@ -1535,9 +1540,10 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
   function draw() {
     $('#polList').innerHTML = P.slice(0, shown).map(p => {
       const t = new Date(p[0]).getTime(), pre = avg(t - 28 * 864e5, t), post = avg(t, t + 56 * 864e5);
-      const d = pre != null && post != null ? post - pre : null, cl = d == null ? 'muted' : d <= -0.02 ? 'dn' : d >= 0.02 ? 'up' : 'muted';
+      const r2 = (x) => Math.round(x * 100), d = pre != null && post != null ? post - pre : null, cl = d == null || !r2(post) ? 'muted' : post > 0 ? 'up' : 'dn';   // 색 = 뒤 값이 오름(빨강)·내림(파랑). 전에는 '덜 오름'도 파란 ▼ 라 내린 것처럼 보였음
+      const word = d == null ? '' : Math.abs(d) < 0.02 ? '비슷' : !r2(post) ? '멈춤' : post > 0 ? (r2(pre) <= 0 ? '오름으로' : d > 0 ? '더 오름' : '덜 오름') : r2(pre) >= 0 ? '내림으로' : d < 0 ? '더 내림' : '덜 내림';
       const wk = Math.floor((new Date(D.asof).getTime() - t) / (7 * 864e5)), ing = wk < 8 ? ` <span class="pill warn" style="font-size:11px;padding:0 6px;margin-left:2px;white-space:nowrap">집계 중 ${Math.max(wk, 0)}/8주</span>` : '';   // 발표 뒤 8주가 안 찼으면(2026-11-02 사용자)
-      const eff = pre == null || post == null ? '<span class="muted">–</span>' : `<span class="num">${sgn(pre, 2)}</span><span class="${cl}" style="font-weight:700">${d <= -0.02 ? ' ▼ ' : d >= 0.02 ? ' ▲ ' : ' → '}</span><span class="num ${cl}" style="font-weight:700">${sgn(post, 2)}</span>`;
+      const eff = pre == null || post == null ? '<span class="muted">–</span>' : `<span class="num">${sgn(pre, 2)}</span><span class="muted"> → </span><span class="num ${cl}" style="font-weight:700">${sgn(post, 2)}</span><span class="muted" style="display:block">${word}</span>`;
       return `<div class="pol" tabindex="0" role="button" aria-expanded="false" style="border-left-color:${KC[p[1]] || 'var(--c3)'}"><div class="pt"><b>${pShort(p)}${p[3] === 'auto' ? ' <span class="pill none" style="font-size:11px;padding:0 6px">자동</span>' : p[3] === 'ok' ? ' <span class="pill good" style="font-size:11px;padding:0 6px">공식</span>' : ''}</b><span class="muted num">${dt(p[0])} · ${p[1]}${ing}</span></div><div class="pe">${eff}</div><div class="full">${p[2]}</div></div>`;
     }).join('');
     [...$('#polList').children].forEach(e => { const f = () => { e.classList.toggle('open'); e.setAttribute('aria-expanded', e.classList.contains('open')); }; e.addEventListener('click', f); e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } }); });
@@ -4082,6 +4088,7 @@ const pTab = (h, rows, sort) => `<table class="p-t"><thead><tr>${h.map(([t, c, k
 const pChip = (h) => { const a = h.match(/<span class="pill[^>]*>[^<]*<\/span>/g) || [], tx = a.map(x => x.replace(/<[^>]*>/g, '')); return a.length < 3 ? a.join('') : `<span title="${tx.join(' · ')}">${a.slice(0, 2).join('')}<span class="p-q">+${a.length - 2}</span></span>`; };   // 칩은 2개까지, 나머지는 +N(올려 보면 전부)
 const pLink = (s) => `<button type="button" data-s="${s}">${pNm(s)}</button>`;
 const pcOpen = (s) => { dSeq = s; dView = watch.has(s) ? null : s; go.daily = 1; go('daily'); drawDaily(); };
+$('#pdPaste').addEventListener('click', () => { const b = $('#slPaste'); b.hidden = !b.hidden; $('#askPasteBox').open = true; $('#pdPaste').setAttribute('aria-expanded', !b.hidden); $('#pdPaste').textContent = b.hidden ? '호가 넣기' : '닫기'; pcAsks(); if (!b.hidden) $('#askPaste').focus(); });
 /* 입지 사실표에 더하는 줄(PC): 휴대폰에서는 단지 정보 창 '위치·급지'에 있는 것 */
 function pcFacts(seq) {
   if (!PCV()) return ''; const c = useFull(seq) ? CXS[seq] : null, r = main(seq), i = infoOf(seq), g = c ? (c.grade || {}).grade : r && r.grade, z = c && c.zone ? c.zone.name : '', b = c && c.bldg, vl = +((b && b.vl_rat) || (r && r.vl) || 0), rd = c && (c.redev || [])[0];
@@ -4165,7 +4172,7 @@ function pcAsks() {   // 호가 매물 표. 줄 수 = 오른쪽 칸 높이에 �
   $('#pdAskSub').textContent = N.last ? `${sale.length}개 · ${pD(N.last)} 저장${jeon.length ? ` · 전세 ${jeon.length}개` : ''}` : '';
   $('#pdAskF').hidden = !sale.length; $('#pdAskF').innerHTML = [['all', '전체'], ['low', '급매선 아래'], ['dn', '내린 매물'], ['new', '신규']].filter(([k]) => k === 'all' || F[k].length).map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === pdF}">${t}${k === 'all' ? '' : ' ' + F[k].length}</button>`).join('');
   $('#pdAsk').closest('.p-bd').classList.toggle('p-solo', !sale.length);   // 호가가 없으면 오른쪽에 놓을 것이 없어 한 칸으로
-  if (!sale.length) { $('#pdAsk').closest('section').after($('#pdDealS'), $('#pdJudgeS')); $('#pdAsk').innerHTML = `<p class="p-nt">${N.ag}㎡ 매매 호가 기록이 없어요. 네이버 부동산 단지 화면에서 ‘호가 저장’ 버튼을 누르거나, 아래 ‘호가 넣기’에 붙여넣어 주세요.</p>`; return; }
+  if (!sale.length) { $('#pdAsk').closest('section').after($('#pdDealS'), $('#pdJudgeS')); $('#pdAsk').innerHTML = `<p class="p-nt">${N.ag}㎡ 매매 호가 기록이 없어요. 네이버 부동산 단지 화면에서 ‘호가 저장’ 버튼을 누르거나, 오른쪽 ‘호가 넣기’에 붙여넣어 주세요.</p>`; return; }
   const row = (x) => { const g = ref ? (x.p / ref - 1) * 100 : null, k = mark.get(x);
     return [[`<b>${x.dong ? escA(x.dong) + '동' : '–'}</b>`, x.fl ? `${escA(x.fl)}${x.tot ? '/' + x.tot : ''}층` : pNo, escA(x.dir || '') || pNo, x.conf ? (x.conf === '직접' ? '직접 기록' : escA(x.conf.slice(3))) : pNo, ...(chg ? [!k ? '' : k[0] === 'new' ? '신규' : `<span class="${k[0]}">${k[0] === 'dn' ? '▼' : '▲'} ${man(Math.abs(k[1]))}</span>`] : []), pGap(g), `<b>${eok(x.p)}</b>`]]; };
   const L = F[pdF];
@@ -4175,7 +4182,7 @@ function pcAsks() {   // 호가 매물 표. 줄 수 = 오른쪽 칸 높이에 �
     + (N.prevD ? `<p class="p-nt">지난 저장(${pD(N.prevD)})보다 ${cnt || '바뀐 것 없음'}${N.gone.length ? ` · 빠진 매물 ${br(N.gone)}` : ''}</p>` : ''); };
   /* 가격 판단·최근 실거래를 왼쪽 표 아래에 둘지 오른쪽에 둘지: 네 가지 가운데 양쪽 끝이 가장 잘 맞는 것(되도록 오른쪽 = 호가 표가 길게). 표는 15줄 이상, 남는 만큼 더 보여 줌 */
   const J = $('#pdJudgeS'), DL = $('#pdDealS'), sec = $('#pdAsk').closest('section');
-  if (innerWidth >= 1160 && sec.offsetHeight && pdF === 'all' && !pdAll) { evOff(); const T = sale.length, n0 = Math.min(T, 15); put(n0, n0); const h = (e) => e.offsetHeight ? e.offsetHeight + 44 : 0, base = h(sec), R0 = h($('#pdDistS')) + h($('#pdFloorS')) + h($('#slPaste')), hj = h(J), hd = h(DL);
+  if (innerWidth >= 1160 && sec.offsetHeight && pdF === 'all' && !pdAll) { evOff(); const T = sale.length, n0 = Math.min(T, 15); put(n0, n0); const h = (e) => e.offsetHeight ? e.offsetHeight + 44 : 0, base = h(sec), R0 = h($('#pdDistS')) + h($('#pdFloorS')) , hj = h(J), hd = h(DL);
     const C = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([jl, dl]) => { const l = base + jl * hj + dl * hd, r = R0 + (1 - jl) * hj + (1 - dl) * hd, k = T > n0 + 3 ? Math.max(0, Math.min(T - n0, Math.round((r - l) / 46))) : 0; return { jl, dl, n: n0 + k, d: Math.abs(r - l - k * 46) }; }), m = Math.min(...C.map(x => x.d)), c = C.find(x => x.d <= Math.max(60, m)); pdFit = T <= c.n + 3 && T - c.n < 1 ? T : c.n;
     if (c.dl) sec.after(DL); else $('#pdFloorS').before(DL); if (c.jl) sec.parentElement.append(J); else $('#pdDistS').after(J); }
   const fit = innerWidth >= 1160 ? Math.max(pdFit, 5) : 18; put(pdAll || L.length <= fit ? L.length : fit, fit);
@@ -4325,7 +4332,8 @@ function pcHomeDraw() {
     $('#phPer').innerHTML = pTab([['지역'], ...PER.map(([t, p]) => [t, 'n', 'k' + p])], [[['<b>수도권</b>', ...cells(W.agg && W.agg.sudo, (tot['sudo_' + k] || {}).w)]], [['<b>서울</b>', ...cells(W.agg && W.agg.seoul, (tot['seoul_' + k] || {}).w)]], ...(cut ? L.slice(0, n) : L).map(c => [[snm(c) + (own.includes(c) ? '<small>관심 단지</small>' : ''), ...cells(wv[c])]])], phSort)
       + (cut ? `<button type="button" class="p-all">나머지 ${L.length - n}곳 보기</button>` : phAll ? '<button type="button" class="p-all">줄여 보기</button>' : '');
     if (X) { $('#phSigT').textContent = `${X.turn} 신호`; $('#phSigS').textContent = `3개 중 ${X.on}개 켜짐${X.name === '서울' ? '' : ` · ${X.name}`}`;
-      $('#phSig').innerHTML = pRows([...X.rows.map(([n, v, on]) => [n, `<b class="${on ? (X.falling ? 'p-ok' : 'p-bad') : ''}">${v.replace('→', ' → ')}</b>`]), ...X.refs.map(([n, v]) => [`<span class="p-q">참고 · ${n}</span>`, `<span class="p-q">${v}</span>`])]) + `<p class="p-nt">${X.foot}</p>`; }
+      /* 이름 풀어 쓰기(2026-12-26): 위 '4주 연속 하락'은 주마다, 신호는 4주 누적이라 숫자가 다름. 휴대폰은 칸이 좁아 짧은 이름 그대로 */
+      $('#phSig').innerHTML = pRows([...X.rows.map(([n, v, on]) => [n.replace(/ (내림세|오름세)$/, ' 매매 4주 누적').replace(/ 전세$/, ' 전세 4주 누적').replace(/ 4주$/, ' 4주 누적'), /세$/.test(n) ? v.replace('↓', '').replace(/주째$/, `주째 ${X.falling ? '오름' : '내림'}`).replace(/^없음$/, X.falling ? '오름 없음' : '내림 없음') : v, on]).map(([n, v, on]) => [n, `<b class="${on ? (X.falling ? 'p-ok' : 'p-bad') : ''}">${v.replace('→', ' → ')}</b>`]), ...X.refs.map(([n, v]) => [`<span class="p-q">참고 · ${n}</span>`, `<span class="p-q">${v}</span>`])]) + `<p class="p-nt">${X.foot.replace('내림세·전세 3주째, KB 4주 하락이면', '4주 누적 내림 3주째, KB는 4주 전보다 낮으면').replace('오름세 3주째면', '4주 누적 오름 3주째면')}</p>`; }
     const R = Object.keys(wv).filter(c => (window.HC_MINE || new Set()).has(c) && wv[c][k] != null).sort((a, b) => wv[a][k] - wv[b][k]).slice(0, 5);
     $('#phMapS').textContent = k === 'j' ? '전세' : '매매'; $('#phLowT').textContent = R.length && wv[R[0]][k] < 0 ? '많이 내린 곳' : '덜 오른 곳'; $('#phLow').innerHTML = pRows(R.map(c => [snm(c), pNum(wv[c][k], 2)]));
     { const U = Object.keys(wv).filter(c => (window.HC_MINE || new Set()).has(c) && wv[c][k] != null).sort((a, b) => wv[b][k] - wv[a][k]).slice(0, 5); $('#phHiT').textContent = U.length && wv[U[0]][k] > 0 ? '많이 오른 곳' : '덜 내린 곳'; $('#phHi').innerHTML = pRows(U.map(c => [snm(c), pNum(wv[c][k], 2)])); }
@@ -4364,9 +4372,9 @@ function pcFindDraw() {
   $('#pfSt').hidden = $('#pfSumS').hidden = !V;
   if (V) {
     const loan = V.mort + V.other;
-    $('#pfSt').innerHTML = pSt([['볼 수 있는 집값', eok(V.p), `현금 ${man(V.seed)} + 대출 ${man(loan)}`, 'p-ok'], ['받을 수 있는 주담대', man(V.cap), V.capWhy === 'DSR' ? '소득 심사(DSR)에 맞음' : V.capWhy === '한도' ? '집값 구간 한도에 맞음' : 'LTV에 맞음', V.capWhy === 'DSR' && V.over ? 'p-bad' : ''],
+    $('#pfSt').innerHTML = pSt([['볼 수 있는 집값', eok(V.p), `현금 ${man(V.seed)} + 대출 ${man(loan)}`, 'p-ok'], ['받을 수 있는 주담대', man(V.cap), (V.capWhy === 'DSR' ? '소득 심사(DSR)' : V.capWhy === '한도' ? '집값 구간' : 'LTV') + ' 최대' + (man(V.mort) !== man(V.cap) ? ` · 이 중 ${man(V.mort)} 씀` : ''), V.capWhy === 'DSR' && V.over ? 'p-bad' : ''],
       ['월 상환', man(V.pay), V.share == null ? (V.other ? '주담대 + 그 밖 대출, 첫 달' : '주담대') : `${V.other ? '첫 달 · ' : ''}월급의 ${Math.round(V.share)}%`, V.share > 40 ? 'p-bad' : ''], ['총 대출 이자', man(V.intr), `주담대 ${V.yrs}년${V.other ? ` · 그 밖 ${V.oYrs}년` : ''}`], ['부대비용', man(V.cost), `취득세 ${man(V.tax)} 포함`]]);
-    $('#pfSum').innerHTML = pRows([['내 현금', `<b>${man(V.seed)}</b>`], ['주담대', `<b>${man(V.mort)}</b>`], ...(V.other ? [['그 밖 대출', `<b>${man(V.other)}</b>`]] : []), ['취득세', '−' + man(V.tax)], ['중개 · 법무 · 이사', '−' + man(V.etc)], ['<b>볼 수 있는 집값</b>', `<b class="p-ok">${eok(V.p)}</b>`]])
+    $('#pfSum').innerHTML = pRows([['내 현금', `<b>${man(V.seed)}</b>`], ['쓸 주담대', `<b>${man(V.mort)}</b>`], ...(V.other ? [['그 밖 대출', `<b>${man(V.other)}</b>`]] : []), ['취득세', '−' + man(V.tax)], ['중개 · 법무 · 이사', '−' + man(V.etc)], ['<b>볼 수 있는 집값</b>', `<b class="p-ok">${eok(V.p)}</b>`]])
       + (V.alt ? `<p class="p-nt">받는 순서를 바꾸면 집값 ${eok(V.alt)}까지 볼 수 있어요.</p>` : '') + (V.dsr.est ? '<p class="p-nt">연소득은 월급으로 어림했어요 🔧</p>' : '');
   }
   { const [a, b] = cst.hhR, H = [[0, '전체'], [3, '300+'], [5, '500+'], [7, '1,000+']], hit = b === HHN && H.some(x => x[0] === a);   // 휴대폰 막대에서 고른 다른 구간은 칩 하나로 보여 줌
