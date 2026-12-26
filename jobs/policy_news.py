@@ -8,6 +8,7 @@
 정부 발표 연결(2026-12-24 사용자): 정책브리핑 정책뉴스 API(collector/press.py)가 열리면 정부 글과 맞는 후보만 바로 올리고('공식'), 뉴스만 있는 후보는 '확인 전'으로 둔다
 (위 5곳·이틀 규칙은 안 씀 — 10-29 이후 자동 추가 3건 중 2건이 틀림). API 를 못 받은 날은 예전 규칙 그대로.
 마감일 감시(2026-12-24 사용자): 만료 30일 전부터 그 주제만 따로 찾는다(collector/deadline.py, due()).
+철도 소식(2026-12-26 사용자): 노선별 착공·개통 연기·예타 등을 찾아 텔레그램으로만 알린다(collector/rail_news.py, rail()).
 
     python -m jobs.policy_news [--issue-file new.md] [--days 3]
 """
@@ -28,6 +29,7 @@ from collector import newtown_news as N
 from collector import official as O
 from collector import policy_news as P
 from collector import press as PR
+from collector import rail_news as R
 from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
 from collector.regions import REGIONS
@@ -229,6 +231,7 @@ def run(db: Db, days: int, issue_file: str | None) -> int:
     official_check(db, today, items)
     due(db, today)
     newtown(db, today, days)
+    rail(db, today, days, wr)
     return 0
 
 
@@ -302,6 +305,44 @@ def newtown(db: Db, today, days: int) -> None:
             f"• {c.zone_nm} → {c.stage} · 언론사 {len(c.press)}곳: {c.titles[0][1][:60]}" for c in new)))
     seen |= {f"{c.code}|{c.stage}" for c in new}
     db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(NT_SEEN)}, {lit(json.dumps(sorted(seen), ensure_ascii=False))}::jsonb) "
+             "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
+
+
+RAIL_SEEN = "rail_news_seen"   # user_state: {'노선|소식': 마지막으로 본 날}
+
+
+def rail_msg(new: list[R.Cand], wr: set[str] = frozenset()) -> str:
+    """노선마다 한 묶음, 관심 지역을 지나는 노선 먼저."""
+    by: dict[str, list[R.Cand]] = {}
+    for c in new:
+        by.setdefault(c.line.key, []).append(c)
+    out = ["<b>🚇 철도 소식 후보</b>(사이트는 안 바뀜. 넣으려면 Claude 에게 '철도 반영')"]
+    for cs in sorted(by.values(), key=lambda cs: (not star(R.codes(cs[0].line), wr), cs[0].line.key)):
+        x = cs[0].line
+        out.append(f"• {html.escape(x.key)}{star(R.codes(x), wr)}")
+        for c in cs:
+            _, t, u = c.titles[-1]
+            out.append(f'  {c.step} · 언론사 {len(c.press)}곳: <a href="{html.escape(u)}">{html.escape(t[:50])}</a>')
+    return "\n".join(out)
+
+
+def rail(db: Db, today, days: int, wr: set[str] = frozenset()) -> None:
+    """철도 노선 단계 변화 후보(collector/rail_news.py) → 텔레그램. 확인 뒤 collector/projects.py 를 손으로 고친다."""
+    try:
+        arts = fetch(1, R.QUERIES)
+    except (NewsBlocked, OSError) as e:
+        print(f"  철도 뉴스 검색 막힘: {e}", file=sys.stderr)
+        return
+    got = select(db, f"SELECT v FROM user_state WHERE k = {lit(RAIL_SEEN)}")
+    seen = ((json.loads(got[0]["v"]) if isinstance(got[0]["v"], str) else got[0]["v"]) or {}) if got else {}
+    cands = R.candidates(arts, today, days)
+    new, seen = R.fresh(cands, seen, today)
+    print(f"  철도 기사 {len(arts):,}건, 후보 {len(cands)}건, 새 알림 {len(new)}건" + "".join(f"\n   {c.id} 언론사 {len(c.press)}" for c in cands))
+    if not cands or not T.enabled():   # 알림을 못 보내는 곳(손으로 돌린 시험)에서는 '이미 알림'으로 적지 않는다
+        return
+    if new:
+        print("  텔레그램:", T.send_or_keep(db, rail_msg(new, wr)))
+    db.query(f"INSERT INTO user_state (k, v) VALUES ({lit(RAIL_SEEN)}, {lit(json.dumps(seen, ensure_ascii=False))}::jsonb) "
              "ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now();")
 
 
