@@ -8,6 +8,11 @@ on:
     workflows: [daily-snapshot]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      accept:
+        description: "자료 점검이 막아도 배포하고 지금 자료를 새 기준으로(일부러 줄였을 때만)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,6 +64,16 @@ jobs:
           python tools/prototype/compute.py > /dev/null
           python tools/prototype/build_v2.py --web house-check
           ls -la house-check
+      - name: 자료 점검(배포 전, 크게 틀렸으면 배포 안 함 → 어제 사이트 그대로)
+        # 2026-12-26 사용자 '자동 점검 만들기': 입주 예정이 3주 동안 다른 동네에 붙어 있었는데 수집은 성공이라 아무도 몰랐음.
+        #   위치 어긋남·갑자기 줄거나 튄 것·오래된 것(jobs/data_check.py). 이상은 텔레그램으로, 로그에는 이름표와 개수만
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HC_DB_BACKEND: psql
+          ACCEPT: ${{ inputs.accept && '--accept' || '' }}
+          PYTHONUNBUFFERED: "1"
+        run: python -m jobs.data_check --dir house-check $ACCEPT
       - name: 화면 점검(배포 전, 실패하면 배포 안 함 → 어제 사이트 그대로)
         run: |
           npm i --no-save --silent --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
