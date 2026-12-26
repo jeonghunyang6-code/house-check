@@ -22,6 +22,45 @@ FROM (
 WHERE d.deal_key = v.deal_key AND d.prev_high_10k IS DISTINCT FROM v.ph;
 
 -- 2) 단지 × 면적군 지표
+-- 1-1) 지금 전세 (당월·전월, DB 원본 rents 의 실제 중앙값, 사라진 신고 제외). 신규가 있으면 신규, 하나도 없으면 전체(갱신·유형 공백 포함)
+--      2026-12-26 사용자 '역전세 표시': 새 계약 1건짜리 판정이 '위험'의 57%였다(1건 13.4% vs 4건 이상 5% 안팎)
+--      ① 새 계약이 🔧 3건 미만이면 6개월로 넓힌다. 앞 4달은 rents 에 없어 rent_monthly 월 중앙값을 건수만큼 펼쳐 중앙값
+--      ② 공공임대로 추정되는 새 계약은 뺀다: 🔧 같은 단지·면적·금액 3건 이상 + 500만 단위가 아님(장기전세·국민임대는 끝수가 있는 고시 금액).
+--         앞 4달은 낱건이 없어 그 달 새 계약 3건 이상 + 월 중앙값이 250만 단위가 아니면 그 달을 통째로 뺀다
+CREATE TEMP TABLE _js ON COMMIT DROP AS
+WITH r AS (
+  SELECT apt_seq, area_group, deposit_10k AS d, contract_type = '신규' AS nw,
+    contract_type = '신규' AND mod(deposit_10k, 500) <> 0
+      AND count(*) FILTER (WHERE contract_type = '신규') OVER (PARTITION BY apt_seq, area_group, deposit_10k) >= 3 AS pub
+  FROM rents WHERE contract_month IN ({CUR_M}, {PREV_M}) AND monthly_rent_10k = 0 AND NOT disappeared
+),
+a AS (
+  SELECT apt_seq, area_group, count(*) FILTER (WHERE nw AND NOT coalesce(pub, false)) AS n2, count(*) FILTER (WHERE pub) AS npub,
+    percentile_cont(0.5) WITHIN GROUP (ORDER BY d) FILTER (WHERE NOT coalesce(pub, false)) AS jall,
+    count(*) FILTER (WHERE NOT coalesce(pub, false)) AS nall
+  FROM r GROUP BY 1, 2
+),
+o AS (
+  SELECT apt_seq, area_group, n_jeonse_new AS n, jeonse_new_median_10k AS d,
+    n_jeonse_new >= 3 AND mod(jeonse_new_median_10k::numeric, 250) <> 0 AS pub
+  FROM rent_monthly WHERE contract_month >= to_char({TODAY}::date - INTERVAL '5 months', 'YYYYMM') AND contract_month < {PREV_M}
+    AND n_jeonse_new > 0 AND jeonse_new_median_10k IS NOT NULL
+),
+u AS (
+  SELECT apt_seq, area_group, d, false AS old FROM r WHERE nw AND NOT coalesce(pub, false)
+  UNION ALL
+  SELECT o.apt_seq, o.area_group, o.d, true FROM o LEFT JOIN a USING (apt_seq, area_group) CROSS JOIN LATERAL generate_series(1, o.n)
+  WHERE NOT o.pub AND coalesce(a.n2, 0) < 3
+),
+w AS (
+  SELECT apt_seq, area_group, count(*) AS nnew, percentile_cont(0.5) WITHIN GROUP (ORDER BY d) AS jnew FROM u GROUP BY 1, 2
+),
+ox AS (SELECT apt_seq, area_group, sum(n) AS n FROM o WHERE pub GROUP BY 1, 2)
+SELECT apt_seq, area_group, w.jnew, w.nnew, a.jall, a.nall,
+  CASE WHEN w.nnew IS NULL THEN NULL WHEN coalesce(a.n2, 0) >= 3 THEN 2 ELSE 6 END AS months,
+  coalesce(a.npub, 0) + CASE WHEN coalesce(a.n2, 0) < 3 THEN coalesce(ox.n, 0) ELSE 0 END AS excl
+FROM a FULL JOIN w USING (apt_seq, area_group) LEFT JOIN ox USING (apt_seq, area_group);
+
 DELETE FROM complex_metrics;
 INSERT INTO complex_metrics
 WITH base AS (  -- 기준 시세용: 중개·비해제, 1층 제외 (📖 P1 "1층 제외, 중층 이상" 영상 1:33. 2026-10-18 실측 1층 약 8% 낮음)
@@ -62,14 +101,7 @@ tr AS (
   SELECT DISTINCT ON (apt_seq, area_group) apt_seq, area_group, v AS trough, m AS trough_m
   FROM ref WHERE m >= DATE '2022-07-01' ORDER BY apt_seq, area_group, v, m
 ),
-js AS (  -- 당월·전월 전세: DB 원본(rents)의 실제 중앙값. 신규가 있으면 신규, 없으면 전체(갱신·유형 공백 포함). 사라진 신고 제외
-  SELECT apt_seq, area_group,
-    percentile_cont(0.5) WITHIN GROUP (ORDER BY deposit_10k) FILTER (WHERE contract_type = '신규') AS jnew,
-    count(*) FILTER (WHERE contract_type = '신규') AS nnew,
-    percentile_cont(0.5) WITHIN GROUP (ORDER BY deposit_10k) AS jall, count(*) AS nall
-  FROM rents WHERE contract_month IN ({CUR_M}, {PREV_M}) AND monthly_rent_10k = 0 AND NOT disappeared
-  GROUP BY 1, 2
-),
+js AS (SELECT * FROM _js),   -- 지금 전세: 위 1-1)
 c AS (
   -- B2 고점·저점: 보관 파일에서 계산한 값(deal_anchor)이 있으면 그것, 없으면 DB 의 거래로 계산한 값
   SELECT a1.*, hi.high_10k, hi.high_date, coalesce(an.peak_10k, pk.peak) AS peak, coalesce(an.peak_m, to_char(pk.peak_m, 'YYYYMM')) AS peak_m,
@@ -175,9 +207,9 @@ SELECT apt_seq, area_group, {TODAY},
   n_365, high_10k, high_date, last_date,
   phase, round(chg::numeric, 2), up, down, last3,
   round(region_chg::numeric, 2), round((chg - region_chg)::numeric, 2),
-  -- D3 (📖 p.153): 24개월 전 전세 2건 이상일 때만 판정
+  -- D3 (📖 p.153): 24개월 전 전세 2건 이상, 지금 새 계약 🔧 3건 이상일 때만 판정(1-1)
   CASE WHEN n24 >= 2 THEN round(j24)::int END, n24,
-  CASE WHEN j IS NOT NULL AND n24 >= 2 THEN j < j24 END,
+  CASE WHEN jsrc = '신규' AND jn >= 3 AND n24 >= 2 THEN j < j24 END,
   CASE WHEN j IS NOT NULL THEN round(j * 0.1)::int END,
   -- A6: 2020=100 원화 기준 실질 시세, 2020년 1분기 대비 실질 변화
   CASE WHEN ref IS NOT NULL AND cpi_now > 0 THEN round(ref * 100.0 / cpi_now)::int END,
@@ -195,6 +227,9 @@ FROM (
   WHERE c.ref_days IS NOT NULL AND NOT d.is_cancelled AND d.deal_type = '중개' AND d.contract_date > {TODAY} - c.ref_days
   GROUP BY 1, 2) x
 WHERE m.apt_seq = x.apt_seq AND m.area_group = x.area_group;
+
+UPDATE complex_metrics m SET jeonse_months = j.months, jeonse_excl = nullif(j.excl, 0)
+FROM _js j WHERE j.apt_seq = m.apt_seq AND j.area_group = m.area_group AND (j.months IS NOT NULL OR j.excl > 0);
 
 UPDATE complex_metrics m SET jeonse_24m_approx = NOT EXISTS (
   SELECT 1 FROM rent_j24 t WHERE t.apt_seq = m.apt_seq AND t.area_group = m.area_group

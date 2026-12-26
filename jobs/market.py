@@ -233,7 +233,7 @@ def run(db: Db) -> dict[str, tuple]:
         share = round(tot_r * 100.0 / tot_n, 1)
         part = " · ".join(f"{nm} {int(d3[sd]['r']) * 100.0 / int(d3[sd]['n']):.1f}%({int(d3[sd]['n']):,}개)"
                           for sd, nm in (("11", "서울"), ("41", "경기"), ("28", "인천")) if sd in d3 and int(d3[sd]["n"]))
-        sig["d3_reverse_share"] = (share, "참고", f"수도권 단지·면적 {tot_n:,}개 중 지금 전세가 2년 전 전세보다 낮은 곳 {tot_r:,}개 ({share}%): {part}. "
+        sig["d3_reverse_share"] = (share, "참고", f"새 전세 계약 3건 이상인 수도권 단지·면적 {tot_n:,}개 중 지금 전세가 2년 전 전세보다 낮은 곳 {tot_r:,}개 ({share}%): {part}. "
                                    "대비금 = 전세가의 10%(📖 p.153)")
     else:
         sig["d3_reverse_share"] = (None, "데이터 없음", "역전세 위험 단지 비율")

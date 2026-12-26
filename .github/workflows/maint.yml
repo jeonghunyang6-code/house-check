@@ -1,5 +1,6 @@
 # DB 용량 손보기(필요할 때 손으로 실행). 무료 한도 500MB.
 #   rone_archive: R-ONE 주간 지수 2020 전·서울·수도권 밖 지역 → Releases raw-data `rone_weekly_hist.csv.gz` (jobs/rone_archive.py), 뒤에 VACUUM FULL
+#   metrics: 단지 지표만 다시 계산(sql/metrics.sql 을 고친 날, 수집 없이). 끝나면 site 를 손으로 실행
 # 필요한 시크릿: DATABASE_URL
 name: maint
 
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "rone_archive"
+        description: "rone_archive | metrics"
         default: rone_archive
       dry:
         type: boolean
@@ -44,8 +45,17 @@ jobs:
           HC_DB_BACKEND: psql
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.rone_archive ${{ inputs.dry && '--dry' || '' }}
+      - name: 단지 지표 다시 계산
+        if: ${{ inputs.task == 'metrics' && !inputs.dry }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          HC_DB_BACKEND: psql
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python -m jobs.metrics
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "VACUUM FULL complex_metrics"
       - name: 빈 공간 정리
-        if: ${{ !inputs.dry }}
+        if: ${{ inputs.task == 'rone_archive' && !inputs.dry }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |

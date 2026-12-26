@@ -67,7 +67,7 @@ for r in iter_sums(_store, sorted({s.split('-')[0] for s in SEQS})):
                                    **{k: (int(r[k]) if r[k] != '' else None) for k in ('n_jeonse', 'jeonse_median_10k', 'n_jeonse_new', 'jeonse_new_median_10k', 'n_jeonse_renew')}))
 out['cx_rent'].sort(key=lambda r: r['m'])
 out['cx_phase'] = select(db, f"""SELECT apt_seq, area_group, phase, pattern, chg_12m, up_months, down_months, last3, region_chg_12m, rel_strength,
- jeonse_10k, jeonse_n, jeonse_src, jeonse_24m_10k, jeonse_24m_n, jeonse_24m_approx, reverse_risk, reserve_10k, real_ref_10k, base2020_10k, real_chg_2020,
+ jeonse_10k, jeonse_n, jeonse_src, jeonse_24m_10k, jeonse_24m_n, jeonse_24m_approx, reverse_risk, jeonse_months, jeonse_excl, reserve_10k, real_ref_10k, base2020_10k, real_chg_2020,
  households, turnover_pct, turnover_state, e3_seqs, e3_target_10k, e3_chg_12m, rel_strength_e3, e2_ratio, e2_n, e2_basis, e4_cap_10k, e4_cap_n, e4_compress, e4_sizes,
  f1_zone_24m, f1_sgg_24m, f1_ipju, f1_next, d4_jeonse_chg, d4_n, d4_cause, a5_est_10k, a5_from_ag, a5_n, c6_band_hh, c6_band_turn, c6_region_med, c6_reason
  FROM complex_metrics WHERE apt_seq IN ({sl}) AND area_group IN (84,85)""")
@@ -113,7 +113,7 @@ out['cx_rphase'] = select(db, f"SELECT apt_seq, region_name, phase, chg_12m, aso
 # D3. 후보 단지 찾기 (⑦): 기준 시세가 있는 단지·면적 전체 + 급지·표시
 out['cand'] = select(db, f"""SELECT m.apt_seq, m.area_group, coalesce(m.ref_10k, m.a5_est_10k) AS ref_10k, m.ref_10k IS NULL AS est, m.confidence, rp.phase, m.pattern, m.turnover_pct, c.apt_name, c.region_code, c.umd_name,
   c.build_year, k.households, g.grade, g.flag_rebuild, g.flag_gap, g.new_big_name, l.down_rank,
-  rb.vl_rat, rb.land_per_hh, rb.use_zone, rz.stage, rz.stage_no, rz.gen_pct, rz.src AS zsrc, m.jeonse_10k, m.jeonse_n, m.reverse_risk, m.jeonse_24m_10k, m.no_rebound, m.a5_from_ag
+  rb.vl_rat, rb.land_per_hh, rb.use_zone, rz.stage, rz.stage_no, rz.gen_pct, rz.src AS zsrc, m.jeonse_10k, m.jeonse_n, m.reverse_risk, m.jeonse_24m_10k, m.jeonse_months, m.jeonse_excl, m.no_rebound, m.a5_from_ag
  FROM complex_metrics m JOIN complexes c USING (apt_seq)
  LEFT JOIN kapt_complexes k ON k.kapt_code = c.kapt_code
  LEFT JOIN complex_liquidity l ON l.apt_seq = m.apt_seq
