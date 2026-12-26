@@ -587,6 +587,16 @@ def remodel_lines(db: Db, seqs: list[str], names: dict[str, str]) -> list[str]:
             for r in rows]
 
 
+def health_line(db: Db, today) -> str:
+    """주간 요약 끝줄: 배포 전 자료 점검(jobs/data_check.py)이 살아 있는지. 점검이 멈춘 것도 알 수 있게(2026-12-26)."""
+    got = select(db, "SELECT v->>'at' AS at, (SELECT count(*) FROM jsonb_object_keys(coalesce(v->'open', '{}'::jsonb))) AS n FROM user_state WHERE k = 'data_seen'")
+    at = date.fromisoformat(got[0]["at"]) if got and got[0].get("at") else None
+    if at is None or (today - at).days > 3:
+        return "🩺 자료 자동 점검이 멈췄어요" + (f"(마지막 {at:%m/%d})" if at else "")
+    n = int(got[0]["n"] or 0)
+    return f"🩺 자료 점검 {at:%m/%d}: " + (f"안 풀린 이상 {n}건" if n else "이상 없음")
+
+
 def weekly(db: Db, save: bool = True) -> str:
     """금요일 주간 요약. 관심 단지는 이번 주 신고가 있거나 저장 호가 매물 수가 바뀌었거나 기준 시세가 지난주보다 1% 🔧 넘게 바뀐 곳만(2026-10-25 사용자 요청: 줄이고 이모지)."""
     today = datetime.now(KST).date()
@@ -653,6 +663,7 @@ def weekly(db: Db, save: bool = True) -> str:
     if ck:
         out.append("\n🧾 <b>손 관리 자료 확인</b>")
         out += ck
+    out.append("\n" + health_line(db, today))
     mb = db_mb(db)
     url = site(db)
     out.append(f"\n{'⚠️' if mb >= DB_WARN_MB else '💾'} DB {mb}MB/500MB" + (f"  🔗 {url}" if url else ""))
