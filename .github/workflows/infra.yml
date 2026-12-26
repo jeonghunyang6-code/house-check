@@ -40,6 +40,13 @@ jobs:
           HC_DB_BACKEND: psql
           PYTHONUNBUFFERED: "1"
         run: python -m jobs.infra "${{ inputs.mode || 'park' }}"
+      - name: 건물 모양 파일(hanosm)
+        if: ${{ inputs.mode == 'hanosm' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: han_osm
+          path: han_osm.json.gz
+          retention-days: 5
       - name: 한강변 추정(분기, OSM 물가 · 2026-11-15)
         if: ${{ github.event_name == 'schedule' && !cancelled() }}
         env:

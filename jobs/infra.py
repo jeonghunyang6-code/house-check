@@ -557,6 +557,26 @@ def run_hanbank(db: Db) -> int:
     return 0
 
 
+def run_hanosm(path: str) -> int:
+    """OSM 한강 물·건물 모양을 파일로만 저장(DB 안 바꿈). 한강뷰 계산 시험용 자료(© OpenStreetMap contributors, ODbL)."""
+    import gzip
+    import json as J
+    from collector import hanbank as H
+    try:
+        river = H.fetch()
+        time.sleep(20)
+        shp = H.fetch_shapes()
+    except H.Stop as e:
+        print(f"  멈춤: {e}", file=sys.stderr)
+        return 2
+    b = [{"id": e["id"], "t": {k: v for k, v in (e.get("tags") or {}).items() if k in ("name", "building", "building:levels", "height", "addr:housenumber", "ref", "addr:unit")},
+          "g": [[round(p["lat"], 6), round(p["lon"], 6)] for p in e.get("geometry") or []]} for e in shp.get("elements", [])]
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        J.dump({"river": river, "b": b}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"  강 요소 {len(river.get('elements', []))}개, 건물 {len(b)}개, 층수 있음 {sum('building:levels' in x['t'] for x in b)}개, 이름 있음 {sum('name' in x['t'] for x in b)}개")
+    return 0
+
+
 CLOSED = ("폐점", "예정")   # 이름에 이 말이 있으면 문을 닫았거나 아직 안 연 곳
 
 
@@ -593,12 +613,14 @@ def run_mart(db: Db, path: str | None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["stations", "schoolzone", "midzone", "elem", "academy", "hospital", "park", "mart", "access", "hanbank"])
+    ap.add_argument("mode", choices=["stations", "schoolzone", "midzone", "elem", "academy", "hospital", "park", "mart", "access", "hanbank", "hanosm"])
     ap.add_argument("--dir", help="stations: 미리 받아 둔 st_<번호>.csv 폴더, access: <번호>.bin 역간거리 파일 폴더")
     ap.add_argument("--file", help="mart: 대형마트 TSV")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
     t0 = time.monotonic()
+    if a.mode == "hanosm":   # DB 안 씀
+        return run_hanosm(a.file or "han_osm.json.gz")
     try:
         db = connect(a.db)
         rc = {"stations": lambda: run_stations(db, a.dir), "schoolzone": lambda: run_schoolzone(db),

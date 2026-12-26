@@ -47,6 +47,29 @@ def fetch(opener=urllib.request.urlopen) -> dict:
     raise RuntimeError(f"Overpass 실패: {last}")
 
 
+# 건물 모양(2026-12-26 사용자 '한강뷰 시안'): 동·층별 시야 계산용. 아파트 + 10층 이상 다른 건물의 외곽선과 층수·높이·이름(동 번호)
+SHAPE_QUERY = f"""[out:json][timeout:280];
+(way["building"="apartments"]({BBOX[0]},{BBOX[1]},{BBOX[2]},{BBOX[3]});
+ way["building"]["building:levels"~"^[1-9][0-9]$"]({BBOX[0]},{BBOX[1]},{BBOX[2]},{BBOX[3]}););
+out tags geom;"""
+
+
+def fetch_shapes(opener=urllib.request.urlopen) -> dict:
+    last = None
+    for u in URLS:
+        req = urllib.request.Request(u, data=urllib.parse.urlencode({"data": SHAPE_QUERY}).encode(), headers={"User-Agent": "house-check/1.0"})
+        try:
+            with opener(req, timeout=300) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 429):
+                raise Stop(f"Overpass HTTP {e.code}") from None
+            last = e
+        except OSError as e:
+            last = e
+    raise RuntimeError(f"Overpass 건물 모양 실패: {last}")
+
+
 def xy(la: float, lo: float) -> tuple[float, float]:
     return lo * KX, la * KY
 
