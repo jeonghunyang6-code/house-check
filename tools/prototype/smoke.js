@@ -53,7 +53,7 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     await q.goto(url); await q.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 });
     bad.push(...await mc(q));
     // PC: 검색한 단지는 상세 화면에서 열리고, 브라우저 뒤로 가기는 앞 탭으로(사이트를 나가지 않음)
-    await q.click('#tabbar button[data-t="watch"]'); await q.waitForTimeout(300); await q.fill('#pcQ', '고덕'); await q.waitForTimeout(300); await q.press('#pcQ', 'Enter'); await q.waitForTimeout(800);
+    await q.click('#tabbar button[data-t="daily"]'); await q.waitForTimeout(300); await q.click('#pmCmp'); await q.waitForTimeout(300); await q.fill('#pcQ', '고덕'); await q.waitForTimeout(300); await q.press('#pcQ', 'Enter'); await q.waitForTimeout(800);
     const at = () => q.evaluate(() => [...document.querySelectorAll('#tabbar button')].filter(x => x.getAttribute('aria-current')).map(x => x.dataset.t).join() + (document.getElementById('detail').hidden ? '' : '+창'));
     if (await at() !== 'daily') bad.push('PC 검색 → 상세 화면이 안 열림: ' + await at());
     await q.goBack(); await q.waitForTimeout(500); if (q.url() !== url || await at() !== 'watch') bad.push('뒤로 가기가 앞 탭으로 안 감: ' + q.url());

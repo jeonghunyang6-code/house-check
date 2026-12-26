@@ -3,7 +3,8 @@
 const PHONE = { width: 400, height: 900 }, PC = { width: 1440, height: 900 };
 const phoneDaily = () => { const t = document.querySelector('#dHead').innerText, g = (r) => (t.match(r) || [])[1] || null;
   return { '기준 시세': g(/기준 시세\s*([\d.,]+[억만])/), '급매선': g(/급매선\s*([\d.,]+[억만])/), '최저 호가': g(/호가 최저\s*([\d.,]+[억만])/), '전세가율': g(/전세가율 ([\d]+%)/), all: document.querySelector('#daily .tab').innerText }; };
-const pcDailyNow = () => Object.fromEntries([...document.querySelectorAll('#pdSt > div')].map(d => [d.querySelector('dt').innerText.trim(), d.querySelector('dd').innerText.trim()]));
+const pcDailyNow = () => { const o = Object.fromEntries([...document.querySelectorAll('#pdSt > div')].map(d => [d.querySelector('dt').innerText.trim(), d.querySelector('dd').innerText.trim()]));   // 급매선 = 가격 자(매물이 있을 때) 또는 가격 판단 줄, 최저 호가 = 맨 위 큰 숫자
+  o['급매선'] = ((document.querySelector('#pdDist').textContent.match(/급매선\s*([\d.,]+[억만])/) || document.querySelector('#pdJudge').textContent.match(/급매선 기준 −5%\s*([\d.,]+[억만])/)) || [])[1]; o['최저 호가'] = /싼 호가/.test(document.querySelector('#pdBigS').textContent) ? document.querySelector('#pdBig').textContent.trim() : null; return o; };
 const phoneWatch = () => Object.fromEntries([...document.querySelectorAll('#wList .irow')].map(r => [r.querySelector('.open').dataset.s, { pr: (r.querySelector('.pr') || {}).innerText || '', low: ((r.innerText.match(/최저 호가 ([\d.,]+[억만])/)) || [])[1] || null, y1: ((r.innerText.match(/1년 ([+\-−][\d.]+%)/)) || [])[1] || null }]));
 const pcWatchNow = () => Object.fromEntries([...document.querySelectorAll('#pwTab tbody tr')].map(r => { const c = [...r.cells].map(x => x.innerText.trim()); return [r.querySelector('.nmb').dataset.s, { pr: c[1], y1: c[2], low: c[3] }]; }));
 
@@ -19,7 +20,7 @@ const phoneRest = {
 const pcRest = {
   home: () => { const k = [...document.querySelectorAll('#phSt > div')].map(d => [d.querySelector('dt').innerText, d.querySelector('dd').innerText.trim()]), f = (re) => (k.find(x => re.test(x[0])) || [])[1], o = { '1년 변동': f(/1년 변동/), '전환 신호': (f(/신호/) || '')[0], '주담대 금리': f(/금리/) };
     [...document.querySelectorAll('#phPer tbody tr')].forEach(r => { const c = [...r.cells], n = c[0].cloneNode(true); n.querySelectorAll('small').forEach(e => e.remove()); o['변동 ' + n.textContent.trim()] = c.slice(2).map(x => x.innerText.replace('%', '').trim()).join(' '); }); return o; },
-  find: () => { const v = [...document.querySelectorAll('#pfSt dd')].map(e => e.innerText.trim()), o = { '볼 수 있는 집값': v[0], '받을 수 있는 주담대': v[1], '월 상환': v[2], '총 대출 이자': v[3], '부대비용': v[4], '후보 수': (document.querySelector('#pfN').innerText.match(/[\d,]+곳/) || [])[0] };
+  find: () => { const v = [...document.querySelectorAll('#pfSt dd')].map(e => e.innerText.trim()), o = { '볼 수 있는 집값': document.querySelector('#pfBig').innerText.trim(), '받을 수 있는 주담대': v[0], '월 상환': v[1], '총 대출 이자': v[2], '부대비용': v[3], '후보 수': (document.querySelector('#pfN').innerText.match(/[\d,]+곳/) || [])[0] };
     [...document.querySelectorAll('#pfTab tbody tr')].slice(0, 10).forEach((r, i) => { o['후보 ' + (i + 1)] = r.querySelector('.nmb').dataset.s + ' ' + (r.cells[r.cells.length - 2].innerText.match(/[\d.]+억/) || [])[0]; }); return o; },
   plan: () => { const X = (s) => document.querySelector(s).innerText.trim(), o = { '가진 돈': X('#ppSeed'), '살 수 있는 집값': X('#ppMax'), '움직일 때': X('#ppGo').replace('곳', '') };
     [...document.querySelectorAll('#ppTab tbody tr')].forEach((r, i) => { o['필요 현금 ' + (i + 1)] = r.cells[2].innerText.trim() + ' ' + r.cells[3].innerText.trim(); }); return o; } };
@@ -43,7 +44,7 @@ module.exports = async (page, { max = 5, areas = ['84', '59'], wait = 60 } = {})
       await size(PHONE); for (const _ of [0, 1]) { await page.evaluate((s) => { const e = document.querySelector('#dSel'); e.value = s; e.dispatchEvent(new Event('change', { bubbles: true })); }, L[i]); await page.waitForTimeout(wait); }   // 두 번: 늦게 온 자료까지 그려진 뒤 견줌
       const a = await page.evaluate(phoneDaily); await size(PC); const b = await page.evaluate(pcDailyNow), at = `상세 ${i + 1}번째 ${ar}㎡ `; cx++;
       ['기준 시세', '급매선', '최저 호가', '전세가율'].forEach((k) => eq(at + k, a[k], b[k]));
-      for (const t of await page.evaluate(() => [...document.querySelectorAll('#pdTabs button')].filter(x => !x.hidden).map(x => x.dataset.v))) {   // 안쪽 탭마다: 내용이 있고 옆으로 넘치지 않음
+      for (const t of await page.evaluate(() => [...document.querySelectorAll('#pdTabs button')].filter(x => !x.hidden && x.dataset.v).map(x => x.dataset.v))) {   // 안쪽 탭마다: 내용이 있고 옆으로 넘치지 않음
         await click(`#pdTabs button[data-v="${t}"]`);
         const v = await page.evaluate(() => { const q = [...document.querySelectorAll('#pcD .p-bd')].filter(x => !x.hidden)[0], R = q.getBoundingClientRect(); return { len: q.innerText.trim().length, over: document.documentElement.scrollWidth - innerWidth, out: [...q.children].some(c => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('table, .p-r, .seg, svg')].some(e => { const k = e.getBoundingClientRect(); return k.width && k.right > r.right + 1.5; }); }), nan: /NaN|undefined|Infinity/.test(q.innerText) }; });
         if (v.len < 20) say(at + t + ' 칸이 비어 있음'); if (v.over > 0 || v.out) say(at + t + ' 칸이 옆으로 넘침'); if (v.nan) say(at + t + ' 칸에 깨진 값');

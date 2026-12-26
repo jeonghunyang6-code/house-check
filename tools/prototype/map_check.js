@@ -9,7 +9,7 @@ const fake = () => {
 module.exports = async (page) => {
   const bad = [], click = (q) => page.evaluate((s) => document.querySelector(s).click(), q);
   const see = async (t) => { await page.waitForTimeout(250); const v = await page.evaluate(() => ({ card: document.querySelector('#dMapCard').clientWidth, sz: window.__nm ? window.__nm.sz : null })); if (!v.sz || v.sz[0] !== v.card || v.sz[1] < 200) bad.push(`PC 네이버 지도 칸 크기가 안 맞음(${t}): 칸 ${v.card} ↔ 지도 ${v.sz}`); };
-  const pick = (i) => page.evaluate((k) => { const e = document.querySelector('#pdSel'); e.value = e.options[Math.min(k, e.options.length - 1)].value; e.dispatchEvent(new Event('change', { bubbles: true })); }, i);
+  const pick = (i) => page.evaluate((k) => { const e = document.querySelector('#dSel'); e.value = e.options[Math.min(k, e.options.length - 1)].value; e.dispatchEvent(new Event('change', { bubbles: true })); }, i);
   await page.evaluate(() => { window.HC_MAPKEY = window.HC_MAPKEY || 'test'; });
   await click('#tabbar button[data-t="daily"]'); await page.waitForTimeout(500);
   await click('#pdTabs button[data-v="loc"]'); await see('처음');
