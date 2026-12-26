@@ -41,7 +41,7 @@ def _run(blds, floors=30):
 
 def test_open_and_blocked():
     a = _run([])
-    assert a["floor"] == 1 and a["grade"] == "여러 동"
+    assert a["floor"] == 1 and a["grade"] == "많음"
     # 앞에 넓고 낮은 건물 → 그 위층부터, 아주 높고 넓은 건물 → 안 보임
     lo = [d for d in _run([(0, 60, 1500, 10, None, "10")])["dongs"] if d[0] == "101"][0]
     assert lo[2] and 10 <= lo[2] <= 14
@@ -53,3 +53,10 @@ def test_neighbor_dong_numbers_and_missing_shape():
     """붙어 있는 두 단지: 동 번호로 나눔. 건물 모양이 없는 새 단지는 단지 중심에 세움."""
     pytest.importorskip("shapely")
     assert V._dongs([("101동", 20, "60"), ("상가", 2, 8)]) == {"101": (20, 60.0)}
+
+
+def test_pack():
+    v = {"grade": "많음", "of": 4, "dongs": [("101", 20, None), ("102", 20, 5), (None, 20, 18)]}
+    assert V.pack(v, 300) == ["많음", 0, 4, 0, [["102", 20, 5], ["", 20, 18], ["101", 20, 0]]]
+    assert V.pack(v, 1500)[:2] == ["고층 일부", 1]
+    assert V.pack({**v, "of": 9}, 300)[0] == "자료 부족" and V.pack({**v, "of": 0}, 300)[0] == "자료 부족"

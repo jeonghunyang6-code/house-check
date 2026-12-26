@@ -45,9 +45,25 @@ def first_floor(eyes: list[float], ground: float, floors: int, floor_m: float, s
     return f if f <= floors else None
 
 
+FAR_VIEW = 1000   # 🔧 m: 이보다 멀면 '멀리'
+
+
 def grade(share: float) -> str:
     """단지 전체 층 가운데 보이는 층 비율 → 화면 말. 🔧"""
-    return "여러 동" if share >= 0.4 else "일부 동 고층" if share >= 0.05 else "거의 안 보임"
+    return "많음" if share >= 0.4 else "고층 일부" if share >= 0.15 else "맨 위 몇 층" if share >= 0.02 else "거의 없음"
+
+
+def pack(v: dict, bank_m: int | None) -> list:
+    """화면용: [말, 멀리 1/0, 대장 동 수, 단지 중심 기준 1/0, [[동|'', 층수, 보이는 층|0]…]]. 동의 절반도 못 맞췄으면 '자료 부족'."""
+    one = any(x[0] == "단지 중심" for x in v["dongs"])
+    far = int((bank_m or 0) > FAR_VIEW)
+    g = v["grade"]
+    if not v["of"] or (not one and len(v["dongs"]) < v["of"] / 2):
+        g = "자료 부족"
+    elif g == "많음" and (far or one):
+        g = "고층 일부"
+    d = [["" if one else (x[0] or ""), x[1], x[2] or 0] for x in sorted(v["dongs"], key=lambda x: -(x[1] - x[2] + 1 if x[2] else 0))]
+    return [g, far, v["of"], int(one), d]
 
 
 def dong_no(name: str | None) -> str | None:
