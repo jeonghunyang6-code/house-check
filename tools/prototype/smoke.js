@@ -39,8 +39,8 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     }
     const map = await p.evaluate(() => !document.getElementById('dMap').hasAttribute('hidden') || !document.getElementById('dNmap').hidden);
     if (!map) bad.push('상세 탭 지도가 안 보임');
-    // PC 화면(1440px): 지어낸 호가를 넣고 다시 열어, 두 화면 숫자가 같은지 견줌(tools/prototype/pc_check.js)
-    await p.evaluate(() => { const s = document.querySelector('#dSel').value, d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), mk = (x) => [58, 59.9, 84.9, 84.8].flatMap((ex, i) => [0, 1, 2, 3].map(k => ({ p: 100000 + i * 20000 + k * 5000 - x, t: k === 3 ? '전세' : '매매', ex, fl: String(3 + k * 5), tot: 20, dir: '남향', dong: String(101 + k), conf: '' })));
+    // PC 화면(1440px): 지어낸 호가를(59㎡ 는 많이 = 매물 언덕, 84㎡ 는 적게 = 점) 넣고 다시 열어, 두 화면 숫자가 같은지 견줌(tools/prototype/pc_check.js)
+    await p.evaluate(() => { const s = document.querySelector('#dSel').value, d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), mk = (x) => [58, 59.9, 84.9, 84.8].flatMap((ex, i) => [...Array(i < 2 ? 12 : 4).keys()].map(k => ({ p: 100000 + i * 20000 + k * 5000 - x, t: k % 4 === 3 ? '전세' : '매매', ex, fl: String(3 + k % 4 * 5), tot: 20, dir: '남향', dong: String(101 + k), conf: '' })));
       localStorage.setItem('v2-naver', JSON.stringify({ [s]: { [d(7)]: mk(0), [d(0)]: mk(3000) } })); });
     await p.reload(); await p.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await p.waitForTimeout(500);
     const pc = await require('./pc_check.js')(p, { max: 4 }); bad.push(...pc.bad);

@@ -77,3 +77,13 @@ def test_b4_applies():
     assert b4_applies(Phase(-5, 2, 9, "하락", "하락장", 6))
     assert b4_applies(Phase(2.9, 4, 8, "하락", "보합장", 1.4))   # 2022-08~11 수도권
     assert not b4_applies(Phase(6.8, 12, 0, "상승", "상승장", 0))
+
+
+def test_rates_export_keeps_every_mortgage_month_and_only_base_changes():
+    from collector.market import rates_export
+
+    rows = [("base_rate", "202403", "3.50"), ("base_rate", "202401", "3.50"), ("base_rate", "202402", None), ("base_rate", "202410", 3.25),
+            ("mortgage_rate", "202402", 3.96), ("mortgage_rate", "202401", "3.99")]
+    assert rates_export(rows) == {"m": [["202401", 3.99], ["202402", 3.96]], "b": [["202401", 3.5], ["202410", 3.25]]}
+    assert rates_export([("base_rate", "202401", 3.5)]) is None
+    assert rates_export([]) is None

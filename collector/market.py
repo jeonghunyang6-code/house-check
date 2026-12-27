@@ -277,3 +277,18 @@ def rate_price_relation(rate: list[tuple[str, float]], price: list[tuple[str, fl
         else:
             out.append((p, "동행" if (dr > 0) == (py > 0) else "역행"))
     return out
+
+
+def rates_export(rows) -> dict | None:
+    """(series, period, value) → {'m': 주담대 [[YYYYMM, %]…], 'b': 기준금리는 바뀐 달만}. 주담대가 없으면 None(화면은 최근 25개월로)."""
+    got: dict[str, dict[str, float]] = {}
+    for series, period, value in rows:
+        if value is not None:
+            got.setdefault(series, {})[period] = float(value)
+    if not got.get("mortgage_rate"):
+        return None
+    base: list[list] = []
+    for period, value in sorted(got.get("base_rate", {}).items()):
+        if not base or base[-1][1] != value:
+            base.append([period, value])
+    return {"m": [[p, v] for p, v in sorted(got["mortgage_rate"].items())], "b": base}
