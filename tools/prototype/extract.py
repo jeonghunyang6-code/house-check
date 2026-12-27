@@ -319,17 +319,6 @@ for r in select(db, """SELECT apt_seq s, area_group ag, count(*) n FROM deals
   WHERE NOT is_cancelled AND deal_type = '중개' AND contract_date > current_date - 365 AND area_group BETWEEN 48 AND 101 GROUP BY 1, 2 ORDER BY 1, 2"""):
     _y1.setdefault(r['s'], {})[r['ag']] = r['n']
 out['v2_y1'] = _y1
-# v2_fl = {단지: [[면적군, 반년 가운데값, 창 안 거래 수, 첫~끝 날 수, 반년 거래 수]]} 기준 시세 창(ref_days) 거래가 14일 🔧 안에 몰리고 반년 가운데값보다 5% 🔧 넘게 높은 곳.
-# 기준 시세는 안 바꿈: 과거 시험(2021~2026, 14일 안에 몰리며 5% 넘게 높던 때)에서 60일 가운데값이 반년보다 다음 3개월 거래를 더 잘 맞힘 → 화면에 알림만
-def _fl():
-    o = {}
-    for r in select(db, """SELECT m.apt_seq a, m.area_group g, m.m6_10k m6, m.m6_n n, count(*) k, max(d.contract_date) - min(d.contract_date) sp
-        FROM complex_metrics m JOIN deals d ON d.apt_seq = m.apt_seq AND d.area_group = m.area_group
-        WHERE m.ref_10k >= m.m6_10k * 1.05 AND d.deal_type = '중개' AND NOT d.is_cancelled AND d.floor IS DISTINCT FROM 1 AND d.contract_date > m.asof - m.ref_days
-        GROUP BY 1, 2, 3, 4 HAVING max(d.contract_date) - min(d.contract_date) <= 14 ORDER BY 1, 2"""):
-        o.setdefault(r['a'], []).append([r['g'], r['m6'], r['k'], int(r['sp']), r['n']])
-    return o
-out['v2_fl'] = _fl()
 # 동네 환금성(2026-12-27, 시장 → 환금성): 최근 1년에 100집 중 팔린 집. 계산 collector/sellpace.py. 관심 단지가 드러나지 않게 수도권 모든 동네·단지를 넣는다
 def _lq():
     from datetime import date as _d
