@@ -548,7 +548,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   <section class="tab-page" id="home" aria-label="시장">
     <div class="pcv" id="pcH">
       <div class="hd"><div><h1 id="phH"></h1><p class="s" id="phS"></p></div><dl class="kp" id="phSt"></dl></div>
-      <div class="tb" role="tablist" aria-label="시장 보기" id="phTabs"><button type="button" role="tab" data-v="p" aria-selected="true">가격</button><button type="button" role="tab" data-v="f" aria-selected="false">흐름</button><button type="button" role="tab" data-v="s" aria-selected="false">심리·거래</button><button type="button" role="tab" data-v="g" aria-selected="false">정책</button><span class="r today" id="phToday"></span></div>
+      <div class="tb" role="tablist" aria-label="시장 보기" id="phTabs"><button type="button" role="tab" data-v="p" aria-selected="true">가격</button><button type="button" role="tab" data-v="f" aria-selected="false">흐름</button><button type="button" role="tab" data-v="s" aria-selected="false">심리·거래</button><button type="button" role="tab" data-v="l" aria-selected="false">환금성</button><button type="button" role="tab" data-v="g" aria-selected="false">정책</button><span class="r today" id="phToday"></span></div>
       <div class="p-bd mk" data-p="p" id="phMk">
         <section><div class="hh"><h2>지역</h2><span id="phKind"></span></div><div class="scr" id="phReg"></div></section>
         <section><div class="hh"><h2>이번 주 지도<small id="phMapS">빨강 오름 · 파랑 내림</small></h2></div><div id="slMkMap"></div></section>
@@ -558,6 +558,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       </div>
       <div class="p-bd" data-p="f" id="phF" hidden><div class="hh"><h2>동네별 대장 아파트<small id="phLdS"></small></h2><span id="slFlM"></span></div><div class="ld" id="phLd"></div><div id="slFlSv"></div><div id="phFl"></div></div>
       <div class="p-bd" data-p="s" id="phM" hidden><section class="foc"><div class="hh"><p class="say">심리·거래·금리를 같은 시간 위에 놓고 보기</p><span style="display:flex;gap:10px"><span id="slSupSrc"></span><span id="slSupSpan"></span></span></div><div id="phMd"></div></section><div id="phM3"></div></div>
+      <div class="p-bd" data-p="l" id="phL" hidden></div>
       <div class="p-bd" data-p="g" id="phG" hidden></div>
     </div>
     <div class="top wrap"><h1>지금 시장은</h1><span class="asof num" id="hAsof"></span></div>
@@ -1450,7 +1451,7 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
 /* 시장 탭 A안(2026-11-21 사용자): 매일 볼 3개(요약·오늘 볼 것·핵심 신호) 아래는 '시장 자세히' 탭 하나만 펼침. 고른 탭은 이 기기에 기억 */
 (function marketTabs() {
   const pick = (v) => { $$('#mSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $$('#mBox .mpane').forEach(p => { p.hidden = p.dataset.p !== v; }); };
-  pick(store.get('v2-mtab', 'p'));
+  pick($(`#mSeg [data-v="${store.get('v2-mtab', 'p')}"]`) ? store.get('v2-mtab', 'p') : 'p');   // 환금성(l)은 PC 에만 있음
   $('#mSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-mtab', b.dataset.v); pick(b.dataset.v); if (b.dataset.v === 'f') drawFlowTab(); });
   if (store.get('v2-mtab', 'p') === 'f') setTimeout(() => drawFlowTab(), 0);   // 흐름 칸은 열 때 그림(관심 단지 거래를 받아야 해서)
 })();
@@ -4143,7 +4144,7 @@ document.addEventListener('change', (e) => { const s = e.target; if (s.matches &
 
 /* ═ 시장 ═ */
 let pcReg = null, phPer = store.get('v2-phper', 'y'), phSort = null;
-const PER = [['m', '1개월'], ['q', '3개월'], ['h', '6개월'], ['y', '1년']], pcTb = () => { const t = store.get('v2-mtab', 'p'); return ['p', 'f', 's', 'g'].includes(t) ? t : 'p'; };
+const PER = [['m', '1개월'], ['q', '3개월'], ['h', '6개월'], ['y', '1년']], pcTb = () => { const t = store.get('v2-mtab', 'p'); return ['p', 'f', 's', 'l', 'g'].includes(t) ? t : 'p'; };
 const HCM = () => window.HC_MINE || new Set(), pOwn = () => [...new Set([...watch].map(s => infoOf(s)[1] || (main(s) || {}).rc).filter(c => c && ((D.weekly || {}).v || {})[c]))];
 const pRegs = () => { const mk = MK_OPTS.map(o => o[0]).filter(k => k !== 'seoul'); return [...mk, ...pOwn().filter(c => !mk.includes(c))]; };   // 내가 고른 지역 + 관심 단지가 있는 곳
 const pLab = (k) => k === 'seoul' ? '서울' : k === 'sudo' ? '수도권' : (MK_OPTS.find(o => o[0] === k) || [])[1] || snm(k), pSn = (k) => /^Z|seoul|sudo/.test(k) ? pLab(k) : snm(k).replace(/^(..+)[구시군]$/, '$1');
@@ -4171,7 +4172,7 @@ function pcHead(tb) {
 }
 function pcHomeDraw() {
   const tb = pcTb(); if (pcReg === mkPick()[0]) pcReg = null; pOn('#phTabs', tb); pPane('#pcH', tb); pcHead(tb);
-  ({ p: pcPrice, f: pcFlow, s: pcMood, g: pcPolicy })[tb](); pTips('#pcH');
+  ({ p: pcPrice, f: pcFlow, s: pcMood, l: pcLiq, g: pcPolicy })[tb](); pTips('#pcH');
 }
 function pcPrice() {
   const X = SIGX, W = D.weekly || {}, wv = W.v || {}, tot = W.tot || {}, k = perSt.kind, [reg0, rng] = mkPick(), reg = pcReg || reg0, CW = pcCW(), big = pBig(), a = big ? 430 : 340, b = big ? 600 : Math.min(430, Math.round(CW * .33)), gg = big ? 56 : 34, c = CW - a - b - 2 * gg;
@@ -4201,7 +4202,7 @@ function pcPrice() {
   const WL = watchRows().filter(r => r.low && r.g != null).sort((p, q) => p.g - q.g).slice(0, big ? 6 : 4);
   $('#phLow').innerHTML = WL.length ? `<div class="hh" style="margin-bottom:6px"><h2>내 관심 단지, 싼 순서<small>${AREA}㎡ · 기준 시세 대비</small></h2></div><table class="rt ht"><tbody>${WL.map(r => `<tr><td>${pLink(r.s)}<small>${r.umd}</small></td><td class="${r.g <= -5 ? 'ok' : 'q'}">${sgn(r.g)}</td><td class="w">${eok(r.low)}</td></tr>`).join('')}</tbody></table>` : '<div class="hh"><h2>내 관심 단지, 싼 순서</h2></div><p class="nt">관심 단지의 호가를 저장하면 기준 시세보다 싼 순서로 나와요.</p>';
 }
-$('#phTabs').addEventListener('click', (e) => { const b = e.target.closest('[role="tab"]'); if (b) { $(`#mSeg [data-v="${b.dataset.v}"]`).click(); pcHome(); } });
+$('#phTabs').addEventListener('click', (e) => { const b = e.target.closest('[role="tab"]'); if (b) { const m = $(`#mSeg [data-v="${b.dataset.v}"]`); if (m) m.click(); else store.set('v2-mtab', b.dataset.v); pcHome(); } });
 Object.assign(PA, {
   mkind: (v) => { $(`#wkKind [data-v="${v}"]`).click(); $(`#perKind [data-v="${v}"]`).click(); pcHome(); },
   mrng: (v) => { store.set('v2-mkrng', v); drawMkHero(); }, mper: (v) => { phPer = v; store.set('v2-phper', v); pcHome(); }, msort: (v) => { phSort = phSort && phSort.k === v ? { k: v, d: -phSort.d } : { k: v, d: v === 'w' && !phSort ? 1 : -1 }; pcHome(); },
@@ -4311,6 +4312,52 @@ function pcPolicy() {
   $$('#phG [data-pol]').forEach(el => { const f = (on) => () => { $$(`#phG tr[data-pol="${el.dataset.pol}"]`).forEach(x => x.classList.toggle('hl', on)); $$('#phG g[data-pol]').forEach(x => { x.style.opacity = on && x.dataset.pol !== el.dataset.pol ? .25 : ''; }); }; el.addEventListener('pointerenter', f(true)); el.addEventListener('pointerleave', f(false)); });
 }
 Object.assign(PA, { polo: (v) => { PV.polo = !PV.polo; pcHome(); if (v) $('#phG').scrollIntoView({ block: 'start' }); }, polx: (v) => { PV.pol = PV.pol === v ? null : v; pcHome(); }, upall: () => { PV.upAll = !PV.upAll; pcHome(); }, nwall: () => { PV.nw = !PV.nw; pcHome(); } });
+/* 시장: 환금성. 1년에 100집 중 몇 집이 팔렸나(중개 거래 ÷ 세대수, 입주 3년 지난 단지만). 하락장에도 팔린 곳이 환금성이 좋은 곳(V4 📖 p.138~142) */
+let plZ = null;
+const plNm = (k) => { const m = MK_OPTS.find(o => o[0] === k); if (m) return m[1]; const P0 = String(((D.v2_lq || {}).z || {})[k][0]).split('·'), p0 = P0.filter((x, i, a) => !/\d동$/.test(x) && !a.slice(0, i).some(y => x.startsWith(y))), p = p0.length ? p0 : [P0[0]]; let t = p[0]; for (const x of p.slice(1)) if ((t + x).length < 8) t += '·' + x; return t.replace(/^(..)동$/, '$1'); };
+PA.lqz = (v) => { plZ = v; pcHome(); };
+/* 동네 안 단지: 호가 매물과 같은 결의 '언덕'(2026-12-27 '너무 화려, 전체 톤과 안 붙음' → 물방울·밤 아파트 안 버림). 높을수록 단지가 몰린 곳, 옅은 점 = 단지 하나, 진한 점 = 내 관심 */
+function plHill(C, S0, bw, BH, f1) {
+  const cm = Math.max(...C.map(c => c.v), S0.now) * 1.05, L = 14, R = 22, bot = BH - 26, top = 92, bx = (v) => L + v / cm * (bw - L - R), N = 90, sg = cm * .045, den = (v) => C.reduce((a, c) => a + Math.exp(-((c.v - v) ** 2) / 2 / sg / sg), 0), V = [...Array(N + 1)].map((_, i) => cm * i / N), D0 = V.map(den), dm = Math.max(...D0, 3), y = (d) => bot - 6 - d / dm * (bot - 6 - top), P = V.map((v, i) => [bx(v), y(D0[i])]), d = pSm(P), ax = bx(S0.now), tick = [0, 2, 4, 6, 8, 10, 12, 15, 20].filter(v => v < cm);
+  const seen = {}, dots = C.filter(c => !c.w).sort((a, b) => a.v - b.v).map(c => { const b = Math.round(bx(c.v) / 11), k = seen[b] = (seen[b] || 0) + 1; return `<circle data-s="${c.s}" style="cursor:pointer" cx="${pF(bx(c.v))}" cy="${pF(bot - 1 - k * 10.5)}" r="4.5" fill="var(${c.v >= S0.now ? '--c1' : '--ink-3'})" opacity=".42" data-t="<b>${pSh(c.s)}</b> ${c.hh.toLocaleString()}세대<br>1년 ${c.t}건 · 100집 중 <b>${f1(c.v)}집</b>"/>`; }).join('');
+  const used = [[ax - 2, 0, ax + 92, 18], ...C.filter(c => c.w).map(c => [bx(c.v) - 5, y(den(c.v)) - 8, bx(c.v) + 5, y(den(c.v)) + 6])], M = C.filter(c => c.w).sort((a, b) => a.v - b.v).map(c => { const x = bx(c.v), cy = y(den(c.v)), nm = pSh(c.s) + (c.nw ? '(새 단지)' : ''), w = nm.length * 12.4 + 30; let o = null; for (let q = cy - 15; q > 28 && !o; q -= 5) { const a = Math.max(2, Math.min(bw - w - 2, x - w / 2)); if (!used.some(u => a < u[2] + 6 && a + w > u[0] - 6 && q - 13 < u[3] + 1 && q + 4 > u[1] - 2)) o = [a, q]; } o = o || [Math.max(2, Math.min(bw - w - 2, x - w / 2)), 30]; used.push([o[0], o[1] - 13, o[0] + w, o[1] + 4]);
+    return { c, x, cy, l: cy - o[1] > 20 ? `<line x1="${pF(x)}" x2="${pF(x)}" y1="${pF(o[1] + 6)}" y2="${pF(cy)}" stroke="var(--dot)" stroke-width="1.2"/>` : '', t: `<text x="${pF(o[0] + w / 2)}" y="${pF(o[1])}" text-anchor="middle" class="hl2" style="font-size:13.5px;font-weight:600;fill:var(--ink)">${nm} <tspan style="font-weight:700;fill:var(${c.v >= S0.now ? '--c1' : '--ink-2'})">${f1(c.v)}</tspan></text>` }; });
+  const half = (id, x0, x1, c, g) => `<clipPath id="${id}"><rect x="${pF(x0)}" y="0" width="${pF(Math.max(0, x1 - x0))}" height="${bot + 2}"/></clipPath><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${top}" y2="${bot}"><stop offset="0" stop-color="var(${c})" stop-opacity=".26"/><stop offset="1" stop-color="var(${c})" stop-opacity=".03"/></linearGradient>`;
+  return `<svg width="${bw}" height="${BH}" role="img" aria-label="${S0.n} 단지별 1년에 100집 중 팔린 집"><defs>${half('lqa', 0, ax, '--ink-3', 'lqga')}${half('lqb', ax, bw, '--c1', 'lqgb')}</defs>${tick.map(v => `<line x1="${pF(bx(v))}" x2="${pF(bx(v))}" y1="${top - 14}" y2="${bot}" stroke="var(--line)"/><text x="${pF(bx(v))}" y="${BH - 6}" text-anchor="middle">${v}집</text>`).join('')}
+    ${(C.length < 5 ? [] : [['lqa', 'lqga', '--ink-3'], ['lqb', 'lqgb', '--c1']]).map(([c, g, k]) => `<g clip-path="url(#${c})"><path d="${pAr(d, P, bot)}" fill="url(#${g})"/><path d="${d}" fill="none" stroke="var(${k})" stroke-width="2.4" stroke-linecap="round"/></g>`).join('')}<line x1="0" x2="${bw}" y1="${bot}" y2="${bot}" stroke="var(--dot)"/>
+    <line x1="${pF(ax)}" x2="${pF(ax)}" y1="4" y2="${bot}" stroke="var(--ink-2)" stroke-width="1.4" stroke-dasharray="4 4"/><text x="${pF(ax + 7)}" y="14" style="font-weight:600;fill:var(--ink-2)">동네 평균 ${f1(S0.now)}집</text>${dots}${M.map(m => m.l).join('')}${M.map(({ c, x, cy }) => `<circle data-s="${c.s}" style="cursor:pointer" cx="${pF(x)}" cy="${pF(cy)}" r="6.5" fill="var(${c.nw ? '--surface' : c.v >= S0.now ? '--c1' : '--ink-2'})" stroke="var(${c.nw ? '--ink-2' : '--surface'})" stroke-width="2" data-t="<b>${pSh(c.s)}</b> ${c.hh.toLocaleString()}세대<br>1년 ${c.t}건 · 100집 중 <b>${f1(c.v)}집</b>${c.nw ? '<br>입주 3년이 안 된 새 단지' : ''}"/>`).join('')}${M.map(m => m.t).join('')}</svg>`;
+}
+function pcLiq() {
+  const Q = D.v2_lq, box = $('#phL'); if (!Q || !Q.z) { box.innerHTML = '<p class="emp">거래 자료를 아직 못 불러왔어요.</p>'; return; }
+  const CW = pcCW(), big = pBig(), own = {}, gu = new Set(), zq = {}, zg = (k) => (Object.entries(zq[k] || {}).sort((a, b) => b[1] - a[1])[0] || [])[0]; /* 동네의 구 = 세대가 가장 많은 시군구 */
+  Object.entries(Q.c).forEach(([s, [, hh, z]]) => { const o = zq[z] = zq[z] || {}, g = s.split('-')[0]; o[g] = (o[g] || 0) + hh; });
+  [...watch].forEach(s => { const c = Q.c[s]; if (c && Q.z[c[2]]) { own[c[2]] = (own[c[2]] || 0) + 1; const o = zq[c[2]], g = zg(c[2]); if (o[g] * 2 >= Object.values(o).reduce((x, y) => x + y, 0)) gu.add(g); /* 세 도시에 걸친 동네(절반 넘는 구가 없음)는 이웃을 고를 때 빼야 먼 동네가 안 낌 */ } });
+  const mk = (k) => { const [, hh, v] = Q.z[k], ok = v.map((x, i) => [x, i]).filter(x => x[0] != null), lo = ok.reduce((a, x) => x[0] < a[0] ? x : a), full = v[0] != null; return { k, n: plNm(k), hh, v, now: v[v.length - 1], lo: full ? lo[0] : null, li: lo[1], w: own[k] || 0 }; };
+  const all = Object.keys(Q.z).map(mk), mine = all.filter(r => r.w), rest = all.filter(r => !r.w && r.lo != null && gu.has(zg(r.k))).sort((a, b) => b.hh - a.hh).slice(0, Math.max(3, (big ? 13 : 12) - mine.length)), R = [...mine, ...rest].sort((a, b) => b.now - a.now);
+  if (!R.length) { box.innerHTML = '<p class="emp">관심 단지를 담으면 그 동네가 얼마나 잘 팔리는지 보여줘요.</p>'; return; }
+  const base = mine.length ? mine : R, top = [...base].sort((a, b) => b.now - a.now), S0 = R.find(r => r.k === plZ) || top[0], ymS = (m) => `${m.slice(2, 4)}.${+m.slice(4)}`, f1 = (v) => v.toFixed(1), last = Q.m[Q.m.length - 1];
+  const loB = base.filter(r => r.lo != null).sort((a, b) => b.lo - a.lo)[0];
+  $('#phH').textContent = top.length > 1 ? `내 관심 동네 중 ${josa(top[0].n, '이', '가')} 가장 잘 팔려요` : `${top[0].n}, 1년에 100집 중 ${f1(top[0].now)}집이 팔려요`;
+  $('#phS').innerHTML = `최근 1년 100집 중 <b>${f1(top[0].now)}집</b>이 팔렸어요.${loB && top.length > 1 ? ` 거래가 얼어붙은 하락장에는 ${josa(loB.n, '이', '가')} ${f1(loB.lo)}집으로 가장 나았어요.` : ''}`;
+  /* 왼쪽: 동네마다 가장 안 팔릴 때 → 지금 */
+  const tw = big ? 620 : 486, gg = big ? 52 : 34, cw = CW - 56 - tw - gg, rh = big ? 37 : 34, nw = big ? 150 : 128, H = 26 + R.length * rh, x1 = Math.max(...R.map(r => r.now)) * 1.06, X = (v) => nw + v / x1 * (tw - nw - 52), tk = [0, 1, 2, 3, 4, 5, 6, 8, 10].filter(v => v <= x1);
+  const L = `<svg width="${tw}" height="${H}" style="overflow:visible" role="img" aria-label="동네별 1년에 100집 중 팔린 집">${tk.map(v => `<line x1="${pF(X(v))}" x2="${pF(X(v))}" y1="20" y2="${H}" stroke="var(--line)"/><text x="${pF(X(v))}" y="12" text-anchor="middle">${v}${v === tk[tk.length - 1] ? '집' : ''}</text>`).join('')}${R.map((r, i) => { const y = 26 + i * rh, c = y + rh / 2, on = r.k === S0.k, col = on ? '--c1' : r.w ? '--ink-2' : '--dot';
+    return `<g data-a="lqz" data-v="${r.k}" style="cursor:pointer" data-t="<b>${r.n}</b><br>최근 1년 100집 중 <b>${f1(r.now)}집</b>${r.lo == null ? '' : `<br>가장 안 팔릴 때 <b>${f1(r.lo)}집</b> (${ymS(Q.m[r.li])}까지 1년)`}"><rect x="-10" y="${pF(y + 1)}" width="${tw + 10}" height="${rh - 2}" rx="8" fill="var(--surface)" opacity="${on ? 1 : 0}"/><text x="0" y="${pF(c + 5)}" style="font-size:14.5px;font-weight:${r.w ? 700 : 500};fill:var(${r.w ? '--ink' : '--ink-3'})">${r.n}${r.w ? `<tspan dx="6" style="font-size:12px;font-weight:400;fill:var(--ink-3)">관심 ${r.w}</tspan>` : ''}</text>${r.lo == null ? '' : `<defs><linearGradient id="lq${i}" x1="0" x2="1"><stop offset="0" stop-color="var(${col})" stop-opacity=".12"/><stop offset="1" stop-color="var(${col})" stop-opacity=".7"/></linearGradient></defs><rect x="${pF(X(r.lo))}" y="${pF(c - 3.5)}" width="${pF(X(r.now) - X(r.lo))}" height="7" rx="3.5" fill="url(#lq${i})"/><circle cx="${pF(X(r.lo))}" cy="${pF(c)}" r="4.5" fill="var(--surface)" stroke="var(${col})" stroke-width="2"/>`}<circle cx="${pF(X(r.now))}" cy="${pF(c)}" r="7" fill="var(${col})" stroke="var(--sunk)" stroke-width="2"/><text x="${tw - 8}" y="${pF(c + 5)}" text-anchor="end" style="font-size:16px;font-weight:700;fill:var(${r.w ? '--ink' : '--ink-3'})">${f1(r.now)}</text></g>`; }).join('')}</svg>`;
+  /* 오른쪽: 고른 동네의 6년 */
+  const h = H + 4, l = 34, rr = 92, T = 26, B = 26, n = Q.m.length, y1 = Math.max(...R.flatMap(r => r.v.filter(v => v != null))) * 1.06, xx = (i) => l + i / (n - 1) * (cw - l - rr), yy = (v) => T + (1 - v / y1) * (h - T - B), pts = (r) => r.v.map((v, i) => v == null ? null : [xx(i), yy(v)]).filter(Boolean), P = pts(S0), d = pSm(P), e = P[P.length - 1], st = y1 > 6 ? 2 : 1, gr = []; for (let v = 0; v <= y1; v += st) gr.push(v);
+  const li = S0.li, lx = xx(li), ly = yy(S0.v[li]), hi = S0.v.reduce((a, v, i) => v != null && v > (S0.v[a] ?? -1) ? i : a, 0), mi = (m) => +m.slice(0, 4) * 12 + +m.slice(4), yrs = [...new Set(Q.m.map(m => m.slice(0, 4)))].map(y => [y, (mi(y + '01') - mi(Q.m[0])) / (mi(last) - mi(Q.m[0])) * (n - 1)]).filter(([, i]) => i >= 0 && i < n - 1), ev = Q.m.findIndex(m => m >= '202510'), exx = xx(ev);
+  const G = `<svg width="${cw}" height="${h}" role="img" aria-label="${S0.n} 1년에 100집 중 팔린 집 흐름"><defs>${pGd('lqg', '--c1', .36)}</defs><rect x="${l}" y="${T - 12}" width="${pF(cw - l - rr)}" height="${h - T - B + 12}" rx="10" fill="var(--surface)"/>${gr.map(v => `<line x1="${l}" x2="${pF(cw - rr)}" y1="${pF(yy(v))}" y2="${pF(yy(v))}" stroke="var(--line)"/><text x="0" y="${pF(yy(v) + 4)}">${v}집</text>`).join('')}
+    ${R.filter(r => r.w && r.k !== S0.k).map(r => `<path d="${pSm(pts(r))}" fill="none" stroke="var(--track2)" stroke-width="1.6"/>`).join('')}<path d="${pAr(d, P, yy(0))}" fill="url(#lqg)"/>${ev > 0 ? `<line x1="${pF(exx)}" x2="${pF(exx)}" y1="${T - 12}" y2="${h - B}" stroke="var(--ink-3)" stroke-dasharray="2 4"/><text x="${pF(exx - 7)}" y="${T + 4}" text-anchor="end" class="hl2" style="font-weight:600;fill:var(--ink-2)">10·15 규제지역</text>` : ''}
+    <path d="${d}" fill="none" stroke="var(--c1)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${S0.lo == null ? '' : `<circle cx="${pF(lx)}" cy="${pF(ly)}" r="5.5" fill="var(--surface)" stroke="var(--c1)" stroke-width="2.5"/><text x="${pF(lx)}" y="${pF(ly - 16)}" text-anchor="middle" class="hl2" style="font-size:14px;font-weight:700;fill:var(--ink)">가장 안 팔릴 때 ${f1(S0.lo)}집</text>`}
+    <circle cx="${pF(e[0])}" cy="${pF(e[1])}" r="6.5" fill="var(--c1)" stroke="var(--surface)" stroke-width="2"/><text x="${pF(e[0] + 14)}" y="${pF(e[1] - 8)}" style="font-size:12.5px">지금</text><text x="${pF(e[0] + 14)}" y="${pF(e[1] + 14)}" style="font-size:22px;font-weight:800;fill:var(--ink)">${f1(S0.now)}집</text>
+    ${yrs.map(([y, i]) => `<text x="${pF(xx(i))}" y="${h - 5}" text-anchor="middle">${y}년</text>`).join('')}${Q.m.map((m, i) => S0.v[i] == null ? '' : `<rect class="hit" x="${pF(xx(i) - (cw - l - rr) / n / 2)}" y="${T - 12}" width="${pF((cw - l - rr) / n)}" height="${h - T - B + 12}" fill="transparent" data-t="${ymS(m)}까지 1년<br>100집 중 <b>${f1(S0.v[i])}집</b>"/>`).join('')}</svg>`;
+  /* 아래: 고른 동네의 단지, 내 단지 매물 */
+  const C = Object.entries(Q.c).filter(([, c]) => c[2] === S0.k).map(([s, [t, hh, , nw]]) => ({ s, t, hh, nw, v: t / hh * 100, w: watch.has(s) })).filter(c => c.w || (c.hh >= 200 && !c.nw)), bw = Math.round((CW - (big ? 64 : 40)) * .6), sw = CW - (big ? 64 : 40) - bw, BH = big ? 322 : 286;
+  const bub = plHill(C, S0, bw, BH, f1);
+  const SK = soakAll().filter(x => x.m != null).slice(0, big ? 8 : 7), sm = Math.max(1, ...SK.map(x => x.m));
+  box.innerHTML = `<section class="foc"><div class="g2" style="--g2:${tw}px ${cw}px;--gg:${gg}px"><div><div class="hh" style="margin-bottom:10px"><div><p class="say">1년에 100집 중 몇 집이 팔렸나</p><p>빈 점 = 가장 안 팔릴 때, 찬 점 = 최근 1년</p></div></div>${L}</div><div><div class="hh" style="margin-bottom:10px"><div><p class="say">${S0.n}, ${S0.lo == null ? `지금 ${f1(S0.now)}집` : `하락장에도 ${f1(S0.lo)}집은 팔렸어요`}</p><p>${S0.lo == null ? '새 단지가 많아 옛 기록이 짧아요' : `가장 많이 팔릴 때는 ${f1(S0.v[hi])}집(${ymS(Q.m[hi])}까지 1년)`} · 옅은 선 = 다른 관심 동네</p></div></div>${G}</div></div><p class="m" style="margin-top:10px">중개 거래 ÷ 세대수 🔧 · 입주 3년 지난 단지만 · ${ymS(last)}월까지</p></section>
+    <div class="g2" style="--g2:${bw}px ${sw}px;--gg:${big ? 64 : 40}px;margin-top:34px"><section><div class="hh"><h2>${S0.n} 안에서도 단지마다 달라요<small>100집 중 팔린 집 · 옅은 점 = 단지 하나</small></h2></div>${bub}</section><section><div class="hh"><h2>지금 내놓으면 얼마나 걸리나<small>관심 단지 · ${AREA}㎡</small></h2></div>${SK.length ? `<table class="ell" style="table-layout:fixed;width:100%">${SK.map(x => `<tr><td style="width:42%">${pLink(x.seq)}</td><td><div class="bk" style="background:none"><i style="width:${pF(Math.max(4, x.m / sm * 100))}%;background:var(--c1);opacity:.55"></i></div></td><td style="width:74px"><b>${soakM(x.m)}</b></td><td class="q" style="width:66px;font-size:13px">매물 ${x.n}</td></tr>`).join('')}</table><p class="m" style="margin-top:8px">저장한 호가의 매물 수 ÷ 한 달 평균 거래 🔧</p>` : '<p class="nt">관심 단지의 호가를 저장하면 여기에 나와요.</p>'}</section></div>`;
+}
 
 /* ═ 관심 ═ */
 const pArea = () => $$('.pcv .ar').forEach(e => { e.innerHTML = pSeg('area', [['84', '84㎡'], ['59', '59㎡']], AREA, '평형'); });
