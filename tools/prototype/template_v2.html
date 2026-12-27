@@ -549,6 +549,17 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 }
 @media (min-width: 1000px) and (max-width: 1600px) { :root { --g: 32px; } .pcv { padding-top: 28px; } .pcv .tb { margin: 16px 0 22px; } .pcv .foc { padding: 20px 28px 16px; } .pcv .foc > .hh { margin-bottom: 12px; } .pcv .kp { gap: 32px; } .pcv .nmap, .pcv .lmap { height: 410px; } }
 @media (min-width: 1000px) and (prefers-reduced-motion: reduce) { .tabbar button, .pcv * { transition: none !important; } }
+@media (min-width: 1000px) {   /* 관심 → 나란히 비교 */
+  #cvSeg { display: none; } .pcv .cvf { display: grid; grid-template-columns: var(--lw) minmax(0,1fr); gap: 0 var(--gg); } .pcv .cvp { display: grid; align-content: space-between; } .pcv .cvp > div { padding: 14px 0; } .pcv .cvp > div + div { border-top: 1px solid var(--line); } .pcv .cvs select { font-size: 15px; height: 28px; } .pcv .cvp p { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px; } .pcv .cvp p b { font-size: 30px; font-weight: 800; letter-spacing: -.04em; } .pcv .cvp p span { font-size: 14px; color: var(--ink-3); } .pcv .cvp p .ok { color: var(--accent); font-weight: 700; }
+  .pcv .cv3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: 40px; } .pcv .cv3 .cvh { font-size: 12.5px; color: var(--ink-3); margin: 6px 0 4px; } .pcv .cvr { display: block; padding: 11px 0 6px; border-top: 1px solid var(--line); } .pcv .cvr p { font-size: 14.5px; margin-bottom: 3px; color: var(--ink-2); }
+}
+/* 나란히 비교(2026-12-27). 색 셋은 밝은·어두운 바탕에서 색약까지 구분되는지 재 본 값 */
+:root { --k1: #0b8a6b; --k2: #2469be; --k3: #c2660a; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --k1: #1fa37d; --k2: #4f8fe8; --k3: #c77f1f; } }
+.cvhide { display: none !important; } #cvSeg button { flex: 1; } #cvM { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; } #cvM .cvh, #cvM .cvr { margin: 0; grid-template-columns: 80px repeat(3, minmax(0, 1fr)); gap: 0 4px; } #cvM .cvh { position: sticky; top: 0; background: var(--surface); padding: 4px 0 8px; z-index: 1; } #cvM[hidden] { display: none; }
+.cvs { display: flex; align-items: center; gap: 8px; min-width: 0; } .cvs i, .cvh i { width: 9px; height: 9px; border-radius: 50%; flex: none; } .cvs select { appearance: none; field-sizing: content; border: 0; padding: 0 18px 0 0; margin: 0; font: inherit; font-weight: 700; color: var(--ink); background: no-repeat right 1px center / 11px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23808a99' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); min-width: 0; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.cvh, .cvr, .cvr p { display: grid; grid-template-columns: 1.12fr repeat(3, minmax(0, 1fr)); gap: 0 6px; margin: 0; } .cvh span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; } .cvh i { display: inline-block; margin-right: 5px; vertical-align: 0; } .cvr span { white-space: nowrap; text-align: right; } .cvr span:first-child { text-align: left; color: var(--ink-2); } .cvr .b { font-weight: 750; color: var(--ink); }
+#cvM .cvp > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); } #cvM .cvp > div:last-child { border: 0; } #cvM .card, #cvM .cvp, #cvM .cvs { min-width: 0; } #cvM .card { grid-template-columns: minmax(0, 1fr); } #cvM .card h2 { display: block; min-width: 0; } #cvM .cvs { flex: 1 1 0; } #cvM .cvp p { margin: 0; text-align: right; flex: none; } #cvM .cvp p b { display: block; font-size: 16px; } #cvM .cvp p span { font-size: 12px; color: var(--ink-3); } #cvM .cvp .ok { color: var(--accent); font-weight: 600; } #cvM .cvs select { font-size: 15px; height: 44px; }
+.cvt { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; } .cvt h2 { margin: 0; } .cvb .cvh { font-size: 11.5px; letter-spacing: -.03em; line-height: 1.4; color: var(--ink-3); } .cvb h2 { margin: 14px 0 2px; font-size: 15px; } .cvb .cvr { font-size: 13.5px; line-height: 36px; border-bottom: 1px solid var(--line); color: var(--ink-2); } .cvb .src { margin: 8px 0 0; } .cvb .src + .src { margin-top: 0; }
 </style>
 
 <div class="app" id="app">
@@ -737,6 +748,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   <section class="tab-page" id="watch" aria-label="관심" hidden>
     <div class="top wrap"><h1>고른 단지들</h1><div class="seg areaSeg" role="group" aria-label="평형"><button type="button" data-v="84" aria-pressed="true">84㎡</button><button type="button" data-v="59" aria-pressed="false">59㎡</button></div></div>
     <div class="tab wrap">
+      <div class="seg" id="cvSeg" role="group" aria-label="보는 방법"><button type="button" data-v="l" aria-pressed="true">목록</button><button type="button" data-v="c" aria-pressed="false">나란히 비교</button></div>
+      <div id="cvM" hidden></div>
       <div class="card"><h2>관심 단지 <small id="wCount"></small><select id="wSort" aria-label="정렬" class="icon-btn" style="margin-left:auto;font-size:12px;max-width:52%">
         <option value="def">담은 순</option><option value="ok">충족 많은 순</option><option value="ask">호가 싼 순</option><option value="st">역 가까운 순</option><option value="new">신축 순</option><option value="rise">10·15 뒤 오른 순</option></select></h2>
         <div class="list" id="wList"></div>
@@ -772,9 +785,10 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
     <!-- PC 화면(1000px 이상). 그리기 = pcWatch(), 휴대폰은 안 보임 -->
     <div class="pcv" id="pcW">
       <div class="hd"><div><h1 id="pwH"></h1><p class="s" id="pwS"></p></div><dl class="kp" id="pwSt"></dl></div>
-      <div class="tb"><button type="button" class="lk" aria-current="page">전체 비교</button><button type="button" class="lk" data-a="one">단지별로 보기</button><span class="r bt"><span class="ar"></span><button type="button" class="btn" data-a="add">+ 단지 추가</button></span></div>
+      <div class="tb"><button type="button" class="lk" data-a="all" aria-current="page">전체 비교</button><button type="button" class="lk" data-a="side">나란히 비교</button><button type="button" class="lk" data-a="one">단지별로 보기</button><span class="r bt"><span class="ar"></span><button type="button" class="btn" data-a="add">+ 단지 추가</button></span></div>
       <div class="g2" id="pwG"><section class="foc" id="pwTab"></section>
         <aside><div id="pwNew"></div><div id="slVisit"></div></aside></div>
+      <div id="pwCv" hidden></div>
       <p class="m" id="pwNote" style="margin-top:14px"></p>
     </div>
   </section>
@@ -4418,7 +4432,7 @@ function pcWatch() {
   $('#pwTab').innerHTML = `<div class="hh"><span style="display:flex;gap:12px">${pSeg('pwf', [['all', '전체 ' + R0.length], ...(cap ? [['buy', '살 수 있음 ' + F.buy.length]] : []), ['low', '급매선 아래 ' + F.low.length]], pwF, '고르기')}${pSeg('pwcol', [['p', '가격'], ['l', '입지·조건']], pwCol, '보는 칸')}${pSeg('awin', [['14', '2주'], ['28', '한 달']], win, '호가 변화 기간')}</span><span class="m"><i class="d" style="background:var(--accent)"></i>5% 넘게 싼 호가 <b style="margin-left:12px;color:var(--ink)">|</b> 기준 시세</span></div>${tb}`;
   const NW = MYD ? MYD.w : [], H = Math.max(420, L.length * rh + 90), n0 = Math.max(5, Math.floor((H - 250) / 45)), all = PV.nwall;
   $('#pwNew').innerHTML = `<div class="hh"><h2>새 거래<small>30일 ${NW.length}건</small></h2></div>${NW.length ? `<ul class="ls" style="--lh:45px">${(all ? NW : NW.slice(0, n0)).map(({ s, x, g }) => `<li><span>${pLink(s)}<small>${x[1].slice(2, 4)}.${x[1].slice(4)} · ${x[2]}㎡ ${x[3]}층</small></span><span style="font-weight:700" class="${g != null && g <= -5 ? 'ok' : ''}"${g == null ? '' : ` data-t="기준 시세보다 <b>${sgn(g)}</b>"`}>${eok(x[4])}</span></li>`).join('')}</ul>${NW.length > n0 ? `<p style="margin:8px 0 0">${pCp('nwmore', all ? '줄여 보기 ⌃' : `나머지 ${NW.length - n0}건 보기 ⌄`)}</p>` : ''}` : '<p class="nt">최근 30일 거래가 없어요.</p>'}`;
-  $('#pwNote').textContent = R0.length ? `소진 = 매물이 다 팔리는 데 걸리는 달 수 🔧 · 거래 = 90일 · 빈 점 = 저장한 호가가 없어 시세로 표시${pwCol === 'l' ? " · 작가 기준 = 전세가율·거래량·하락기 거래·역전세 중 맞는 수 · 10·15 뒤 = 2025년 4분기부터 오른 정도" : ' · 제목을 누르면 순서가 바뀌어요'}` : ''; pTips('#pcW'); pcMy(R0);
+  $('#pwNote').textContent = R0.length ? `소진 = 매물이 다 팔리는 데 걸리는 달 수 🔧 · 거래 = 90일 · 빈 점 = 저장한 호가가 없어 시세로 표시${pwCol === 'l' ? " · 작가 기준 = 전세가율·거래량·하락기 거래·역전세 중 맞는 수 · 10·15 뒤 = 2025년 4분기부터 오른 정도" : ' · 제목을 누르면 순서가 바뀌어요'}` : ''; pTips('#pcW'); pcMy(R0); if (cvOn) pcCmpV();
 }
 Object.assign(PA, { area: (v) => { const b = $(`.areaSeg [data-v="${v}"]`); if (b) b.click(); }, all: () => go('watch'), one: () => go('daily'), add: () => $('#pcQ').focus(), pwf: (v) => { pwF = v; pcWatch(); }, pwcol: (v) => { pwCol = v; store.set('v2-pwcol', v); pcWatch(); }, awin: (v) => { store.set('v2-askwin', +v); drawWatch(); }, nwmore: () => { PV.nwall = !PV.nwall; pcWatch(); },
   psort: (v) => { const d = v === 'nm' ? 1 : PWC[v][4], c = pwSort || { k: 'low', d: 1 }; pwSort = { k: v, d: c.k === v ? -c.d : d }; store.set('v2-pwsort', pwSort); pcWatch(); } });
@@ -4598,6 +4612,69 @@ function pcChk({ seq, r, inf, lite }) {
     <section><div class="hh"><h2 style="white-space:nowrap">나란히 비교</h2>${cs ? `<select class="btn" data-a="cmp" data-v="s" aria-label="비교할 단지">${O.map(s => `<option value="${s}"${s === cs ? ' selected' : ''}>${pSh(s)}</option>`).join('')}</select>` : ''}</div>${ct}</section>
     <section><div class="hh"><h2>가서 확인할 것</h2></div><ul class="ck">${siteAsk(lite).map(x => { const [a, ...b] = x.split(': '); return `<li><i></i><span><b>${a}</b>${b.length ? `<span class="m" style="display:block">${b.join(': ')}</span>` : ''}</span></li>`; }).join('')}</ul></section></div>${more ? `<section class="amore"><div class="hh"><h2>더 보기</h2></div>${more}</section>` : ''}`;
 }
+
+/* ═ 관심 → 나란히(2026-12-27 사용자 '비교 화면 시안') ═ 두세 단지를 살 때·사는 동안·팔 때로 견줌. 계산은 여기 하나, 그리기만 PC·휴대폰 따로. 점수는 안 매김(출처 있는 규칙이 없음) */
+let cvOn = false, cvM = store.get('v2-cvm', 'p') === 'i' ? 'i' : 'p';
+const cvPool = () => watchRows().filter(r => r.p), cvC = ['--k1', '--k2', '--k3'], cvJosa = (n, a, b) => { const c = n.charCodeAt(n.length - 1) - 44032; return n + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+function cvPick(P) {   // 저장한 고르기 가운데 아직 관심인 것. 없으면 호가 싼 순 세 곳
+  const ok = new Set(P.map(r => r.s)), v = (store.get('v2-cmp3', null) || []).filter(s => ok.has(s)).slice(0, 3); return v.length > 1 ? v : [...P].sort((a, b) => a.p - b.p).slice(0, 3).map(r => r.s); }
+function cvLow(s, then) {   // 지난 하락 때(2021~22 고점 → 2022~23 저점). 단지 자료는 비밀 문구 화면에서만 받아 옴
+  if (window.HC_WEB && HC_WEB.ok && !AUM[s] && !AUP[s]) AUP[s] = fetch('/api/metrics?s=' + encodeURIComponent(s), { headers: { 'x-hc-key': HC_WEB.key } }).then(x => x.ok ? x.json() : null).then(j => { AUM[s] = (j && j.d) || []; then(); }).catch(() => {});
+  const r = areaRow(s), m = r && (AUM[s] || []).find(z => z.area_group === r.ag); return m && m.peak_10k && m.trough_10k ? (m.trough_10k / m.peak_10k - 1) * 100 : null; }
+function cvCalc(then) {
+  const P = cvPool(), ids = cvPick(P), LQ = (D.v2_lq || {}).c || {}, el = (s) => { const i = infoOf(s), e = (POI.elem || [])[(D.v2_elemz || {})[s]]; return e && i[3] ? Math.round(distM(i[3], i[4], e[1], e[2])) : null; };
+  const m = (v) => v.toLocaleString() + 'm', G = [
+    ['살 때', [['최저 호가', r => r.low, 1, eok], ['기준 시세 대비', r => r.g, 1, v => sgn(v)], ['한 달 새 호가', r => r.c, 1, v => Math.abs(v) < .05 ? '그대로' : sgn(v)], ['나온 매물', r => r.so && r.so.n, -1, v => v + '개']]],
+    ['사는 동안', [['강남까지', r => r.gn, 1, v => v + '분'], ['가까운 역', r => r.sm, 1, m], ['배정 초등학교', r => el(r.s), 1, m], ['연차', r => r.by ? YEAR - r.by : null, 1, v => v < 0 ? '입주 전' : v + '년']]],
+    ['팔 때', [['1년에 팔린 집', r => LQ[r.s] && !LQ[r.s][3] ? LQ[r.s][0] / LQ[r.s][1] * 100 : null, -1, v => v.toFixed(1) + '%'], ['매물 소진', r => r.so && r.so.m, 1, v => soakM(v).replace('개월', '달')], ['세대수', r => r.hh, -1, v => Number(v).toLocaleString()], ['지난 하락 때', null, -1, v => sgn(v, 0)]]]];
+  const by = Object.fromEntries(P.map(r => [r.s, r])), S = ids.map(s => by[s]);
+  const T = G.map(([t, L]) => [t, L.map(([k, f, d, ft]) => { const v = S.map(r => f ? f(r) : cvLow(r.s, then)).map(x => x == null || isNaN(x) ? null : +x), ok = v.filter(x => x != null), b = ok.length > 1 ? (d > 0 ? Math.min(...ok) : Math.max(...ok)) : null, tx = v.map(x => x == null ? null : ft(x)), bt = b == null ? null : ft(b), one = new Set(tx.filter(Boolean)).size > 1;
+    return { k, ft, v, tx, best: tx.map(x => one && x === bt), all: f ? P.map(f).filter(x => x != null && !isNaN(x)).map(Number) : null, d }; })]);
+  return { P, S, T };
+}
+/* 분기 가운데값 선. 보기 p = 값, i = 셋이 다 있는 첫 분기부터 오른 정도. 거래 없던 분기는 점선으로 이음 */
+function cvChart(S, w, h, fs, lw, nm) {
+  const q = E6.q, raw = S.map(r => qser(r.s) || []), i0 = q.findIndex((_, i) => raw.every(v => !v.length || v[i] != null)), ix = cvM === 'i' && i0 >= 0, V = raw.map(v => q.map((_, i) => v[i] == null || (ix && i < i0) ? null : ix ? (v[i] / v[i0] - 1) * 100 : v[i])), a = V.flat().filter(x => x != null); if (!a.length) return { svg: '<p class="emp">분기별 시세가 아직 없어요</p>', t: '' };
+  const s0 = ix ? i0 : 0, lo0 = Math.min(...a), hi0 = Math.max(...a), pd = (hi0 - lo0) * .07 || 1, lo = lo0 - pd, hi = hi0 + pd, L = fs * 3.7, R = lw, T = 8, B = fs + 12, X = (i) => L + (i - s0) / (q.length - 1 - s0) * (w - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (h - T - B), f = (v) => ix ? sgn(v, 0) : (v / 1e4).toFixed(1) + '억', tk = pTicks(lo, hi, h > 230 ? 5 : 4), yr = q.map((x, i) => [x, i]).filter(([x, i]) => i >= s0 && x.endsWith('Q1'));
+  const g = V.map((v, k) => { const P = v.map((x, i) => x == null ? null : [X(i), Y(x), i]).filter(Boolean); if (!P.length) return null; const seg = []; P.forEach((p, i) => { if (i && p[2] - P[i - 1][2] === 1) seg[seg.length - 1].push(p); else seg.push([p]); });
+    return { k, P, e: P[P.length - 1], y: P[P.length - 1][1], val: v[P[P.length - 1][2]], svg: `<path d="${pAr('M' + P.map(p => pF(p[0]) + ' ' + pF(p[1])).join('L'), P, h - B)}" fill="url(#cvg${w}${k})"/>`, ln: seg.map((s, i) => (i ? `<path d="M${pF(seg[i - 1].at(-1)[0])} ${pF(seg[i - 1].at(-1)[1])}L${pF(s[0][0])} ${pF(s[0][1])}" stroke-dasharray="3 5" stroke-width="1.6"/>` : '') + (s.length > 1 ? `<path d="M${s.map(p => pF(p[0]) + ' ' + pF(p[1])).join('L')}"/>` : `<circle cx="${pF(s[0][0])}" cy="${pF(s[0][1])}" r="1.6"/>`)).join('') }; }).filter(Boolean);
+  const O = [...g].sort((x, y) => x.y - y.y), gp = fs * 1.35; for (let n = 0; n < 40; n++) for (let i = 1; i < O.length; i++) { const d = gp - (O[i].y - O[i - 1].y); if (d > 0) { O[i].y += d / 2; O[i - 1].y -= d / 2; } } O.forEach(o => { o.y = Math.max(fs, Math.min(h - B, o.y)); });
+  const cw = (w - L - R) / (q.length - 1 - s0);
+  return { t: ix ? `${q[i0].slice(2, 4)}년 ${q[i0].slice(5)}분기부터 오른 정도` : `${AREA}㎡ 분기 가운데값${g.length < S.length ? ' · 선이 없으면 거래 적음' : ''}`, svg: `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block" role="img" aria-label="고른 단지 ${ix ? '상승률' : '가격'} 흐름"><defs>${g.map(o => `<linearGradient id="cvg${w}${o.k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(${cvC[o.k]})" stop-opacity=".16"/><stop offset="1" stop-color="var(${cvC[o.k]})" stop-opacity="0"/></linearGradient>`).join('')}</defs>
+    ${tk.map(v => `<line x1="${pF(L)}" x2="${pF(w - R)}" y1="${pF(Y(v))}" y2="${pF(Y(v))}" stroke="var(--line)"/><text x="0" y="${pF(Y(v) + fs * .35)}" font-size="${fs}" fill="var(--ink-3)">${ix ? sgn(v, 0) : +(v / 1e4).toFixed(1) + '억'}</text>`).join('')}${yr.map(([x, i]) => `<text x="${pF(X(i))}" y="${h - 3}" font-size="${fs}" fill="var(--ink-3)" text-anchor="middle">${x.slice(2, 4)}년</text>`).join('')}
+    ${g.map(o => o.svg).join('')}${g.map(o => `<g fill="none" stroke="var(${cvC[o.k]})" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${o.ln}</g>`).join('')}${g.map(o => `<circle cx="${pF(o.e[0])}" cy="${pF(o.e[1])}" r="4.5" fill="var(${cvC[o.k]})" stroke="var(--sunk)" stroke-width="2"/><text x="${pF(w - R + 11)}" y="${pF(o.y + fs * .36)}" font-size="${fs + 1.5}" style="font-weight:700;fill:var(--ink)">${f(o.val)}${nm ? `<tspan dx="7" style="font-weight:400;fill:var(--ink-3)">${cvCut(S[o.k].s, 7)}</tspan>` : ''}</text>`).join('')}
+    ${q.map((x, i) => i < s0 ? '' : `<rect x="${pF(X(i) - cw / 2)}" y="0" width="${pF(cw)}" height="${h - B}" fill="transparent" data-t="<b>${x.slice(2, 4)}년 ${x.slice(5)}분기</b>${S.map((r, k) => `<br>${pSh(r.s)} ${V[k][i] == null ? '거래 없음' : f(V[k][i])}`).join('')}"/>`).join('')}</svg>` };
+}
+const cvCut = (s, n) => { const t = pSh(s); return t.length > n + 1 ? t.slice(0, n) + '…' : t; };
+const cvSel = (P, S, k) => `<label class="cvs"><i style="background:var(${cvC[k]})"></i><select data-cv="${k}" aria-label="${k + 1}번째 단지">${S[k] ? '' : '<option value="">+ 단지 더하기</option>'}${[...P].sort((a, b) => pSh(a.s).localeCompare(pSh(b.s), 'ko')).filter(r => (S[k] && r.s === S[k].s) || !S.some(x => x.s === r.s)).map(r => `<option value="${r.s}"${S[k] && r.s === S[k].s ? ' selected' : ''}>${pSh(r.s)}</option>`).join('')}${S[k] && S.length > 2 ? '<option value="-">빼기</option>' : ''}</select></label>`;
+const cvGap = (r) => r.sh == null ? (r.umd || '') : r.sh <= 0 ? '<span class="ok">살 수 있음</span>' : (r.sh / 1e4).toFixed(2) + '억 더 필요';
+function cvSay({ S, T }) {   // 결론 두 마디: 가장 싼 곳 + 가장 잘 팔리는 곳(1년에 팔린 비율과 매물 소진이 같은 곳을 가리킬 때만). 엇갈리면 강남에 가까운 곳
+  const at = (row) => row.best.filter(Boolean).length === 1 ? row.best.indexOf(true) : null, a = S.reduce((x, r, i) => r.p < S[x].p ? i : x, 0), tie = S.filter(r => eok(r.p) === eok(S[a].p)).length > 1, y = T[2][1][0].v.includes(null) ? null : at(T[2][1][0]), so = T[2][1][1], g = at(T[1][1][0]), n = (i) => cvJosa(pSh(S[i].s), '이', '가'), b = y != null && (so.best[y] || so.v[y] == null) ? y : null, x = b != null ? [b, '가장 잘 팔려요'] : g != null ? [g, '강남에 가장 가까워요'] : null;
+  if (tie) return x ? [`${n(x[0])} ${x[1]}`] : ['값이 비슷한 단지들이에요'];
+  return !x ? [`${n(a)} 가장 싸요`] : a === x[0] ? [`${n(a)} 가장 싸고`, x[1]] : [`${n(a)} 가장 싸고,`, `${n(x[0])} ${x[1]}`]; }
+function pcCmpV() {
+  if (!PCV() || !cvOn) return; const C = cvCalc(() => pcCmpV()), { P, S, T } = C, CW = pcCW(), big = pBig(), lw = big ? 400 : 340, gg = big ? 56 : 44; if (S.length < 2) { $('#pwCv').innerHTML = '<p class="emp">관심 단지가 두 곳은 있어야 견줄 수 있어요.</p>'; return; }
+  $('#pwH').textContent = cvSay(C).join(' '); $('#pwS').textContent = '이름을 눌러 단지를 바꿀 수 있어요. 굵은 숫자가 셋 가운데 가장 나은 값이에요.'.replace('셋', S.length === 2 ? '둘' : '셋');
+  const ch = cvChart(S, CW - 56 - lw - gg, big ? 330 : 300, 13, 172, true), g3 = big ? 56 : 44, w3 = (CW - 2 * g3) / 3;
+  const strip = (x) => { if (!x.all || x.all.length < 3) return `<svg width="${pF(w3)}" height="16"></svg>`; const lo = Math.min(...x.all), hi = Math.max(...x.all), p = (v) => 6 + (hi === lo ? .5 : x.d > 0 ? (hi - v) / (hi - lo) : (v - lo) / (hi - lo)) * (w3 - 12);
+    return `<svg width="${pF(w3)}" height="16" style="display:block" data-t="왼쪽 끝 ${x.ft(x.d > 0 ? hi : lo)} · 오른쪽 끝 ${x.ft(x.d > 0 ? lo : hi)}"><line x1="0" x2="${pF(w3)}" y1="8" y2="8" stroke="var(--track)" stroke-width="2" stroke-linecap="round"/>${x.all.map(v => `<circle cx="${pF(p(v))}" cy="8" r="2.4" fill="var(--track2)"/>`).join('')}${x.v.map((v, k) => v == null ? '' : `<circle cx="${pF(p(v))}" cy="8" r="6" fill="var(${cvC[k]})" stroke="var(--surface)" stroke-width="2"/>`).join('')}</svg>`; };
+  $('#pwCv').innerHTML = `<section class="foc cvf" style="--lw:${lw}px;--gg:${gg}px"><div class="cvp">${[0, 1, 2].slice(0, Math.min(3, S.length + 1)).map(k => `<div>${cvSel(P, S, k)}${S[k] ? `<p><b>${eok(S[k].p)}</b><span>${cvGap(S[k])}</span></p>` : ''}</div>`).join('')}</div>
+      <div><div class="hh"><h2>가격 흐름<small>${ch.t}</small></h2>${pSeg('cvm', [['p', '가격'], ['i', '오른 정도']], cvM, '보는 값')}</div>${ch.svg}</div></section>
+    <div class="cv3" style="gap:${g3}px">${T.map(([t, L]) => `<section><h2>${t}</h2><p class="cvh"><span></span>${S.map((r, k) => `<span><i style="background:var(${cvC[k]})"></i>${pSh(r.s)}</span>`).join('')}</p>${L.map(x => `<div class="cvr"><p><span>${x.k}</span>${x.tx.map((v, k) => `<span${x.best[k] ? ' class="b"' : ''}>${v == null ? pNo : v}</span>`).join('')}</p>${strip(x)}</div>`).join('')}</section>`).join('')}</div>`;
+  $('#pwNote').textContent = '작은 점 = 다른 관심 단지, 오른쪽일수록 좋음 · 지난 하락 = 2021~22 고점 → 2022~23 저점 · 1년에 팔린 집 = 세대수 대비 거래'; pTips('#pwCv');
+}
+function drawCmpV() {   // 휴대폰
+  const box = $('#cvM'); if (!box || PCV() || !cvOn) return; const C = cvCalc(() => drawCmpV()), { P, S, T } = C; if (S.length < 2) { box.innerHTML = '<div class="card"><p class="muted">관심 단지가 두 곳은 있어야 견줄 수 있어요.</p></div>'; return; }
+  const w = Math.max(240, Math.min(560, (box.clientWidth || innerWidth - 48) - 34)), ch = cvChart(S, w, 190, 12, 56);
+  box.innerHTML = `<div class="card"><h2>${cvSay(C).map(x => `<span class="ln">${x}</span>`).join('')}</h2><div class="cvp">${[0, 1, 2].slice(0, Math.min(3, S.length + 1)).map(k => `<div>${cvSel(P, S, k)}${S[k] ? `<p><b>${eok(S[k].p)}</b><span>${cvGap(S[k])}</span></p>` : ''}</div>`).join('')}</div></div>
+    <div class="card"><div class="cvt"><h2>가격 흐름</h2><span class="seg sm" role="group" aria-label="보는 값"><button type="button" data-cvm="p" aria-pressed="${cvM === 'p'}">가격</button><button type="button" data-cvm="i" aria-pressed="${cvM === 'i'}">오른 정도</button></span></div>${ch.svg}<p class="src">${ch.t}</p><p class="src" style="margin-top:0">점선 = 거래 없던 때</p></div>
+    <div class="card cvb"><div><p class="cvh"><span></span>${S.map((r, k) => `<span><i style="background:var(${cvC[k]})"></i><br>${pSh(r.s)}</span>`).join('')}</p>${T.map(([t, L]) => `<h2>${t}</h2>${L.map(x => `<p class="cvr"><span>${x.k}</span>${x.tx.map((v, k) => `<span${x.best[k] ? ' class="b"' : ''}>${v == null ? '–' : v}</span>`).join('')}</p>`).join('')}`).join('')}<p class="src">굵은 숫자 = 셋 가운데 가장 나은 값</p><p class="src">지난 하락 = 21~22년 고점에서 저점까지</p></div></div>`.replace('셋', S.length === 2 ? '둘' : '셋');
+  $$('#cvM [data-t]').forEach(e => hover(e, e.dataset.t));
+}
+function cvShow(v) { cvOn = v; $('#pwG').hidden = v; $('#pwCv').hidden = !v; $('#pwSt').hidden = v; $$('#pcW .tb > .lk').forEach(b => { if (b.dataset.a === (v ? 'side' : 'all')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); $$('#watch > .tab > .card').forEach(e => { e.classList.toggle('cvhide', v); }); $('#cvM').hidden = !v; $$('#cvSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'c') === v))); drawWatch(); if (v) { pcCmpV(); drawCmpV(); } }
+Object.assign(PA, { side: () => cvShow(true), all: () => { cvShow(false); go('watch'); }, cvm: (v) => { cvM = v; store.set('v2-cvm', v); pcCmpV(); } });
+document.addEventListener('change', (e) => { const t = e.target; if (!t.matches || !t.matches('select[data-cv]')) return; const v = cvPick(cvPool()), k = +t.dataset.cv; if (t.value === '-') v.splice(k, 1); else if (t.value) v[k] = t.value; store.set('v2-cmp3', v); pcCmpV(); drawCmpV(); });
+$('#watch').addEventListener('click', (e) => { const a = e.target.closest('#cvSeg button'), b = e.target.closest('[data-cvm]'); if (a) cvShow(a.dataset.v === 'c'); if (b) { cvM = b.dataset.cvm; store.set('v2-cvm', cvM); drawCmpV(); } });
 
 /* ═ 찾기 ═ */
 let pfShown = 0;

@@ -1,7 +1,7 @@
 // 개인 기록 읽기·쓰기 (user_state, 0068). HC_KEY 를 아는 요청만. Vercel 서버 함수(Node)
 // 환경 변수: DATABASE_URL(Supabase), HC_KEY(사용자가 정한 비밀 문구) — site.yml 이 배포 때 넣는다
 const { Client } = require('pg');
-const KEYS = /^v2-(watch2|visits|naver|nmap|area|xlinks|budget3|plan|cand|mkregs)$/;
+const KEYS = /^v2-(watch2|visits|naver|nmap|area|xlinks|budget3|plan|cand|mkregs|cmp3)$/;
 // 수정 시각을 고정 폭 UTC 글자(마이크로초)로 → 글자 비교 = 시각 비교
 const VER_SQL = `to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 const VER_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
