@@ -235,6 +235,9 @@ for r in select(db, "SELECT kind, first_date::text d, n_press n, regions, articl
 # G. 유동성·소득·집값 (G1): 2005년부터 전체
 out['g1'] = select(db, """SELECT series, period, value FROM macro_monthly
  WHERE series IN ('m2', 'household_income', 'apt_kb_nat', 'apt_kb_seoul', 'base_rate') AND period >= '2004' ORDER BY series, period""")
+# G2. 주담대·기준금리 전체(PC 심리·거래 그래프, 2001년부터)
+out['rates'] = select(db, """SELECT series, period, value FROM macro_monthly
+ WHERE series IN ('mortgage_rate', 'base_rate') AND period >= '2000' ORDER BY series, period""")
 # H. E6 갈아타기 격차: 단지별 전용 84~85㎡(면적군 84·85) 중개·비해제·1층 제외 분기 중앙가. 과거 파일(2020~2024-09) + DB(2024-10~)
 import glob, gzip, csv as _csv
 from statistics import median as _med
