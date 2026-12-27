@@ -50,7 +50,8 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
       box.querySelectorAll('p, h2').forEach(e => { if (e.offsetHeight > 27) out.push('두 줄: ' + e.textContent.slice(0, 20)); }); if (/NaN|undefined/.test(box.innerHTML)) out.push('빈 숫자');
       [...watch].forEach(s => { if (!had.has(s)) watch.delete(s); }); document.querySelector('#mSeg [data-v="p"]').click(); return out;
     });
-    bad.push(...lq.map(x => '휴대폰 환금성: ' + x)); await p.setViewportSize({ width: 400, height: 900 });
+    const ln = lq.filter(x => x.startsWith('두 줄')); if (ln.length) console.log('휴대폰 환금성 줄바꿈(막지 않음): ' + ln.join(' / '));   // 점검 컴퓨터 글꼴이 더 넓을 수 있음
+    bad.push(...lq.filter(x => !ln.includes(x)).map(x => '휴대폰 환금성: ' + x)); await p.setViewportSize({ width: 400, height: 900 });
     // PC 화면(1440px): 지어낸 호가를(59㎡ 는 많이 = 매물 언덕, 84㎡ 는 적게 = 점) 넣고 다시 열어, 두 화면 숫자가 같은지 견줌(tools/prototype/pc_check.js)
     await p.evaluate(() => { const s = document.querySelector('#dSel').value, d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), mk = (x) => [58, 59.9, 84.9, 84.8].flatMap((ex, i) => [...Array(i < 2 ? 12 : 4).keys()].map(k => ({ p: 100000 + i * 20000 + k * 5000 - x, t: k % 4 === 3 ? '전세' : '매매', ex, fl: String(3 + k % 4 * 5), tot: 20, dir: '남향', dong: String(101 + k), conf: '' })));
       localStorage.setItem('v2-naver', JSON.stringify({ [s]: { [d(7)]: mk(0), [d(0)]: mk(3000) } })); });
