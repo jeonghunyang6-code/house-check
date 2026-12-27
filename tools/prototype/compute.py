@@ -9,18 +9,13 @@ d = json.load(open(OUT / 'raw.json'))
 TODAY = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date.today()
 REG = d['regions']
 
-def months(a, b):
-    y, m = int(a[:4]), int(a[4:]); out = []
-    while (y, m) <= (int(b[:4]), int(b[4:])):
-        out.append(f"{y}{m:02d}"); y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-    return out
-
-ALL = months('202001', '202610')
+from collector.volume import SHOW_SHARE, shown_months
+MS = shown_months(TODAY)   # 거래량 그래프의 달. 고정 목록이 아니라 오늘 날짜로(2026-12-27)
+ALL = [m for m, _ in MS]
 GAP = set()  # 2026-10-12 backfill 로 공백 해소
 mon = {r['m']: r for r in d['monthly']}
 monthly = [{'m': m, 'n': (mon[m]['n'] if m in mon else None), 'p84': (round(mon[m]['p84']) if m in mon and mon[m]['p84'] else None),
-            'gap': m in GAP, 'partial': m in ('202609', '202610')} for m in ALL]
-from collector.volume import SHOW_SHARE
+            'gap': m in GAP, 'partial': p} for m, p in MS]
 for _m in monthly:   # C1: 신고가 덜 들어온 달의 보정 추정 (보인 비율 SHOW_SHARE 이상만 화면에 숫자)
     nc = next((r for r in d.get('nowcast', []) if r['m'] == _m['m']), None)
     if nc and _m['partial']:
@@ -121,7 +116,7 @@ for seq in d['seqs']:
         if r['n_jeonse'] and r['jeonse_median_10k']:
             jm.setdefault(r['m'], []).append((r['n_jeonse'], r['jeonse_median_10k']))
     jser = [{'m': m, 'v': round(sum(n * v for n, v in jm[m]) / sum(n for n, _ in jm[m]))} for m in ALL if m in jm]
-    cur = [r for r in rents if r['m'] in ('202609', '202610')]
+    cur = [r for r in rents if r['m'] in ALL[-2:]]
     new = [(r['n_jeonse_new'], r['jeonse_new_median_10k']) for r in cur if r['n_jeonse_new'] and r['jeonse_new_median_10k']]
     allj = [(r['n_jeonse'], r['jeonse_median_10k']) for r in cur if r['n_jeonse'] and r['jeonse_median_10k']]
     nb = band(C) if C else None
