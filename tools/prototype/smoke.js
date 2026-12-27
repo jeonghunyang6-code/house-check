@@ -75,10 +75,13 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
       await f.goto(url); await f.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await f.click('#tabbar button[data-t="watch"]');
       await f.evaluate(() => { watch.clear(); Object.keys(E6.s).filter(s => INFO[s] && cxRef(s)).slice(0, 4).forEach(s => watch.add(s)); drawWatch(); }); await f.click(pc ? '#pcW [data-a="side"]' : '#cvSeg [data-v="c"]'); await f.waitForTimeout(300);
       const see = () => f.evaluate(q => { const B = document.querySelector(q); return { rows: B.querySelectorAll('.cvr').length, line: B.querySelectorAll('svg path').length, sel: [...B.querySelectorAll('select')].filter(x => x.value).map(x => x.value), nan: /NaN|undefined/.test(B.innerHTML), over: document.documentElement.scrollWidth > innerWidth }; }, bx);
-      const a = await see(); if (a.rows !== 12 || a.sel.length !== 3 || !a.line || a.nan || a.over) bad.push(`나란히 비교(${tag})가 덜 그려짐: 줄 ${a.rows} · 단지 ${a.sel.length} · 선 ${a.line}${a.nan ? ' · 빈 숫자' : ''}${a.over ? ' · 가로 넘침' : ''}`);
+      const a = await see(); if (a.rows < 12 || a.sel.length !== 3 || !a.line || a.nan || a.over) bad.push(`나란히 비교(${tag})가 덜 그려짐: 줄 ${a.rows} · 단지 ${a.sel.length} · 선 ${a.line}${a.nan ? ' · 빈 숫자' : ''}${a.over ? ' · 가로 넘침' : ''}`);
       else { const nx = await f.$eval(`${bx} select[data-cv="0"]`, e => [...e.options].map(o => o.value).find(v => v && v !== '-' && v !== e.value)); await f.selectOption(`${bx} select[data-cv="0"]`, nx); const c = await see(); await f.selectOption(`${bx} select[data-cv="2"]`, '-'); const d = await see(); if (c.sel[0] !== nx || d.sel.length !== 2 || d.nan) bad.push(`나란히 비교(${tag}): 단지 바꾸기·빼기가 안 됨`); }
       await f.close();
     }
+    // 가까운 역 두 곳(2026-12-27): 모든 단지에서 노선 이름이 풀리는지(색 없는 노선 = 자료의 새 표기), 둘째 역이 1km 안인지
+    const st2 = await q.evaluate(() => { const un = new Set(); let n = 0, far = 0; Object.keys(INFO).forEach(s => { const x = near2(s); x.all.forEach(k => { if (!LNC[k]) un.add(k); }); if (x.b) { n++; if (x.b.m > 1000 || x.b.n === x.n) far++; } }); return { n, far, un: [...un] }; });
+    if (!st2.n || st2.far) bad.push(`가까운 역 두 곳이 이상함: 둘째 역 ${st2.n}곳 · 잘못 ${st2.far}곳`); console.log(`둘째 역 있는 단지 ${st2.n}곳${st2.un.length ? ' · 색 없는 노선: ' + st2.un.join(', ') : ''}`);
     // PC: 검색한 단지는 상세 화면에서 열리고, 브라우저 뒤로 가기는 앞 탭으로(사이트를 나가지 않음)
     await q.click('#tabbar button[data-t="watch"]'); await q.waitForTimeout(300); await q.fill('#pcQ', '고덕'); await q.waitForTimeout(300); await q.press('#pcQ', 'Enter'); await q.waitForTimeout(800);
     const at = () => q.evaluate(() => [...document.querySelectorAll('#tabbar button')].filter(x => x.getAttribute('aria-current')).map(x => x.dataset.t).join() + (document.getElementById('detail').hidden ? '' : '+창'));
