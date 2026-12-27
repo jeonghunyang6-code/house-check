@@ -34,6 +34,14 @@ SEQ = {"GTX-A": [(("운정중앙", "킨텍스", "대곡", "연신내", "서울")
                  (("수서", "성남", "구성", "동탄"), 20.0)]}             # (2026-10 운행 안내 정리 글). 서울역~수서는 미개통
 TRANSFER_MIN = 5.0       # 🔧 환승 1회(걷기 + 기다림)
 WALK_M_PER_MIN = 70.0    # 📖 역세권 700m = 걸어서 10분 p.220
+WALK_MAX_M = 2000        # 🔧 가장 가까운 역이 이보다 멀면 걸어서 가는 계산을 하지 않는다(버스는 모델에 없음)
+
+
+def door_min(station_m, ride_min) -> int | None:
+    """단지 → 업무지구 분 = 역까지 걷기(직선거리 ÷ 70m) + 역에서 타는 시간(station_access). 역이 멀거나 값이 없으면 None."""
+    if station_m is None or ride_min is None or int(station_m) > WALK_MAX_M:
+        return None
+    return round(int(station_m) / WALK_M_PER_MIN + float(ride_min))
 # 🔧 업무지구 하차역 (작가는 지역 이름만 말함: 사대문·여의도·강남)
 CBD = {
     "cbd": ("시청", "광화문", "종각", "을지로입구", "을지로3가", "종로3가"),

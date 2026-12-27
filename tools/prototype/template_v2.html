@@ -553,6 +553,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   #cvSeg { display: none; } .pcv .cvf { display: grid; grid-template-columns: var(--lw) minmax(0,1fr); gap: 0 var(--gg); } .pcv .cvp { display: grid; align-content: space-between; } .pcv .cvp > div { padding: 14px 0; } .pcv .cvp > div + div { border-top: 1px solid var(--line); } .pcv .cvs select { font-size: 15px; height: 28px; } .pcv .cvp p { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px; } .pcv .cvp p b { font-size: 30px; font-weight: 800; letter-spacing: -.04em; } .pcv .cvp p span { font-size: 14px; color: var(--ink-3); } .pcv .cvp p .ok { color: var(--accent); font-weight: 700; }
   .pcv .cv3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin-top: 40px; } .pcv .cv3 .cvh { font-size: 12.5px; color: var(--ink-3); margin: 6px 0 4px; } .pcv .cvr { display: block; padding: 11px 0 6px; border-top: 1px solid var(--line); } .pcv .cvr p { font-size: 14.5px; margin-bottom: 3px; color: var(--ink-2); }
 }
+/* 셔틀 줄(PC): 긴 정류장 이름만 줄이고 시각은 남김 */
+#pdLoc3 .sl { display: flex; justify-content: flex-end; align-items: center; gap: 5px; } #pdLoc3 .sl > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #pdLoc3 .sl > :not(b) { flex: none; } #pdLoc3 .sl + br { display: none; } #pdLoc3 .muted { font-weight: 400; }
 /* 노선 동그라미(노선 공식 색) */
 .lnbs { display: inline-flex; gap: 3px; vertical-align: middle; } .lnb { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; border-radius: 9px; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; letter-spacing: 0; white-space: nowrap; } .lnb.w { padding: 0 6px; font-size: 10.5px; }
 /* 나란히 비교(2026-12-27). 색 셋은 밝은·어두운 바탕에서 색약까지 구분되는지 재 본 값 */
@@ -1648,11 +1650,11 @@ function bandFor(p) {   // D1 가격대별 전세가율 정상 범위(compute.py
   return [30, 50];
 }
 /* 기준 시세가 없는 단지(검색·관심만): [seq, 이름, K-apt 이름(다르면), 시군구, 동, 준공, 세대, 최근 거래가, 날짜 YYMMDD, 평형, 3년 거래 수] */
-const SR = {}; (D.v2_srch || []).forEach(r => { SR[r[0]] = { n: r[1], kn: r[2], rc: r[3], umd: r[4], by: r[5], hh: r[6], lp: r[7], ld: r[8], la: r[9], n3: r[10], lat: r[11], lng: r[12], st: r[13], stm: r[14], pre: r[15] || null }; });
+const SR = {}; (D.v2_srch || []).forEach(r => { SR[r[0]] = { n: r[1], kn: r[2], rc: r[3], umd: r[4], by: r[5], hh: r[6], lp: r[7], ld: r[8], la: r[9], n3: r[10], lat: r[11], lng: r[12], st: r[13], stm: r[14], pre: r[15] || null, h2: [r[16], r[17], r[18]].map(v => v ?? null) }; });
 const preNote = (x) => x.pre ? (x.pre === '?' ? '분양 단지(입주 전)' : `분양 단지 · 입주 ${x.pre.slice(0, 4)}.${x.pre.slice(4)}${x.pre <= D.asof.slice(0, 7).replace('-', '') ? '(등기 전)' : ' 예정'}`) : '';
 /* 분양권·입주권 거래(1년): 단지 → [[단지, YYMMDD, 평형, 층, 가격, 0, '입주권'|'분양권']] (매매 DEALS 와 같은 모양 + 7번째 칸) */
 const RG = {}; (D.v2_rights || []).forEach(r => (RG[r[0]] = RG[r[0]] || []).push([r[0], r[1], r[2], r[3], r[4], 0, r[5] ? '입주권' : '분양권']));
-const srInfo = (seq) => { const x = SR[seq]; return x ? [srName(x), x.rc, x.umd, x.lat, x.lng, x.st, x.stm] : []; };
+const srInfo = (seq) => { const x = SR[seq]; return x ? [srName(x), x.rc, x.umd, x.lat, x.lng, x.st, x.stm, ...x.h2] : []; };
 const infoOf = (seq) => INFO[seq] || srInfo(seq);
 /* 기준 시세가 없을 때 쓰는 최근 거래가: 고른 평형대(84 → 75~99, 59 → 50~74) 매매·분양권·입주권 중 가장 최근, 없으면 아무 평형 */
 function lastPx(seq) {
@@ -2428,21 +2430,29 @@ function shuttleData(then) {
 }
 function shuttleNear(seq, then, n = 2, km = 1e9) {
   const d = shuttleData(then), inf = infoOf(seq); if (!d || inf[3] == null) return null;
-  // 같은 정류장(이름의 공백·(출) 빼고 같음)은 노선이 여러 개여도 한 줄로 묶음: [거리, 이름, 노선들, 출근 탑승(가장 이른)·도착 | 퇴근 출발 시 합집합]
+  // 같은 정류장(이름의 공백·(출) 빼고 같음)은 노선이 여러 개여도 한 줄로 묶음: [거리, 이름, 노선들, 출근 탑승·도착(가장 빨리 가는 노선, 2026-12-27 전에는 가장 이른 탑승) | 퇴근 출발 시 합집합]
   const key = (n) => n.replace(/\s|\((출|퇴)\)/g, '');
   const near = (list, out) => { const g = new Map(); list.forEach(x => { const m = distM(inf[3], inf[4], x[1], x[2]), k = key(x[0]); const v = g.get(k);
       if (!v) g.set(k, { m, nm: x[0], la: x[1], lo: x[2], rt: new Set([x[3]]), t: out ? [x[4], x[5]] : new Set(x[4]) });
-      else { if (m < v.m) { v.m = m; v.la = x[1]; v.lo = x[2]; } v.rt.add(x[3]); if (out) { if (x[4] < v.t[0]) v.t = [x[4], x[5]]; } else x[4].forEach(h => v.t.add(h)); } });
+      else { if (m < v.m) { v.m = m; v.la = x[1]; v.lo = x[2]; } v.rt.add(x[3]); if (out) { if (hmMin(x[5]) - hmMin(x[4]) < hmMin(v.t[1]) - hmMin(v.t[0])) v.t = [x[4], x[5]]; } else x[4].forEach(h => v.t.add(h)); } });
     return [...g.values()].filter(v => v.m <= km * 1000).sort((a, b) => a.m - b.m).slice(0, n).map(v => ({ ...v, rt: [...v.rt], t: out ? v.t : [...v.t].sort() })); };
   return { o: near(d.o, true), h: near(d.h, false) };
 }
+/* 집 → 회사(2026-12-27 사용자 '셔틀 시간 시안'): 정류장까지 걷기(직선 ÷ 70m 📖 p.220) + 탑승~도착(시간표). 1.5km 🔧 안에서 합이 가장 짧은 정류장·노선.
+   회사 내부 자료라 비밀 문구 화면에서만(SHT.d). 퇴근은 원본 하차 시각이 순서용이라 못 구함 */
+const SHG = {}, hmMin = (t) => { const m = String(t || '').match(/^(\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : null; }, minHm = (v) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
+function shutGo(seq) {
+  if (!SHT.d) return null; if (seq in SHG) return SHG[seq]; const inf = infoOf(seq); let b = null; if (inf[3] == null) return (SHG[seq] = null);
+  SHT.d.o.forEach(x => { const m = distM(inf[3], inf[4], x[1], x[2]), a = hmMin(x[4]), z = hmMin(x[5]); if (m > 1500 || a == null || z == null || z <= a) return; const w = Math.round(m / 70), t = w + z - a; if (!b || t < b.t || (t === b.t && m < b.m)) b = { t, w, b: z - a, m, lv: minHm(a - w), ar: x[5] }; });
+  return (SHG[seq] = b); }
 /* 셔틀 출근·퇴근 줄(상세 입지 사실표, 찾기에서 연 단지 '위치' 카드 공용) */
 function shuttleRows(seq, then, row) {
   const out = [], sh = shuttleNear(seq, then);
   if (sh && (sh.o.length || sh.h.length)) { const m = (x) => `${Math.round(x / 10) * 10}m`, pl = (x) => `<span class="pill ${x <= 500 ? 'good' : x <= 1000 ? 'warn' : 'none'}">${m(x)}</span>`;
-    const nw = (t) => `<span class="nw">${t}</span>`;
-    out.push(row('셔틀 출근', sh.o.length ? sh.o.map((v, i) => i ? `<span class="muted">${nw(v.nm + ' ' + m(v.m))} · ${nw(v.t[0] + ' 탑승')}</span>` : `<b>${v.nm}</b> ${pl(v.m)} ${nw(`<b>${v.t[0]}</b> 탑승 → ${v.t[1]} 도착`)}`).join('<br>') : '–', sh.o.length ? `${sh.o[0].rt.join(' · ')} · 통상 근무 · 직선거리` : ''));
-    out.push(row('셔틀 퇴근', sh.h.length ? sh.h.map((v, i) => i ? `<span class="muted">${nw(v.nm + ' ' + m(v.m))} · ${nw(v.t.join('·') + '시')}</span>` : `<b>${v.nm}</b> ${pl(v.m)} 하차 · ${nw(`<b>${v.t.join('·')}시</b> 출발`)}`).join('<br>') : '–', sh.h.length ? sh.h[0].rt.join(' · ') : '')); }
+    const nw = (t) => `<span class="nw">${t}</span>`, hr = (t) => { const a = t.map(Number), o = []; a.forEach(h => { const l = o[o.length - 1]; if (l && h === l[1] + 1) l[1] = h; else o.push([h, h]); }); return o.map(([p, q]) => p === q ? p : `${p}~${q}`).join('·') + '시'; }, L1 = (v, t) => `<span class="sl"><b>${sn(v.nm)}</b><span class="sp"> </span>${pl(v.m)} ${nw(t)}</span>`, sn = (n) => n.replace(/\s*\((출|퇴|출근|퇴근)\)/g, ''), rt = (v) => `<span class="ln">${v.rt.slice(0, 2).join(' · ')}${v.rt.length > 2 ? ` 외 ${v.rt.length - 2}` : ''}</span>`;   // 한 줄 규칙(2026-12-27): 정류장 / 시각 / 노선
+    const go = shutGo(seq); if (go) out.push(row('회사까지', `<b>셔틀 ${go.t}분</b><span class="sp"> · </span>집에서 ${go.lv} 출발`, `걷기 ${go.w}분 + 셔틀 ${go.b}분`));
+    out.push(row('셔틀 출근', sh.o.length ? sh.o.map((v, i) => i ? `<span class="ln muted">${sn(v.nm)} ${m(v.m)} · ${v.t[0]}</span>` : L1(v, `<b>${v.t[0]}</b> 탑승`)).join('<br>') : '–', sh.o.length ? rt(sh.o[0]) : ''));
+    out.push(row('셔틀 퇴근', sh.h.length ? sh.h.map((v, i) => i ? `<span class="ln muted">${sn(v.nm)} ${m(v.m)} · ${hr(v.t)}</span>` : L1(v, `<b>${hr(v.t)}</b> 출발`)).join('<br>') : '–', sh.h.length ? rt(sh.h[0]) : '')); }
   return out;
 }
 /* 지도 위 셔틀 정류장(2026-12-06 사용자): 반경 km 안 출근 승차·퇴근 하차 가까운 3곳씩. 같은 정류장이면 한 점(승·하). 비밀 문구 화면만 */
@@ -3169,7 +3179,7 @@ function drawDaily() {
   if (RGM) $('#dDeals').insertAdjacentHTML('beforeend', '<p class="src" style="margin-top:6px">노랑 = 계약 60일 넘게 등기 전(해제됐을 수도)</p>'   /* 잔금 전이거나 해제 */);
   drawAsks(); drawMap(seq); $('#dDev').innerHTML = devHtml(seq); devSum(); $('#dFacts').innerHTML = factsHtml(seq) + pcFacts(seq);
   { const wk = [['강남', inf[9]], ['여의도', inf[8]], ['사대문', inf[7]]].filter(x => x[1] != null).sort((a, b) => a[1] - b[1])[0];   // ⑥ 접힌 카드 요약 한 줄
-    $('#dFactsSum').textContent = [inf[5] && inf[6] != null ? `${inf[5]}역 ${inf[6].toLocaleString()}m` : '', wk ? `${wk[0]} ${wk[1]}분` : ''].filter(Boolean).join(' · ') || '역·업무지구·학교·규제';
+    $('#dFactsSum').textContent = [inf[5] && inf[6] != null ? `${inf[5]}역 ${inf[6].toLocaleString()}m` : '', shutGo(seq) ? `회사 ${shutGo(seq).t}분` : wk ? `${wk[0]} ${wk[1]}분` : ''].filter(Boolean).join(' · ') || '역·업무지구·학교·규제';
     }
   { const v = verdict(seq); $('#dVerdict').innerHTML = v; $('#dVerdict').hidden = !v; } { const h = remodelHtml(seq); $('#dRemodel').innerHTML = h; $('#dRmCard').hidden = !h; }
   { const h = authHtml(seq, () => { if (dSeq === seq) drawDaily(); }); $('#dAuth').innerHTML = h; $('#dAuthCard').hidden = !h; drawRival(seq); drawRace(seq); $('#dAuthSub').textContent = areaRow(seq) ? `${areaRow(seq).ag}㎡` : ''; }   // 2026-11-21 사용자: 상세 탭 맨 아래
@@ -4446,7 +4456,7 @@ function watchRows() {
   const B = budget.price ? budgetIn() : null, CH = Object.fromEntries(askChg().map(x => [x[0], x])), Q = E6.q || [], iN = Q.length - 1, i0 = Q.indexOf('2025Q4');
   return [...watch].filter(s => CXS[s] || main(s) || SR[s]).map(s => { const lt = light(s), r = main(s), ref = lt ? null : cxRef(s), inf = infoOf(s), q = qser(s), low = lt ? lowAsk(s) : (lastAsks(s) || {}).min || null, px = pxOf(s, () => drawWatch()), p = low || px, k = (sigList(s) || []).filter(x => x[1] !== 'none');
     return { s, lt, r, ref, px, low, p, oth: r && Math.abs(r.ag - AREA) > 1 ? r.ag : 0, g: low && ref && !(r || {}).ask ? (low / ref - 1) * 100 : null, y1: ref ? chg1y(s) : null, c: CH[s] ? CH[s][2] : null, nl: !!(CH[s] && CH[s][5]), so: soak(s), n: n90(s), sh: B && p ? B.need(p) - B.seed : null,
-      umd: inf[2] || (SR[s] || {}).umd || '', st: inf[5], sm: inf[6], gn: inf[9], hh: inf[16] || (SR[s] || {}).hh, by: inf[15] || (SR[s] || {}).by, ok: k.filter(x => x[1] === 'good').length, kn: k.length, rise: q && i0 >= 0 && q[i0] && q[iN] ? (q[iN] / q[i0] - 1) * 100 : null }; });
+      umd: inf[2] || (SR[s] || {}).umd || '', st: inf[5], sm: inf[6], gn: inf[9], go: shutGo(s), hh: inf[16] || (SR[s] || {}).hh, by: inf[15] || (SR[s] || {}).by, ok: k.filter(x => x[1] === 'good').length, kn: k.length, rise: q && i0 >= 0 && q[i0] && q[iN] ? (q[iN] / q[i0] - 1) * 100 : null }; });
 }
 let pwSort = store.get('v2-pwsort', null), pwCol = store.get('v2-pwcol', 'p') === 'l' ? 'l' : 'p', pwF = 'all';
 /* 열: 열쇠 → [제목, 폭(넓은 화면, 노트북), 정렬 값, 처음 방향, 칸] */
@@ -4455,20 +4465,20 @@ const PWC = {
   g: ['기준 대비', 66, 62, r => r.g, 1, r => r.g == null ? pNo : `<span class="${r.g <= -5 ? 'ok' : 'q'}">${sgn(r.g)}</span>`],
   c: ['한 달', 66, 60, r => r.c, 1, r => r.c == null ? pNo : pNum(r.c)], so: ['소진', 60, 54, r => r.so && r.so.m, 1, r => !r.so ? pNo : r.so.m == null ? '<span class="q" title="거래 적음">–</span>' : soakM(r.so.m).replace('개월', '달')],
   n: ['거래', 54, 54, r => r.n, -1, r => r.n || '<span class="q">0</span>'], y1: ['1년', 60, 56, r => r.y1, -1, r => r.y1 == null ? pNo : `<span data-t="1년 <b>${sgn(r.y1)}</b>">${pNum(r.y1, 0)}</span>`],
-  st: ['가까운 역', 172, 158, r => r.sm, 1, r => r.st && r.sm != null ? `<span style="font-size:13px;display:inline-flex;gap:7px;align-items:center">${r.st} ${Math.round(r.sm).toLocaleString()}m<span style="width:57px;text-align:left;line-height:1">${lnB(near2(r.s).all, near2(r.s).all.some(z => z.length > 1) ? 2 : 3)}</span></span>` : pNo], gn: ['강남', 60, 54, r => r.gn, 1, r => r.gn != null ? r.gn + '분' : pNo],
+  st: ['가까운 역', 172, 158, r => r.sm, 1, r => r.st && r.sm != null ? `<span style="font-size:13px;display:inline-flex;gap:7px;align-items:center">${r.st} ${Math.round(r.sm).toLocaleString()}m<span style="width:57px;text-align:left;line-height:1">${lnB(near2(r.s).all, near2(r.s).all.some(z => z.length > 1) ? 2 : 3)}</span></span>` : pNo], gn: ['강남', 60, 54, r => r.gn, 1, r => r.gn != null ? r.gn + '분' : pNo], go: ['회사(셔틀)', 80, 74, r => r.go && r.go.t, 1, r => r.go ? `<span data-t="집에서 <b>${r.go.lv}</b> 출발, 회사 ${r.go.ar} 도착<br>걷기 ${r.go.w}분 + 셔틀 ${r.go.b}분${r.gn != null ? `<br>강남까지 ${r.gn}분` : ''}">${r.go.t}분</span>` : pNo],
   hh: ['세대수', 66, 62, r => r.hh, -1, r => r.hh ? `<span${r.hh < 250 ? ' class="wn" title="250세대 미만"' : ''}>${Number(r.hh).toLocaleString()}</span>` : pNo], by: ['연차', 60, 54, r => r.by ? YEAR - r.by : null, 1, r => r.by ? (YEAR - r.by >= 0 ? YEAR - r.by + '년' : '입주 전') : pNo],
   ok: ['작가 기준', 70, 66, r => r.kn ? r.ok + r.ok / r.kn / 10 : null, -1, r => r.kn ? `${r.ok}/${r.kn}` : pNo], rise: ['10·15 뒤', 70, 0, r => r.rise, -1, r => pNum(r.rise, 0)],
   sh: ['더 필요한 돈', 96, 88, r => r.sh, 1, r => r.sh == null ? pNo : r.sh <= 0 ? '<span class="ok" style="font-weight:700">살 수 있음</span>' : (r.sh / 1e4).toFixed(2) + '억'] };
 const PWS = { p: [['low', 'g', 'c', 'so', 'n', 'y1', 'st', 'gn', 'sh'], ['low', 'g', 'c', 'so', 'y1', 'sh']], l: [['low', 'st', 'gn', 'hh', 'by', 'n', 'ok', 'rise', 'sh'], ['low', 'st', 'gn', 'hh', 'by', 'n']] };
 function pcWatch() {
-  if (!PCV()) return; pArea();
+  if (!PCV()) return; pArea(); if (!SHT.d && $('#pwTab').offsetParent) shuttleData(() => pcWatch());   // 회사 셔틀(비밀 문구 화면만): 오면 '강남' 칸이 '회사(셔틀)'로
   const CW = pcCW(), big = pBig(), R0 = watchRows(), win = askWin(), cap = budget.price && budget.v ? budget.v.p : null, F = { all: R0, buy: R0.filter(r => r.sh != null && r.sh <= 0), low: R0.filter(r => r.g != null && r.g <= -5) }, nd = R0.filter(r => r.c != null && r.c < 0).length, NVA = store.get('v2-naver', {}) || {}, NVd = R0.map(r => Object.keys(NVA[r.s] || {}).sort().pop()).filter(Boolean).sort().pop();
   if (!F[pwF].length) pwF = 'all';
   $('#pwH').textContent = !R0.length ? '관심 단지를 담아 주세요' : cap ? `지금 살 수 있는 곳은 ${F.buy.length}곳, 급매선 아래는 ${F.low.length}곳이에요` : `급매선 아래로 나온 곳은 ${F.low.length}곳이에요`;
   $('#pwS').textContent = !R0.length ? '위 검색에서 단지를 찾아 ♡를 누르면 여기에서 한눈에 비교할 수 있어요.' : `관심 단지 ${R0.length}곳의 가장 싼 매물을 같은 가격 자에 놓았어요.${cap ? ' 초록 선 왼쪽이 내 예산 안이에요.' : ' 찾기 탭에 예산을 넣으면 내 상한선도 보여요.'}`;
   $('#pwSt').innerHTML = R0.length ? pKp([[`${win === 14 ? '2주' : '한 달'} 새 호가 내림`, `${nd}곳`, '', nd ? 'dn' : ''], ['최근 90일 거래', `${R0.reduce((a, r) => a + r.n, 0)}건`], NVd && ['호가 저장', pMd(NVd)]]) : '';
   const side = big ? 312 : 268, gg = big ? 56 : 32, foc = CW - side - gg; $('#pwG').style.cssText = `--g2:${foc}px ${side}px;--gg:${gg}px`;
-  const ks = PWS[pwCol][big ? 0 : 1].filter(k => k !== 'sh' || cap), W = (k) => PWC[k][big ? 1 : 2], nmw = big ? 206 : 178, ax = foc - 56 - nmw - ks.reduce((a, k) => a + W(k), 0);
+  const ks = PWS[pwCol][big ? 0 : 1].map(k => k === 'gn' && SHT.d ? 'go' : k).filter(k => k !== 'sh' || cap), W = (k) => PWC[k][big ? 1 : 2], nmw = big ? 206 : 178, ax = foc - 56 - nmw - ks.reduce((a, k) => a + W(k), 0);
   const val = pwSort && (pwSort.k === 'nm' ? r => cxName(r.s) : (PWC[pwSort.k] || [])[3]) || PWC.low[3], S = pwSort && (pwSort.k === 'nm' || PWC[pwSort.k]) ? pwSort : { k: 'low', d: 1 }, L = [...F[pwF]].sort((a, b) => { const x = val(a), y = val(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (typeof x === 'string' ? x.localeCompare(y, 'ko') : x - y) * S.d; }), PR = R0.filter(r => r.p);
   let tb = '<p class="emp">아직 담은 단지가 없어요.</p>'; const rh = 35;
   if (PR.length) {
@@ -4512,7 +4522,7 @@ function pcDaily(V) {   // V = drawDaily 가 이미 계산한 값(단지·기준
   if (pdAskSeq !== seq + AREA) { pdAskSeq = seq + AREA; pdF = 'all'; PV.race = PV.devl = PV.zall = false; }
   { const on = watch.has(seq), h = $('#pdHeart'); h.textContent = on ? '♥ 관심' : '♡ 담기'; h.title = on ? '관심에서 빼기' : '관심에 담기'; h.setAttribute('aria-pressed', on); h.classList.toggle('ok', on); }
   $('#pdNm').textContent = cxName(seq); $('#pdNav').href = $('#askOpen').href; { const h = document.createElement('span'); $('#pdXl').replaceChildren(h); xlinks(seq, h); }
-  $('#pdSub').textContent = [inf[2] || sx.umd, hh ? `${Number(hh).toLocaleString()}세대` : '', sx.pre ? preNote(sx) : by ? `${YEAR - by}년차` : '', inf[5] && inf[6] != null ? `${inf[5]}역 ${Number(inf[6]).toLocaleString()}m` : '', inf[9] != null ? `강남 ${inf[9]}분` : '', r && !lite && Math.abs(r.ag - AREA) > 1 ? `${AREA}㎡가 없어 ${r.ag}㎡로 봄` : ''].filter(Boolean).join(' · ');
+  $('#pdSub').textContent = [inf[2] || sx.umd, hh ? `${Number(hh).toLocaleString()}세대` : '', sx.pre ? preNote(sx) : by ? `${YEAR - by}년차` : '', inf[5] && inf[6] != null ? `${inf[5]}역 ${Number(inf[6]).toLocaleString()}m` : '', shutGo(seq) ? `회사 셔틀 ${shutGo(seq).t}분` : '', inf[9] != null ? `강남 ${inf[9]}분` : '', r && !lite && Math.abs(r.ag - AREA) > 1 ? `${AREA}㎡가 없어 ${r.ag}㎡로 봄` : ''].filter(Boolean).join(' · ');
   $('#pdSt').innerHTML = pKp([tmp ? ['임시 기준 시세', eok(tmp.v), `1년 ${tmp.n}건 🔧`] : lite ? ['최근 거래가', lp ? eok(lp.p) : '–', '기준 시세 없음'] : r && r.ask ? ['호가 중간', eok(ref), `호가 ${r.ask}개`] : [r && r.est && !V.c ? '추정 시세' : '기준 시세', eok(ref), r && r.est && !V.c ? '다른 평형으로 환산' : q ? `${q.days}일${q.n ? ` ${q.n}건` : ''}` : `${mainAg}㎡`],
     ['1년 변화', y1 == null ? '–' : sgn(y1), '', y1 == null ? '' : pCls(y1)], ['전세가율', P && P.jr != null ? P.jr.toFixed(0) + '%' : jo != null ? Math.round(jo) + '%' : '–', jo != null ? (jFew(r.jn, r.jw) ? '계약 적음' : `${r.ag}㎡`) : !P || P.jr == null ? '' : P.few ? '계약 적음' : `정상 ${P.band[0]}~${P.band[1]}`],
     ['매물 소진', !so ? '–' : so.m == null ? '거래 적음' : (so.m < 1 ? '' : '약 ') + soakM(so.m)]]);
@@ -4584,11 +4594,11 @@ function pcLoc({ seq, inf }) {
     const b = P[0].map(p => [p, distM(inf[3], inf[4], p[P[1]], p[P[2]])]).sort((p, q) => p[1] - q[1])[0]; return b && b[1] < 5000 ? [x[0], x[0] === '역' ? b[0][0].replace(/역$/, '') + '역' : b[0][0], b[1]] : x; }).concat(N2.b ? [['둘째 역', N2.b.n + '역', N2.b.m]] : []).filter(x => x[2] != null).sort((a, b) => a[2] - b[2]), mx = Math.max(1500, ...D7.filter(x => x[2] < 2000).map(x => x[2])), dh = (H - 70) / Math.max(5, D7.length), isS = (k) => k === '역' || k === '둘째 역', sR = D7.find(x => x[0] === '역'), st = sR ? sR[2] : null;
   $('#pdRul').innerHTML = D7.length ? `<svg width="${rw}" height="${H}" style="display:block" role="img" aria-label="가까운 시설까지 직선거리"><text x="0" y="14" style="font-size:14px;font-weight:600;fill:var(--ink-2)">가까운 순서 · 직선거리</text>${D7.map(([k, n, m], i) => { const y = 34 + i * dh, q = m / mx; return `<text x="0" y="${pF(y + 16)}" style="font-size:14px;fill:var(--ink-2)">${isS(k) ? '역' : k}<tspan dx="8" style="font-weight:600;fill:var(--ink)">${n.length > 13 ? n.slice(0, 13) + '…' : n}</tspan></text>${isS(k) ? svB(k === '역' ? N2.l : N2.b.l, n, y + 11) : ''}<text x="${rw}" y="${pF(y + 16)}" text-anchor="end" style="font-size:15px;font-weight:700;fill:var(${isS(k) ? '--accent' : '--ink'})">${pKm(m)}</text><rect x="0" y="${pF(y + 25)}" width="${rw}" height="6" rx="3" fill="var(--track)"/><rect x="0" y="${pF(y + 25)}" width="${pF(Math.max(4, Math.min(1, q) * rw))}" height="6" rx="3" fill="var(${isS(k) ? '--accent' : q > 1 ? '--dot' : '--ink-3'})"/>`; }).join('')}<line x1="${pF(700 / mx * rw)}" x2="${pF(700 / mx * rw)}" y1="30" y2="${H - 24}" stroke="var(--accent)" stroke-dasharray="3 4"/><text x="${pF(700 / mx * rw)}" y="${H - 8}" text-anchor="middle" style="fill:var(--accent);font-weight:600">700m = 역세권</text></svg>` : '<p class="nt">위치 자료가 없어요.</p>';
   $('#pdLocG').style.cssText = `--g2:${mw}px ${rw}px;--gg:40px`;
-  const T = [['강남', inf[9]], ['여의도', inf[8]], ['사대문', inf[7]]].filter(x => x[1] != null), n7 = D7.filter(x => x[2] <= 700 && !isS(x[0])).map(x => x[0]), mxt = Math.max(80, ...T.map(x => x[1]));
-  $('#pdLocH').innerHTML = `<div><p class="say">${st == null ? '가까운 역 자료가 없어요' : `${inf[5] ? inf[5] + '역' : sR[1]}까지 ${pKm(st)}, <span class="${st <= 700 ? 'ok' : 'bad'}">역세권${st <= 700 ? '이에요' : ' 밖이에요'}</span>`}</p><p>${N2.b ? `${N2.b.n}역${N2.nw ? `(${lnT(N2.b.l)})` : ''}도 ${pKm(N2.b.m)}. ` : ''}${T[0] && T[0][0] === '강남' ? `강남까지 대중교통 ${T[0][1]}분. ` : ''}${n7.length ? `${josa(n7.join('·'), '이', '가')} 700m 안에 있어요.` : ''}</p></div>`;
+  const go = shutGo(seq), T = [['회사', go && go.t], ['강남', inf[9]], ['여의도', inf[8]], ['사대문', inf[7]]].filter(x => x[1] != null), n7 = D7.filter(x => x[2] <= 700 && !isS(x[0])).map(x => x[0]), mxt = Math.max(80, ...T.map(x => x[1]));
+  $('#pdLocH').innerHTML = `<div><p class="say">${st == null ? '가까운 역 자료가 없어요' : `${inf[5] ? inf[5] + '역' : sR[1]}까지 ${pKm(st)}, <span class="${st <= 700 ? 'ok' : 'bad'}">역세권${st <= 700 ? '이에요' : ' 밖이에요'}</span>`}</p><p>${N2.b ? `${N2.b.n}역${N2.nw ? `(${lnT(N2.b.l)})` : ''}도 ${pKm(N2.b.m)}. ` : ''}${go ? `회사까지 셔틀 ${go.t}분, ` : ''}${inf[9] != null ? `강남까지 대중교통 ${inf[9]}분. ` : ''}${n7.length ? `${josa(n7.join('·'), '이', '가')} 700m 안에 있어요.` : ''}</p></div>`;
   ['가까운 역', '업무지구까지', '대형마트', '큰 병원'].forEach(f); const sch = ['배정 초등학교', '가까운 중학교'].filter(k => F[k]).map(k => { const s = f(k); return [`${nn(s.v) || k}`, `${(s.v.match(/학생 [\d,]+명/) || [''])[0]}<span class="q sb">${s.o || dm(s.v) && pKm(dm(s.v)) || ''}</span>`]; }), cell = (k, l) => { const x = f(k); return x.v ? [l || k, `${x.h}${x.o ? `<span class="q sb">${x.o}</span>` : ''}`] : null; };
-  const eduK = [cell('학원가', '학원'), cell('중학교군'), cell('공원')], newK = [cell('6개월 입주', '6개월 안 입주'), cell('주변 이주'), cell('신도시·택지')], shut = Object.keys(F).filter(k => /셔틀/.test(k)).map(k => cell(k)), rule = [cell('규제'), cell('한강'), cell('주차'), cell('급지')], rest = Object.keys(F).filter(k => !used.has(k)).map(k => cell(k)), cl = (a) => a.filter(Boolean);
-  $('#pdLoc3').innerHTML = `<div class="g2 fk" style="--g2:${big ? 'repeat(3,minmax(0,1fr))' : '1fr 1fr 1fr'};--gg:${big ? 60 : 40}px;margin-top:40px"><section><div class="hh"><h2>출퇴근<small>대중교통</small></h2></div>${T.length ? `<table>${T.map(([n, m]) => `<tr><td style="width:64px">${n}</td><td style="padding-right:14px"><div class="bk"><i style="width:${pF(m / mxt * 100)}%;background:var(${n === '강남' ? '--ink' : '--ink-3'})"></i></div></td><td style="width:44px;font-weight:700">${m}분</td></tr>`).join('')}</table>` : '<p class="nt">자료가 없어요.</p>'}${shut.length ? pKv(cl(shut)) : ''}<div class="hh" style="margin:22px 0 4px"><h2>주변에 들어올 집</h2></div>${cl(newK).length ? pKv(cl(newK)) : '<p class="nt">가까운 입주·이주 예정이 없어요.</p>'}</section>
+  const eduK = [cell('학원가', '학원'), cell('중학교군'), cell('공원')], newK = [cell('6개월 입주', '6개월 안 입주'), cell('주변 이주'), cell('신도시·택지')], shut = Object.keys(F).filter(k => /셔틀|회사까지/.test(k)).map(k => k === '회사까지' ? [f(k) && '집에서 출발', `<b>${go ? go.lv : ''}</b><span class="q sb">${F[k].o}</span>`] : cell(k)), rule = [cell('규제'), cell('한강'), cell('주차'), cell('급지')], rest = Object.keys(F).filter(k => !used.has(k)).map(k => cell(k)), cl = (a) => a.filter(Boolean);
+  $('#pdLoc3').innerHTML = `<div class="g2 fk" style="--g2:${big ? 'repeat(3,minmax(0,1fr))' : '1fr 1fr 1fr'};--gg:${big ? 60 : 40}px;margin-top:40px"><section><div class="hh"><h2>출퇴근<small>${go ? '회사 = 걷기 + 셔틀, 나머지 = 대중교통' : '대중교통'}</small></h2></div>${T.length ? `<table>${T.map(([n, m]) => `<tr><td style="width:64px">${n}</td><td style="padding-right:14px"><div class="bk"><i style="width:${pF(m / mxt * 100)}%;background:var(${n === '회사' ? '--accent' : n === '강남' && !go ? '--ink' : '--ink-3'})"></i></div></td><td style="width:44px;font-weight:700">${m}분</td></tr>`).join('')}</table>` : '<p class="nt">자료가 없어요.</p>'}${shut.length ? pKv(cl(shut)) : ''}<div class="hh" style="margin:22px 0 4px"><h2>주변에 들어올 집</h2></div>${cl(newK).length ? pKv(cl(newK)) : '<p class="nt">가까운 입주·이주 예정이 없어요.</p>'}</section>
     <section><div class="hh"><h2>학교와 학원</h2></div>${pKv(cl([...sch, ...eduK])) }</section><section><div class="hh"><h2>단지와 규제</h2></div>${pKv(cl([...rule, ...rest]))}</section></div>`;
 }
 /* 개발 호재: 주변 지도 + 살 때~팔 때 시간축 + 정비사업 단계 */
@@ -4672,10 +4682,10 @@ function cvLow(s, then) {   // 지난 하락 때(2021~22 고점 → 2022~23 저�
   if (window.HC_WEB && HC_WEB.ok && !AUM[s] && !AUP[s]) AUP[s] = fetch('/api/metrics?s=' + encodeURIComponent(s), { headers: { 'x-hc-key': HC_WEB.key } }).then(x => x.ok ? x.json() : null).then(j => { AUM[s] = (j && j.d) || []; then(); }).catch(() => {});
   const r = areaRow(s), m = r && (AUM[s] || []).find(z => z.area_group === r.ag); return m && m.peak_10k && m.trough_10k ? (m.trough_10k / m.peak_10k - 1) * 100 : null; }
 function cvCalc(then) {
-  const P = cvPool(), ids = cvPick(P), LQ = (D.v2_lq || {}).c || {}, el = (s) => { const i = infoOf(s), e = (POI.elem || [])[(D.v2_elemz || {})[s]]; return e && i[3] ? Math.round(distM(i[3], i[4], e[1], e[2])) : null; };
+  if (!SHT.d) shuttleData(then); const P = cvPool(), ids = cvPick(P), LQ = (D.v2_lq || {}).c || {}, el = (s) => { const i = infoOf(s), e = (POI.elem || [])[(D.v2_elemz || {})[s]]; return e && i[3] ? Math.round(distM(i[3], i[4], e[1], e[2])) : null; };
   const m = (v) => v.toLocaleString() + 'm', G = [
     ['살 때', [['최저 호가', r => r.low, 1, eok], ['기준 시세 대비', r => r.g, 1, v => sgn(v)], ['한 달 새 호가', r => r.c, 1, v => Math.abs(v) < .05 ? '그대로' : sgn(v)], ['나온 매물', r => r.so && r.so.n, -1, v => v + '개']]],
-    ['사는 동안', [['강남까지', r => r.gn, 1, v => v + '분'], ['가까운 역', r => r.sm, 1, m], ['배정 초등학교', r => el(r.s), 1, m], ['연차', r => r.by ? YEAR - r.by : null, 1, v => v < 0 ? '입주 전' : v + '년']]],
+    ['사는 동안', [SHT.d ? ['회사(셔틀)', r => r.go && r.go.t, 1, v => v + '분'] : ['강남까지', r => r.gn, 1, v => v + '분'], ['가까운 역', r => r.sm, 1, m], ['배정 초등학교', r => el(r.s), 1, m], ['연차', r => r.by ? YEAR - r.by : null, 1, v => v < 0 ? '입주 전' : v + '년']]],
     ['팔 때', [['1년에 팔린 집', r => LQ[r.s] && !LQ[r.s][3] ? LQ[r.s][0] / LQ[r.s][1] * 100 : null, -1, v => v.toFixed(1) + '%'], ['매물 소진', r => r.so && r.so.m, 1, v => soakM(v).replace('개월', '달')], ['세대수', r => r.hh, -1, v => Number(v).toLocaleString()], ['지난 하락 때', null, -1, v => sgn(v, 0)]]]];
   const by = Object.fromEntries(P.map(r => [r.s, r])), S = ids.map(s => by[s]);
   const T = G.map(([t, L]) => [t, L.map(([k, f, d, ft]) => { const v = S.map(r => f ? f(r) : cvLow(r.s, then)).map(x => x == null || isNaN(x) ? null : +x), ok = v.filter(x => x != null), b = ok.length > 1 ? (d > 0 ? Math.min(...ok) : Math.max(...ok)) : null, tx = v.map(x => x == null ? null : ft(x)), bt = b == null ? null : ft(b), one = new Set(tx.filter(Boolean)).size > 1;
@@ -4699,7 +4709,8 @@ const cvCut = (s, n) => { const t = pSh(s); return t.length > n + 1 ? t.slice(0,
 const cvSel = (P, S, k) => `<label class="cvs"><i style="background:var(${cvC[k]})"></i><select data-cv="${k}" aria-label="${k + 1}번째 단지">${S[k] ? '' : '<option value="">+ 단지 더하기</option>'}${[...P].sort((a, b) => pSh(a.s).localeCompare(pSh(b.s), 'ko')).filter(r => (S[k] && r.s === S[k].s) || !S.some(x => x.s === r.s)).map(r => `<option value="${r.s}"${S[k] && r.s === S[k].s ? ' selected' : ''}>${pSh(r.s)}</option>`).join('')}${S[k] && S.length > 2 ? '<option value="-">빼기</option>' : ''}</select></label>`;
 const cvGap = (r) => r.sh == null ? (r.umd || '') : r.sh <= 0 ? '<span class="ok">살 수 있음</span>' : (r.sh / 1e4).toFixed(2) + '억 더 필요';
 function cvSay({ S, T }) {   // 결론 두 마디: 가장 싼 곳 + 가장 잘 팔리는 곳(1년에 팔린 비율과 매물 소진이 같은 곳을 가리킬 때만). 엇갈리면 강남에 가까운 곳
-  const at = (row) => row.best.filter(Boolean).length === 1 ? row.best.indexOf(true) : null, a = S.reduce((x, r, i) => r.p < S[x].p ? i : x, 0), tie = S.filter(r => eok(r.p) === eok(S[a].p)).length > 1, y = T[2][1][0].v.includes(null) ? null : at(T[2][1][0]), so = T[2][1][1], g = at(T[1][1][0]), n = (i) => cvJosa(pSh(S[i].s), '이', '가'), b = y != null && (so.best[y] || so.v[y] == null) ? y : null, x = b != null ? [b, '가장 잘 팔려요'] : g != null ? [g, '강남에 가장 가까워요'] : null;
+  const at = (row) => row.best.filter(Boolean).length === 1 ? row.best.indexOf(true) : null, a = S.reduce((x, r, i) => r.p < S[x].p ? i : x, 0), tie = S.filter(r => eok(r.p) === eok(S[a].p)).length > 1, y = T[2][1][0].v.includes(null) ? null : at(T[2][1][0]), so = T[2][1][1], g0 = at(T[1][1][0]), gv = [...T[1][1][0].v].filter(v => v != null).sort((p, q) => p - q), g = SHT.d && !(gv[1] - gv[0] >= 5) ? null : g0,   // 셔틀 시간은 5분 🔧 넘게 차이 날 때만 말함
+     n = (i) => cvJosa(pSh(S[i].s), '이', '가'), b = y != null && (so.best[y] || so.v[y] == null) ? y : null, x = b != null ? [b, '가장 잘 팔려요'] : g != null ? [g, SHT.d ? '회사까지 가장 빨라요' : '강남에 가장 가까워요'] : null;
   if (tie) return x ? [`${n(x[0])} ${x[1]}`] : ['값이 비슷한 단지들이에요'];
   return !x ? [`${n(a)} 가장 싸요`] : a === x[0] ? [`${n(a)} 가장 싸고`, x[1]] : [`${n(a)} 가장 싸고,`, `${n(x[0])} ${x[1]}`]; }
 function pcCmpV() {
