@@ -39,6 +39,18 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     }
     const map = await p.evaluate(() => !document.getElementById('dMap').hasAttribute('hidden') || !document.getElementById('dNmap').hidden);
     if (!map) bad.push('상세 탭 지도가 안 보임');
+    // 휴대폰 시장 → 환금성(2026-12-27): 큰 동네 여섯 곳의 단지를 잠깐 담고 그림 셋이 그려지는지, 폭 360 에서 글이 한 줄인지, 동네를 누르면 바뀌는지
+    await p.click('#tabbar button[data-t="home"]'); await p.setViewportSize({ width: 360, height: 900 });
+    const lq = await p.evaluate(() => {
+      const Q = D.v2_lq; if (!Q || Object.keys(Q.z || {}).length < 100) return ['동네 자료가 너무 적음']; const out = [], had = new Set(watch), box = document.getElementById('lqM');
+      Object.keys(Q.z).sort((a, b) => Q.z[b][1] - Q.z[a][1]).slice(0, 6).forEach(z => watch.add(Object.keys(Q.c).find(s => Q.c[s][2] === z)));
+      document.querySelector('#mSeg [data-v="l"]').click();
+      if (box.querySelectorAll('svg').length !== 3 || !box.querySelector('.lqr')) out.push('그림이 덜 그려짐');
+      const z = box.querySelectorAll('[data-z]'), t = box.querySelectorAll('h2')[1]; if (z.length < 6) out.push(`동네 ${z.length}곳`); else { const b = t.textContent; z[z.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); if (box.querySelectorAll('h2')[1].textContent === b) out.push('동네를 눌러도 안 바뀜'); }
+      box.querySelectorAll('p, h2').forEach(e => { if (e.offsetHeight > 27) out.push('두 줄: ' + e.textContent.slice(0, 20)); }); if (/NaN|undefined/.test(box.innerHTML)) out.push('빈 숫자');
+      [...watch].forEach(s => { if (!had.has(s)) watch.delete(s); }); document.querySelector('#mSeg [data-v="p"]').click(); return out;
+    });
+    bad.push(...lq.map(x => '휴대폰 환금성: ' + x)); await p.setViewportSize({ width: 400, height: 900 });
     // PC 화면(1440px): 지어낸 호가를(59㎡ 는 많이 = 매물 언덕, 84㎡ 는 적게 = 점) 넣고 다시 열어, 두 화면 숫자가 같은지 견줌(tools/prototype/pc_check.js)
     await p.evaluate(() => { const s = document.querySelector('#dSel').value, d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), mk = (x) => [58, 59.9, 84.9, 84.8].flatMap((ex, i) => [...Array(i < 2 ? 12 : 4).keys()].map(k => ({ p: 100000 + i * 20000 + k * 5000 - x, t: k % 4 === 3 ? '전세' : '매매', ex, fl: String(3 + k % 4 * 5), tot: 20, dir: '남향', dong: String(101 + k), conf: '' })));
       localStorage.setItem('v2-naver', JSON.stringify({ [s]: { [d(7)]: mk(0), [d(0)]: mk(3000) } })); });
