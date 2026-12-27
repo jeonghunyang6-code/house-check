@@ -8,15 +8,15 @@ const fake = () => {
 // page: 새로 연 1440px 화면(상세 탭을 아직 안 누름). 돌려주는 값: [문제]
 module.exports = async (page) => {
   const bad = [], click = (q) => page.evaluate((s) => document.querySelector(s).click(), q);
-  const see = async (t) => { await page.waitForTimeout(250); const v = await page.evaluate(() => ({ card: document.querySelector('#dMapCard').clientWidth, sz: window.__nm ? window.__nm.sz : null })); if (!v.sz || v.sz[0] !== v.card || v.sz[1] < 200) bad.push(`PC 네이버 지도 칸 크기가 안 맞음(${t}): 칸 ${v.card} ↔ 지도 ${v.sz}`); };
+  const see = async (t) => { await page.waitForTimeout(250); const v = await page.evaluate(() => ({ card: Math.round(document.querySelector('#dMapCard').getBoundingClientRect().width), box: Math.round(document.querySelector('#dNmap').getBoundingClientRect().width), sz: window.__nm ? window.__nm.sz : null })); if (!v.sz || Math.abs(v.sz[0] - v.card) > 1 || Math.abs(v.box - v.card) > 1 || v.sz[1] < 200) bad.push(`PC 네이버 지도 칸 크기가 안 맞음(${t}): 칸 ${v.card} ↔ 지도 ${v.sz}`); };
   const pick = (i) => page.evaluate((k) => { const e = document.querySelector('#dSel'); e.value = e.options[Math.min(k, e.options.length - 1)].value; e.dispatchEvent(new Event('change', { bubbles: true })); }, i);
   await page.evaluate(() => { window.HC_MAPKEY = window.HC_MAPKEY || 'test'; });
   await click('#tabbar button[data-t="daily"]'); await page.waitForTimeout(500);
   await click('#pdTabs button[data-v="loc"]'); await see('처음');
   await pick(1); await see('단지 바꿈');
   await click('#pdTabs button[data-v="ask"]'); await pick(2); await page.waitForTimeout(150); await click('#pdTabs button[data-v="loc"]'); await see('다른 탭에서 바꾸고 돌아옴');
-  await page.setViewportSize({ width: 1120, height: 900 }); await see('창 줄임');
-  await page.setViewportSize({ width: 1440, height: 900 }); await see('창 늘림');
+  await page.setViewportSize({ width: 1120, height: 900 }); await page.waitForTimeout(250); await see('창 줄임');
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(250); await see('창 늘림');
   return bad;
 };
 module.exports.script = `(${fake})()`;
