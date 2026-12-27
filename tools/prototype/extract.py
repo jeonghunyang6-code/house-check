@@ -317,6 +317,28 @@ for r in select(db, """SELECT apt_seq s, area_group ag, count(*) n FROM deals
   WHERE NOT is_cancelled AND deal_type = '중개' AND contract_date > current_date - 365 AND area_group BETWEEN 48 AND 101 GROUP BY 1, 2 ORDER BY 1, 2"""):
     _y1.setdefault(r['s'], {})[r['ag']] = r['n']
 out['v2_y1'] = _y1
+# 동네 환금성(2026-12-27, 시장 → 환금성): 최근 1년에 100집 중 팔린 집. 계산 collector/sellpace.py. 관심 단지가 드러나지 않게 수도권 모든 동네·단지를 넣는다
+def _lq():
+    from datetime import date as _d
+    from collector.sellpace import build, shift
+    cx = {r['s']: (int(r['h']), r['u'], r['z']) for r in select(db, """SELECT c.apt_seq s, c.lifezone_id z, k.households h, to_char(k.use_date::date, 'YYYYMM') u
+      FROM complexes c JOIN kapt_complexes k USING (kapt_code) WHERE c.lifezone_id IS NOT NULL AND k.households > 0""")}
+    sold: dict = {}
+    first = '999999'
+    for r in select(db, """SELECT s, string_agg(m || ':' || n, ',') v, min(m) f FROM (SELECT apt_seq s, contract_month m, count(*) n FROM deals
+      WHERE NOT is_cancelled AND deal_type = '중개' GROUP BY 1, 2) t GROUP BY 1"""):
+        first = min(first, r['f'])
+        if r['s'] in cx:
+            sold[r['s']] = {m: int(n) for m, n in (x.split(':') for x in r['v'].split(','))}
+    for f in sorted(glob.glob(os.path.join((os.environ.get('HC_ARCHIVE') or '').removeprefix('dir:') or str(ROOT / 'data/archive'), 'deals_hist_*.csv.gz'))):
+        for r in _csv.DictReader(gzip.open(f, 'rt', encoding='utf-8')):
+            m = r['contract_month']
+            if m < first and r['apt_seq'] in cx and r['deal_type'] == '중개' and r['is_cancelled'] not in ('1', 'True', 'true'):
+                q = sold.setdefault(r['apt_seq'], {})
+                q[m] = q.get(m, 0) + 1
+    names = {r['z']: r['n'] for r in select(db, "SELECT zone_id z, name n FROM lifezone")}
+    return build(cx, sold, names, shift(_d.today().strftime('%Y%m'), -2))
+out['v2_lq'] = _lq()
 # 관심 목록 작은 그래프 대체(2026-12-11 사용자: '추이만 보면 되니 59가 없으면 24~29평 값으로'). 최근 8분기(2024Q4~, DB 안)
 # 59·60㎡ 와 전용 61~74㎡(공급 약 25~29평) 면적군별 분기 중앙가. build_v2 가 59㎡ 시계열이 없는 단지만 골라 넣는다. E6 격차·상승률 계산엔 안 씀
 out['v2_q59x'] = select(db, """SELECT apt_seq s, CASE WHEN area_group IN (59, 60) THEN 59 ELSE area_group END ag,
