@@ -69,6 +69,16 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     await q.goto(url); await q.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 });
     bad.push(...await mc(q));
     const wr = await require('./wrap_check.js')(q); console.log(`짧은 글 줄바꿈 ${wr.length}곳${wr.map(x => '\n  ' + x).join('')}`);   // 막지 않고 알리기만(글 길이는 날마다 바뀌는 자료에 달림)
+    // 관심 → 나란히 비교(2026-12-27): 공개 단지 네 곳을 잠깐 담아 열리는지, 단지를 바꾸고 하나를 빼도 되는지. PC·휴대폰 둘 다
+    for (const pc of [true, false]) {
+      const f = await b.newPage({ viewport: { width: pc ? 1440 : 390, height: 900 } }), tag = pc ? 'PC' : '휴대폰', bx = pc ? '#pwCv' : '#cvM'; f.on('pageerror', e => bad.push(`화면 오류(비교 ${tag}): ` + String(e).slice(0, 300)));
+      await f.goto(url); await f.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await f.click('#tabbar button[data-t="watch"]');
+      await f.evaluate(() => { watch.clear(); Object.keys(E6.s).filter(s => INFO[s] && cxRef(s)).slice(0, 4).forEach(s => watch.add(s)); drawWatch(); }); await f.click(pc ? '#pcW [data-a="side"]' : '#cvSeg [data-v="c"]'); await f.waitForTimeout(300);
+      const see = () => f.evaluate(q => { const B = document.querySelector(q); return { rows: B.querySelectorAll('.cvr').length, line: B.querySelectorAll('svg path').length, sel: [...B.querySelectorAll('select')].filter(x => x.value).map(x => x.value), nan: /NaN|undefined/.test(B.innerHTML), over: document.documentElement.scrollWidth > innerWidth }; }, bx);
+      const a = await see(); if (a.rows !== 12 || a.sel.length !== 3 || !a.line || a.nan || a.over) bad.push(`나란히 비교(${tag})가 덜 그려짐: 줄 ${a.rows} · 단지 ${a.sel.length} · 선 ${a.line}${a.nan ? ' · 빈 숫자' : ''}${a.over ? ' · 가로 넘침' : ''}`);
+      else { const nx = await f.$eval(`${bx} select[data-cv="0"]`, e => [...e.options].map(o => o.value).find(v => v && v !== '-' && v !== e.value)); await f.selectOption(`${bx} select[data-cv="0"]`, nx); const c = await see(); await f.selectOption(`${bx} select[data-cv="2"]`, '-'); const d = await see(); if (c.sel[0] !== nx || d.sel.length !== 2 || d.nan) bad.push(`나란히 비교(${tag}): 단지 바꾸기·빼기가 안 됨`); }
+      await f.close();
+    }
     // PC: 검색한 단지는 상세 화면에서 열리고, 브라우저 뒤로 가기는 앞 탭으로(사이트를 나가지 않음)
     await q.click('#tabbar button[data-t="watch"]'); await q.waitForTimeout(300); await q.fill('#pcQ', '고덕'); await q.waitForTimeout(300); await q.press('#pcQ', 'Enter'); await q.waitForTimeout(800);
     const at = () => q.evaluate(() => [...document.querySelectorAll('#tabbar button')].filter(x => x.getAttribute('aria-current')).map(x => x.dataset.t).join() + (document.getElementById('detail').hidden ? '' : '+창'));
