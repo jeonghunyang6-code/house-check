@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / 'tools/prototype/out'; OUT.mkdir(exist_ok=True)
 from collector.db import connect, lit, select
+from collector.infra import nearest
 from collector.regions import REGIONS
 from collector.volume import not_bulk
 db = connect(keep=True)   # HC_DB_BACKEND(기본 api). Actions(site.yml)는 psql — 하나를 열어 두고 계속(2026-12-05, 질문 88번 × 새 접속)
@@ -509,6 +510,17 @@ out['v2_srch'] += [[r['pc_seq'], r['apt_name'], None, r['region_code'], r['umd_n
  LEFT JOIN LATERAL (SELECT avg(c.lat) lat, avg(c.lng) lng FROM complexes c      -- 청약홈에 없으면 같은 동 단지들의 가운데(근사)
    WHERE c.region_code = p.region_code AND c.umd_name = p.umd_name AND c.lat IS NOT NULL) g ON s.lat IS NULL
  WHERE p.apt_seq IS NULL""")]
+# 분양 단지의 가까운 역(2026-12-27): 지번으로 찾은 좌표만. 동 가운데처럼 어림한 위치는 역 거리가 틀리므로 비워 둔다
+def _pc_st():
+    ex = {r['pc_seq'] for r in select(db, """SELECT p.pc_seq FROM presale_complexes p JOIN presale s USING (house_no)
+      WHERE p.apt_seq IS NULL AND s.geo_method = 'jibun' AND s.lat IS NOT NULL""")}
+    st = [{'name': s['name'], 'lat': float(s['lat']), 'lng': float(s['lng'])} for s in select(db, "SELECT name, lat, lng FROM station WHERE lat IS NOT NULL")]
+    for r in out['v2_srch']:
+        if r[0] in ex and r[11] and not r[13]:
+            s, d = nearest(r[11], r[12], st)
+            if s:
+                r[13], r[14] = s['name'], d
+_pc_st()
 # 분양 단지가 나중에 단지 목록에 생겨 연결되면 화면의 관심 ♡ 를 옮긴다
 out['v2_pmap'] = {r['pc_seq']: r['apt_seq'] for r in select(db, "SELECT pc_seq, apt_seq FROM presale_complexes WHERE apt_seq IS NOT NULL")}
 # 재건축 뒤 새 단지 번호(0072): 옛 번호 → 새 번호. 화면은 관심·호가·임장 기록을 옮기고 옛 번호는 검색에서 뺀다

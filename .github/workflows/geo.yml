@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "geocode(단지 좌표) | boundary(행정동 경계·인접) | lifezone(서울 지역생활권 ↔ 행정동)"
+        description: "geocode(단지 좌표 + 역 연결) | stations(역이 빈 단지만 역 연결) | boundary(행정동 경계·인접) | lifezone(서울 지역생활권 ↔ 행정동)"
         default: "geocode"
       limit:
         description: "한 번에 좌표를 받을 단지 수"
@@ -52,5 +52,5 @@ jobs:
           LIMIT: ${{ inputs.limit || '5000' }}
           RETRY: ${{ inputs.retry_none || 'false' }}
         run: |
-          if [ "$MODE" = "boundary" ] || [ "$MODE" = "lifezone" ]; then python -m jobs.geo "$MODE"; exit $?; fi
+          if [ "$MODE" = "boundary" ] || [ "$MODE" = "lifezone" ] || [ "$MODE" = "stations" ]; then python -m jobs.geo "$MODE"; exit $?; fi
           if [ "$RETRY" = "true" ]; then python -m jobs.geo geocode --limit "$LIMIT" --retry-none; else python -m jobs.geo geocode --limit "$LIMIT"; fi
