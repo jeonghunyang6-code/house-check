@@ -23,6 +23,17 @@ BOOT = 200
 SHOW_SHARE = 0.8
 
 
+def shown_months(today, first: str = "202001") -> list[tuple[str, bool]]:
+    """거래량 그래프에 놓을 달 [(YYYYMM, 아직 신고 중)]. 실거래 신고 기한은 계약 뒤 30일 → 그 달 마지막 날 + 30일이 지나야 신고 끝난 달.
+    2026-12-27: 달 목록이 코드에 '202610'까지로 박혀 있어 11·12월이 화면에서 빠져 있던 것을 날짜로 계산"""
+    from datetime import date, timedelta
+    y, m, out = int(first[:4]), int(first[4:]), []
+    while (y, m) <= (today.year, today.month):
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        out.append((f"{y}{m:02d}", date(ny, nm, 1) - timedelta(days=1) + timedelta(days=30) >= today)); y, m = ny, nm
+    return out
+
+
 def not_bulk(t: str = "") -> str:
     """일괄 매매가 아닌 거래(SQL 조건). 일괄 매매 = 같은 단지·같은 날 직거래 🔧5건 이상(0081 deal_bulk_days, 2026-11-02).
     민간임대·도시형 일괄 매입이 한 달 거래량·직거래 비중·회전율을 부풀려서 뺀다. t = 테이블 별칭('d.' 등)"""
