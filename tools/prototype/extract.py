@@ -656,6 +656,9 @@ from collector.hanview import HANVIEW as _HV
 out['v2_hanview'] = {k: [v.kind, v.note, _pn(v.sources[0]) if v.sources[0].startswith('http') else v.sources[0], v.sources[0] if v.sources[0].startswith('http') else '', str(v.checked)]
                      for k, v in _HV.items()}
 out['v2_proj'] = select(db, "SELECT name, status, status_date::text, outlook, cbd, region_codes, stations, new_stations FROM transit_projects")
+from collector.projects import PROJECTS as _PJ
+_rt = {p.name: p.route for p in _PJ}
+for _p in out['v2_proj']: _p['route'] = _rt.get(_p['name']) or []   # 역 순서(지도 선 긋기용)
 # 아파트위키 링크(jobs/aptwiki.py → apt_wiki, 2026-12-06 사용자). {단지: 위키 문서 이름} · 링크만, 본문 안 가져옴
 try:
     out['v2_wiki'] = {r['apt_seq']: r['title'] for r in select(db, "SELECT apt_seq, title FROM apt_wiki")}

@@ -116,3 +116,17 @@ def test_weekly_check_lines():
     assert any(x.startswith("🔎 다시 확인") for x in check_lines(_Db(ok), date(2027, 6, 1)))   # 90일 넘음
     assert any(x.startswith("📅 정책 일정 지남") for x in check_lines(_Db(ok), date(2028, 1, 2)))   # UPCOMING 만료일 지남
     assert not any(x.startswith("📅") for x in check_lines(_Db(ok), CUTOFF))
+
+
+def test_routes_name_known_stations():
+    """지도에 선을 긋는 역 순서: 그 사업의 역은 빠짐없이, 끝을 잇는 역은 역 표에 있는 이름만(2026-12-27)."""
+    joins = {"서울", "수서", "석남", "중앙보훈병원", "오금", "대곡", "연신내"}   # 이미 다니는 역(poi 에 좌표 있음)
+    news = {n for p in PROJECTS for n in [x[0] for x in p.new_stations] + [x[0] for x in p.geo_stations]}
+    for p in PROJECTS:
+        if not p.route:
+            continue
+        own = {*p.stations, *(x[0] for x in p.new_stations), *(x[0] for x in p.geo_stations)}
+        on = {n for r in p.route for n in r}
+        assert own <= on, (p.name, own - on)
+        assert on <= own | joins | news, (p.name, on - own - joins - news)
+        assert all(len(r) >= 2 and len(set(r)) == len(r) for r in p.route), p.name
