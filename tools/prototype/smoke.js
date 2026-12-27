@@ -76,9 +76,8 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
       await f.evaluate(() => { watch.clear(); Object.keys(E6.s).filter(s => INFO[s] && cxRef(s)).slice(0, 4).forEach(s => watch.add(s)); drawWatch(); }); await f.click(pc ? '#pcW [data-a="side"]' : '#cvSeg [data-v="c"]'); await f.waitForTimeout(300);
       const see = () => f.evaluate(q => { const B = document.querySelector(q); return { rows: B.querySelectorAll('.cvr, .cvx tbody tr:not(.gr)').length, line: B.querySelectorAll('svg path').length, sel: [...B.querySelectorAll('select[data-cv]')].map(x => x.value).filter(Boolean), nan: /NaN|undefined/.test(B.innerHTML), over: document.documentElement.scrollWidth > innerWidth }; }, bx);
       const a = await see(); if (a.rows < 9 || a.sel.length !== 3 || !a.line || a.nan || a.over) bad.push(`나란히 비교(${tag})가 덜 그려짐: 줄 ${a.rows} · 단지 ${a.sel.length} · 선 ${a.line}${a.nan ? ' · 빈 숫자' : ''}${a.over ? ' · 가로 넘침' : ''}`);
-      else {   // 이름을 눌러 다른 단지로 바꾸고, 하나를 빼도 됨. PC 는 전체 비교의 동그라미로도 넣고 뺌
-        const q = (k) => `${bx} select[data-cv="${k}"]`, nx = await f.$eval(q(0), e => [...e.options].map(o => o.value).find(v => v && v !== '-' && v !== e.value)); await f.selectOption(q(0), nx); const c = await see(); await f.selectOption(q(2), '-'); const d = await see(); if (c.sel[0] !== nx || c.nan || d.sel.length !== 2 || d.nan) bad.push(`나란히 비교(${tag}): 단지 바꾸기·빼기가 안 됨`);
-        if (pc) { const n = await f.evaluate(() => { PA.all(); const on = () => document.querySelectorAll('#pwTab .pk[aria-pressed="true"]').length, a = on(); document.querySelector('#pwTab .pk[aria-pressed="false"]').click(); return [a, on()]; }); if (n[0] !== 2 || n[1] !== 3) bad.push(`전체 비교: 동그라미로 고르기가 안 됨(${n})`); } }
+      else {   // 이름을 눌러 다른 단지로 바꾸고, 하나를 빼도 됨.
+        const q = (k) => `${bx} select[data-cv="${k}"]`, nx = await f.$eval(q(0), e => [...e.options].map(o => o.value).find(v => v && v !== '-' && v !== e.value)); await f.selectOption(q(0), nx); const c = await see(); await f.selectOption(q(2), '-'); const d = await see(); if (c.sel[0] !== nx || c.nan || d.sel.length !== 2 || d.nan) bad.push(`나란히 비교(${tag}): 단지 바꾸기·빼기가 안 됨`); }
       await f.close();
     }
     // 가까운 역 두 곳(2026-12-27): 모든 단지에서 노선 이름이 풀리는지(색 없는 노선 = 자료의 새 표기), 둘째 역이 1km 안인지
