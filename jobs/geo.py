@@ -1,6 +1,7 @@
 """단지 좌표 (collector/sgis.py, 0022). SGIS 는 이 클라우드 세션에서 막혀 있어 Actions(geo.yml)에서 돈다.
 
     python -m jobs.geo geocode --limit 5000   # 좌표 없는 단지 (최근 거래가 있는 단지 먼저)
+    python -m jobs.geo stations               # 역이 빈 단지만 가장 가까운 역에 연결(geocode 끝에도 저절로)
     python -m jobs.geo boundary               # 수도권 행정동 경계 → adm_dong·adm_adjacent (0023), 원본은 HC_ARCHIVE 에
     python -m jobs.geo lifezone               # 서울 지역생활권(OA-15527) ↔ 행정동 → seoul_lifezone (0024). pyproj·pyshp·shapely 필요
 
@@ -23,6 +24,7 @@ import os
 from collector.adjacency import adjacency, area_centroid, side_of
 from collector.archive import open_store
 from collector.db import Db, DbError, connect, lit, select
+from collector.infra import nearest
 from collector.regions import REGIONS
 from collector.sgis import Sgis, SgisError, accept, address_candidates
 
@@ -85,6 +87,25 @@ def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
     left = select(db, "SELECT count(*) AS n FROM complexes WHERE geo_at IS NULL")[0]["n"]
     print(f"  좌표 {ok}개 {by}, 못 찾음 {miss}, 실패 {err}, 남은 단지 {left}개")
     return 1 if err else 0
+
+
+def link_stations(db: Db) -> int:
+    """좌표는 있는데 역이 빈 단지 → station 표에서 가장 가까운 역(직선, 약 5km 안). 이미 있는 값은 건드리지 않는다.
+    전체 다시 연결은 jobs/infra.py stations(역 파일이 필요해 가끔 수동) → 그 뒤에 생긴 단지가 비어 있었다(2026-12-27)."""
+    st = [{"name": s["name"], "lines": s["lines"], "lat": float(s["lat"]), "lng": float(s["lng"])}
+          for s in select(db, "SELECT name, lines, lat, lng FROM station WHERE lat IS NOT NULL")]
+    todo = select(db, "SELECT apt_seq, lat, lng FROM complexes WHERE lat IS NOT NULL AND station_name IS NULL")
+    vals, near = [], 0
+    for c in todo:
+        s, d = nearest(float(c["lat"]), float(c["lng"]), st)
+        if s:
+            near += d <= 700
+            vals.append(f"({lit(c['apt_seq'])}, {lit(s['name'])}, {lit(s['lines'])}, {d})")
+    for i in range(0, len(vals), 1000):
+        db.query("UPDATE complexes AS c SET station_name = v.n, station_lines = v.l, station_m = v.d "
+                 f"FROM (VALUES {', '.join(vals[i:i + 1000])}) AS v(s, n, l, d) WHERE c.apt_seq = v.s AND c.station_name IS NULL;")
+    print(f"  역이 빈 단지 {len(todo)}개 중 {len(vals)}개 연결(700m 안 {near}개), 나머지는 5km 안에 역 없음")
+    return len(vals)
 
 
 SIDO = {"11": "서울", "23": "인천", "31": "경기"}   # SGIS 시도 코드
@@ -184,7 +205,7 @@ def run_lifezone(db: Db) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["geocode", "boundary", "lifezone"])
+    ap.add_argument("mode", choices=["geocode", "stations", "boundary", "lifezone"])
     ap.add_argument("--archive", default=os.environ.get("HC_ARCHIVE"), help="boundary: 경계 원본을 둘 곳 (gh | dir:경로)")
     ap.add_argument("--limit", type=int, default=5000)
     ap.add_argument("--retry-none", action="store_true")
@@ -196,8 +217,13 @@ def main(argv: list[str] | None = None) -> int:
             rc = run_boundary(connect(a.db), Sgis(), a.archive)
         elif a.mode == "lifezone":
             rc = run_lifezone(connect(a.db))
+        elif a.mode == "stations":
+            link_stations(connect(a.db))
+            rc = 0
         else:
-            rc = run_geocode(connect(a.db), Sgis(), a.limit, a.retry_none, datetime.now(KST).date())
+            db = connect(a.db)
+            rc = run_geocode(db, Sgis(), a.limit, a.retry_none, datetime.now(KST).date())
+            link_stations(db)
     except (DbError, SgisError) as e:
         print(f"[geo] 실패: {e}", file=sys.stderr)
         rc = 1
