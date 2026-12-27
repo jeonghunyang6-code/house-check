@@ -1631,11 +1631,11 @@ function bandFor(p) {   // D1 가격대별 전세가율 정상 범위(compute.py
   return [30, 50];
 }
 /* 기준 시세가 없는 단지(검색·관심만): [seq, 이름, K-apt 이름(다르면), 시군구, 동, 준공, 세대, 최근 거래가, 날짜 YYMMDD, 평형, 3년 거래 수] */
-const SR = {}; (D.v2_srch || []).forEach(r => { SR[r[0]] = { n: r[1], kn: r[2], rc: r[3], umd: r[4], by: r[5], hh: r[6], lp: r[7], ld: r[8], la: r[9], n3: r[10], lat: r[11], lng: r[12], st: r[13], stm: r[14], pre: r[15] || null }; });
+const SR = {}; (D.v2_srch || []).forEach(r => { SR[r[0]] = { n: r[1], kn: r[2], rc: r[3], umd: r[4], by: r[5], hh: r[6], lp: r[7], ld: r[8], la: r[9], n3: r[10], lat: r[11], lng: r[12], st: r[13], stm: r[14], pre: r[15] || null, h2: [r[16], r[17], r[18]].map(v => v ?? null) }; });
 const preNote = (x) => x.pre ? (x.pre === '?' ? '분양 단지(입주 전)' : `분양 단지 · 입주 ${x.pre.slice(0, 4)}.${x.pre.slice(4)}${x.pre <= D.asof.slice(0, 7).replace('-', '') ? '(등기 전)' : ' 예정'}`) : '';
 /* 분양권·입주권 거래(1년): 단지 → [[단지, YYMMDD, 평형, 층, 가격, 0, '입주권'|'분양권']] (매매 DEALS 와 같은 모양 + 7번째 칸) */
 const RG = {}; (D.v2_rights || []).forEach(r => (RG[r[0]] = RG[r[0]] || []).push([r[0], r[1], r[2], r[3], r[4], 0, r[5] ? '입주권' : '분양권']));
-const srInfo = (seq) => { const x = SR[seq]; return x ? [srName(x), x.rc, x.umd, x.lat, x.lng, x.st, x.stm] : []; };
+const srInfo = (seq) => { const x = SR[seq]; return x ? [srName(x), x.rc, x.umd, x.lat, x.lng, x.st, x.stm, ...x.h2] : []; };
 const infoOf = (seq) => INFO[seq] || srInfo(seq);
 /* 기준 시세가 없을 때 쓰는 최근 거래가: 고른 평형대(84 → 75~99, 59 → 50~74) 매매·분양권·입주권 중 가장 최근, 없으면 아무 평형 */
 function lastPx(seq) {

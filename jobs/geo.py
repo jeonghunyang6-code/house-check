@@ -1,7 +1,7 @@
 """단지 좌표 (collector/sgis.py, 0022). SGIS 는 이 클라우드 세션에서 막혀 있어 Actions(geo.yml)에서 돈다.
 
     python -m jobs.geo geocode --limit 5000   # 좌표 없는 단지 (최근 거래가 있는 단지 먼저)
-    python -m jobs.geo stations               # 역이 빈 단지만 가장 가까운 역에 연결(geocode 끝에도 저절로)
+    python -m jobs.geo stations               # 역이 빈 단지만 가장 가까운 역·업무지구 시간 연결(geocode 끝에도 저절로)
     python -m jobs.geo boundary               # 수도권 행정동 경계 → adm_dong·adm_adjacent (0023), 원본은 HC_ARCHIVE 에
     python -m jobs.geo lifezone               # 서울 지역생활권(OA-15527) ↔ 행정동 → seoul_lifezone (0024). pyproj·pyshp·shapely 필요
 
@@ -21,10 +21,11 @@ import gzip
 import json
 import os
 
+from collector.access import WALK_MAX_M, door_min
 from collector.adjacency import adjacency, area_centroid, side_of
 from collector.archive import open_store
 from collector.db import Db, DbError, connect, lit, select
-from collector.infra import nearest
+from collector.infra import dist_m, nearest
 from collector.regions import REGIONS
 from collector.sgis import Sgis, SgisError, accept, address_candidates
 
@@ -105,6 +106,29 @@ def link_stations(db: Db) -> int:
         db.query("UPDATE complexes AS c SET station_name = v.n, station_lines = v.l, station_m = v.d "
                  f"FROM (VALUES {', '.join(vals[i:i + 1000])}) AS v(s, n, l, d) WHERE c.apt_seq = v.s AND c.station_name IS NULL;")
     print(f"  역이 빈 단지 {len(todo)}개 중 {len(vals)}개 연결(700m 안 {near}개), 나머지는 5km 안에 역 없음")
+    return len(vals)
+
+
+def link_access(db: Db) -> int:
+    """역은 있는데 업무지구 시간이 빈 단지 → station_access(역별 시간)로 채운다. 역별 시간 다시 계산은 jobs/infra.py access(수동)."""
+    acc: dict[str, list[dict]] = {}
+    for a in select(db, "SELECT name, lat, lng, cbd_min, cbd_tr, ybd_min, ybd_tr, gbd_min, gbd_tr FROM station_access"):
+        acc.setdefault(a["name"], []).append(a)
+    todo = select(db, "SELECT apt_seq, lat, lng, station_name, station_m FROM complexes WHERE lat IS NOT NULL AND station_name IS NOT NULL "
+                      f"AND station_m <= {WALK_MAX_M} AND h2_cbd_min IS NULL AND h2_ybd_min IS NULL AND h2_gbd_min IS NULL")
+    vals = []
+    for c in todo:
+        same = acc.get(c["station_name"])
+        if not same:
+            continue
+        a = min(same, key=lambda s: dist_m(float(c["lat"]), float(c["lng"]), float(s["lat"]), float(s["lng"])))   # 같은 이름 역(양평)은 가까운 쪽
+        cell = [x for k in ("cbd", "ybd", "gbd") for x in ((door_min(c["station_m"], a[k + "_min"]), a[k + "_tr"]) if a[k + "_min"] is not None else (None, None))]
+        vals.append(f"({lit(c['apt_seq'])}, {', '.join('NULL' if x is None else str(int(x)) for x in cell)})")
+    for i in range(0, len(vals), 1000):
+        db.query("UPDATE complexes AS c SET h2_cbd_min = v.a::int, h2_cbd_tr = v.b::smallint, h2_ybd_min = v.c::int, h2_ybd_tr = v.d::smallint, "
+                 "h2_gbd_min = v.e::int, h2_gbd_tr = v.f::smallint "
+                 f"FROM (VALUES {', '.join(vals[i:i + 1000])}) AS v(s, a, b, c, d, e, f) WHERE c.apt_seq = v.s AND c.h2_gbd_min IS NULL;")
+    print(f"  업무지구 시간이 빈 단지 {len(todo)}개 중 {len(vals)}개 채움")
     return len(vals)
 
 
@@ -218,12 +242,15 @@ def main(argv: list[str] | None = None) -> int:
         elif a.mode == "lifezone":
             rc = run_lifezone(connect(a.db))
         elif a.mode == "stations":
-            link_stations(connect(a.db))
+            db = connect(a.db)
+            link_stations(db)
+            link_access(db)
             rc = 0
         else:
             db = connect(a.db)
             rc = run_geocode(db, Sgis(), a.limit, a.retry_none, datetime.now(KST).date())
             link_stations(db)
+            link_access(db)
     except (DbError, SgisError) as e:
         print(f"[geo] 실패: {e}", file=sys.stderr)
         rc = 1

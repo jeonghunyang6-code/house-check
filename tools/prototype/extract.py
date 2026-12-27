@@ -5,7 +5,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / 'tools/prototype/out'; OUT.mkdir(exist_ok=True)
 from collector.db import connect, lit, select
-from collector.infra import nearest
+from collector.access import door_min
+from collector.infra import dist_m, nearest
 from collector.regions import REGIONS
 from collector.volume import not_bulk
 db = connect(keep=True)   # HC_DB_BACKEND(기본 api). Actions(site.yml)는 psql — 하나를 열어 두고 계속(2026-12-05, 질문 88번 × 새 접속)
@@ -490,10 +491,10 @@ out['v2_park_rg'] = {r['rc']: round(float(r['m']), 2) for r in select(db, f"""SE
 # K-apt 등록 단지 또는 3년 안 매매 3건+. 재건축으로 K-apt 이름·사용승인이 바뀐 곳(예: 코오롱상가아파트 → 더샵강동센트럴시티)은 K-apt 이름으로도 찾는다
 out['v2_srch'] = [[r['apt_seq'], r['apt_name'], r['kname'] if r['kname'] and r['kname'].replace(' ', '') != r['apt_name'].replace(' ', '') else None, r['region_code'], r['umd_name'],
                    r['by'], r['hh'], r['lp'], r['ld'], r['la'], r['n3'], r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5),
-                   r['station_name'], r['station_m']]
+                   r['station_name'], r['station_m'], None, r['h2_cbd_min'], r['h2_ybd_min'], r['h2_gbd_min']]   # 16번째는 분양 단지 칸, 17~19 업무지구 분
                   for r in select(db, """SELECT c.apt_seq, c.apt_name, k.kapt_name kname, c.region_code, c.umd_name,
   GREATEST(c.build_year, extract(year FROM k.use_date)::int) "by", k.households hh,
-  ld.price_10k lp, to_char(ld.contract_date, 'YYMMDD') ld, ld.area_group la, coalesce(n.n3, 0) n3, c.lat, c.lng, c.station_name, c.station_m
+  ld.price_10k lp, to_char(ld.contract_date, 'YYMMDD') ld, ld.area_group la, coalesce(n.n3, 0) n3, c.lat, c.lng, c.station_name, c.station_m, c.h2_cbd_min, c.h2_ybd_min, c.h2_gbd_min
  FROM complexes c LEFT JOIN kapt_complexes k USING (kapt_code)
  LEFT JOIN (SELECT apt_seq, count(*) n3 FROM deals WHERE NOT is_cancelled AND contract_date >= current_date - 1095 GROUP BY 1) n USING (apt_seq)
  LEFT JOIN LATERAL (SELECT price_10k, contract_date, area_group FROM deals d WHERE d.apt_seq = c.apt_seq AND NOT d.is_cancelled ORDER BY contract_date DESC LIMIT 1) ld ON true
@@ -502,7 +503,7 @@ out['v2_srch'] = [[r['apt_seq'], r['apt_name'], r['kname'] if r['kname'] and r['
 # 분양 단지(0070, 입주·등기 전이라 단지 목록에 없음): 분양권·입주권 거래로만 안다. 청약홈 분양정보(presale)와 이름이 맞으면 세대·입주 예정·좌표.
 # 16번째 칸 = 입주 예정 YYYYMM(모르면 '?') → 화면은 '분양 단지'로 표시
 out['v2_srch'] += [[r['pc_seq'], r['apt_name'], None, r['region_code'], r['umd_name'], None, r['hh'], None, None, None, r['n'],
-                    r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5), None, None, r['mi'] or '?']
+                    r['lat'] and round(float(r['lat']), 5), r['lng'] and round(float(r['lng']), 5), None, None, r['mi'] or '?', None, None, None]
                    for r in select(db, """SELECT p.pc_seq, p.apt_name, p.region_code, p.umd_name, s.total_hh hh, s.move_in_ym mi,
   coalesce(s.lat, g.lat) lat, coalesce(s.lng, g.lng) lng,
   (SELECT count(*) FROM right_deals r WHERE r.pc_seq = p.pc_seq AND NOT r.is_cancelled) n
@@ -515,11 +516,15 @@ def _pc_st():
     ex = {r['pc_seq'] for r in select(db, """SELECT p.pc_seq FROM presale_complexes p JOIN presale s USING (house_no)
       WHERE p.apt_seq IS NULL AND s.geo_method = 'jibun' AND s.lat IS NOT NULL""")}
     st = [{'name': s['name'], 'lat': float(s['lat']), 'lng': float(s['lng'])} for s in select(db, "SELECT name, lat, lng FROM station WHERE lat IS NOT NULL")]
+    ac = select(db, "SELECT name, lat, lng, cbd_min, ybd_min, gbd_min FROM station_access")
     for r in out['v2_srch']:
         if r[0] in ex and r[11] and not r[13]:
             s, d = nearest(r[11], r[12], st)
             if s:
                 r[13], r[14] = s['name'], d
+                a = min((x for x in ac if x['name'] == s['name']), key=lambda x: dist_m(r[11], r[12], float(x['lat']), float(x['lng'])), default=None)
+                if a:
+                    r[16], r[17], r[18] = (door_min(d, a[k]) for k in ('cbd_min', 'ybd_min', 'gbd_min'))
 _pc_st()
 # 분양 단지가 나중에 단지 목록에 생겨 연결되면 화면의 관심 ♡ 를 옮긴다
 out['v2_pmap'] = {r['pc_seq']: r['apt_seq'] for r in select(db, "SELECT pc_seq, apt_seq FROM presale_complexes WHERE apt_seq IS NOT NULL")}
