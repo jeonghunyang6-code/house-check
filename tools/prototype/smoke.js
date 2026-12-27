@@ -52,6 +52,7 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     await q.route(/oapi\.map\.naver\.com/, rt => rt.fulfill({ contentType: 'text/javascript', body: mc.script })); await q.route(/fonts\.(googleapis|gstatic)\.com/, rt => rt.abort());
     await q.goto(url); await q.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 });
     bad.push(...await mc(q));
+    const wr = await require('./wrap_check.js')(q); console.log(`짧은 글 줄바꿈 ${wr.length}곳${wr.map(x => '\n  ' + x).join('')}`);   // 막지 않고 알리기만(글 길이는 날마다 바뀌는 자료에 달림)
     // PC: 검색한 단지는 상세 화면에서 열리고, 브라우저 뒤로 가기는 앞 탭으로(사이트를 나가지 않음)
     await q.click('#tabbar button[data-t="watch"]'); await q.waitForTimeout(300); await q.fill('#pcQ', '고덕'); await q.waitForTimeout(300); await q.press('#pcQ', 'Enter'); await q.waitForTimeout(800);
     const at = () => q.evaluate(() => [...document.querySelectorAll('#tabbar button')].filter(x => x.getAttribute('aria-current')).map(x => x.dataset.t).join() + (document.getElementById('detail').hidden ? '' : '+창'));
