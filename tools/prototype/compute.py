@@ -66,6 +66,7 @@ def in_events(kind: str, d: str, near: int = 3) -> bool:
     x = date.fromisoformat(d[:10])
     return any(k == kind and abs((e - x).days) <= near for e, k, _, _ in EVENTS)
 from collector.newtowns import NEWTOWNS
+from collector.market import rates_export
 from collector.promises import export as promises_export
 from collector.projects import PROJECTS
 import calendar
@@ -328,7 +329,7 @@ json.dump({'monthly': monthly, 'cx': cx, 'today': today,
            'recent': {'n': len(rh), 'highs': sum(r['price_10k'] > r['prev_high'] for r in rh)},
            'weekly': weekly(), 'signals': {r['key']: r for r in d['signals']},
            'macro': {k: [[r['period'], float(r['value'])] for r in d['macro'] if r['series'] == k] for k in {r['series'] for r in d['macro']}},
-           'g1': g1(), 'g2': g2(), 'e6': e6(),
+           'v2_rates': rates_export((r['series'], r['period'], r['value']) for r in d.get('rates') or []), 'g1': g1(), 'g2': g2(), 'e6': e6(),
            'unsold': [{k: (float(r[k]) if isinstance(r[k], str) and k in ('r', 'rn') else r[k]) for k in r} for r in d.get('unsold', [])],
            'policy': [[r['d'], r['kind'], r['title']] for r in d.get('policy_events', [])]
                      + [[r['d'], r['kind'], r['title'], 'ok' if r['ok'] in (True, 't', 'true', 1) else 'auto'] for r in d.get('policy_auto', [])
