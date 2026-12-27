@@ -52,6 +52,9 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     });
     const ln = lq.filter(x => x.startsWith('두 줄')); if (ln.length) console.log('휴대폰 환금성 줄바꿈(막지 않음): ' + ln.join(' / '));   // 점검 컴퓨터 글꼴이 더 넓을 수 있음
     bad.push(...lq.filter(x => !ln.includes(x)).map(x => '휴대폰 환금성: ' + x)); await p.setViewportSize({ width: 400, height: 900 });
+    // 휴대폰 글 줄바꿈(2026-12-27): 따로 띄운 360px 화면에서 진짜 글꼴로 셈. 막지 않고 알리기만
+    try { const f = await b.newPage({ viewport: { width: 360, height: 900 } }); await f.goto(url); await f.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await f.evaluate(() => document.fonts.ready);
+      const w = await require('./wrap_check.js').phone(f); console.log(`휴대폰(360) 글 줄바꿈 ${w.length}칸${w.length ? ': ' + w.join(', ') : ''}`); await f.close(); } catch (e) { console.log('휴대폰 줄바꿈 점검 못 함: ' + String(e).slice(0, 120)); }
     // PC 화면(1440px): 지어낸 호가를(59㎡ 는 많이 = 매물 언덕, 84㎡ 는 적게 = 점) 넣고 다시 열어, 두 화면 숫자가 같은지 견줌(tools/prototype/pc_check.js)
     await p.evaluate(() => { const s = document.querySelector('#dSel').value, d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), mk = (x) => [58, 59.9, 84.9, 84.8].flatMap((ex, i) => [...Array(i < 2 ? 12 : 4).keys()].map(k => ({ p: 100000 + i * 20000 + k * 5000 - x, t: k % 4 === 3 ? '전세' : '매매', ex, fl: String(3 + k % 4 * 5), tot: 20, dir: '남향', dong: String(101 + k), conf: '' })));
       localStorage.setItem('v2-naver', JSON.stringify({ [s]: { [d(7)]: mk(0), [d(0)]: mk(3000) } })); });

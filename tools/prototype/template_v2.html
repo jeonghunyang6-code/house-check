@@ -41,6 +41,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .tab { display: grid; gap: 14px; padding-block: 4px 20px; }
 .mpane { display: grid; gap: 0; }   /* 2026-11-21 시장 탭 A안: '시장 자세히' 탭 묶음 */
 .mpane[hidden] { display: none; }
+.ln { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 2026-12-27 사용자 '한 줄': 긴 이름은 … */
+@media (max-width: 520px) { .sp { display: block; height: 0; overflow: hidden; font-size: 0; } } @media (min-width: 380px) { .sp.s { display: inline; font-size: inherit; } }
+@media (max-width: 520px) { .lp { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fact { grid-template-columns: 84px minmax(0, 1fr); } }   /* 휴대폰에서만 ' · ' 자리에서 줄을 나눔. s = 360px 폭만 */
 .nw { white-space: nowrap; }   /* 2026-11-22 모바일: ' · ' 조각 안에서는 줄을 안 바꿈 */
 .msub { display: grid; gap: 10px; min-width: 0; }
 .msub + .msub { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -225,7 +228,7 @@ details.card { border-top: 1px solid var(--line); padding-top: 16px; }   /* 계�
 .cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--ink-3); font-weight: 500; width: 27%; } .cmp thead th { font-size: 12px; color: var(--ink); font-weight: 700; }
 .linkb { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .chipb { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); } .chipb[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.arow { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); } .arow .av { font-size: 14px; }
+.arow { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); } .arow .av { font-size: 14px; }
 .dverdict { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--none-bg); font-size: 13px; line-height: 1.45; } .dverdict .bfit { font-size: 13px; }
 details summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 details summary::-webkit-details-marker { display: none; }
@@ -281,6 +284,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .pol { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 0 9px 10px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--c3); cursor: pointer; align-items: center; }
 .pol .pt { display: grid; gap: 1px; min-width: 0; font-size: 14px; } .pol .pt span { font-size: 12px; }
 .pol .pe { font-size: 12px; white-space: nowrap; text-align: right; }
+#polCard .pol .pt { display: contents; } #polCard .pol .pt > b { grid-column: 1 / -1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #polCard .pol .pt > .num { font-size: 12px; white-space: nowrap; } #polCard .pol .pn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 2026-12-27 '한 줄' */
 .pol .pn { grid-column: 1 / -1; font-size: 12px; overflow-wrap: anywhere; }   /* 뉴스 후보 기사 제목: 줄을 따로(2026-11-02, 오른쪽 칸에 nowrap 으로 넣었더니 제목 칸이 눌림) */
 .pol .full { grid-column: 1 / -1; display: none; font-size: 12px; color: var(--ink-2); padding-top: 4px; }
 .pol.open .full { display: block; } .ct { display: contents; }
@@ -323,7 +327,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .irow:last-child { border-bottom: 0; }
 .irow .open { all: unset; cursor: pointer; display: grid; gap: 2px; min-width: 0; }
 .irow .open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.irow .nm { font-weight: 600; }
+.irow .nm { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .irow .sub { font-size: 12px; color: var(--ink-3); }
 .irow .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
 .irow .side { display: grid; justify-items: end; gap: 4px; } .irow .sh { display: flex; align-items: center; gap: 0; } .irow .sh .heart { min-width: 32px; margin-right: -7px; } .irow .tags .pill { padding: 2px 7px; } .irow:last-child { border-bottom: 0; } .irow .tags:empty { display: none; }
@@ -367,6 +371,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .rmlab { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); margin-bottom: 8px; }
 .rmnext { font-size: 13px; color: var(--ink-2); margin: 0 0 6px; }
 .rmrow { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; align-items: center; }
+.rmrow.lg { grid-template-columns: 54px minmax(0, 1fr); gap: 2px 8px; } .rmrow.lg > :last-child { grid-column: 2; margin-left: 14px; }   /* 긴 소식은 출처를 아래 줄로 */
 .rmrow.todo { color: var(--ink-3); }
 .rmrow .st { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .rmrow .st > span { min-width: 0; }
@@ -374,7 +379,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 .rmrow.todo .dot { background: transparent; border: 1.5px solid var(--c3); box-sizing: border-box; }
 .rmrow a { font-size: var(--fs-note); color: var(--ink-3); text-decoration: none; white-space: nowrap; } .rmrow a:hover { text-decoration: underline; }
 .rmauto { font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-bg); border-radius: 4px; padding: 1px 5px; }
-.deal .p { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.deal.ask { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 6px; }
+.deal.two { grid-template-columns: minmax(0, 1fr) auto; font-size: 14px; }
+.deal .p { white-space: nowrap; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .lmap { width: 100%; height: auto; display: block; background: var(--sunk); border-radius: 12px; }
 .lmap text { font-family: var(--font); font-size: 100px; fill: var(--ink-2); paint-order: stroke; stroke: var(--sunk); stroke-width: 22px; stroke-linejoin: round; }
 /* 입지 사실표(2026-11-09 사용자 요청 시안): 점수·가중치 없이 항목 · 값 · 송희구 기준 */
@@ -622,7 +629,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </div>
         <div class="mpane" data-p="m" hidden>
       <div class="msub"><h2>나와 관련된 거래 <small>최근 30일 계약</small></h2><div id="myDeals" style="display:grid;gap:20px"></div>
-        <p class="src">국토부 실거래가(중개). 최근 거래는 신고 중이라 더 늘어나요.</p></div>
+        <p class="src">국토부 실거래가(중개) · 최근 건은 더 늘어요</p></div>
         </div>
         <div class="mpane" data-p="g" hidden>
       <div class="msub" id="polCard">
@@ -635,9 +642,9 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <details class="more-f" id="blBox"><summary>규제 뒤 실제 가격 · 토허제 3번 비교</summary><div class="body">
           <div id="blRows"></div>
           <div class="legend"><span><i style="background:var(--up2)"></i>규제된 곳</span><span><i style="background:var(--c2)"></i>붙은 바깥</span><span><i style="background:var(--c3)"></i>먼 바깥</span></div>
-          <p class="src">토허제가 시군구 전체에 새로 걸린 날 기준, 지정 15주 뒤 R-ONE 매매지수 누적 변화 중앙값.</p>
+          <p class="src">지정 15주 뒤 R-ONE 매매지수 변화(중앙값)<br>시군구 전체에 새로 걸린 날 기준</p>
         </div></details>
-        <p class="src">오른쪽 = 발표 전 4주 → 뒤 8주 서울 주간 변동률. 금리 등 다른 요인도 섞여 있어요.</p>
+        <p class="src">발표 전 4주 → 뒤 8주, 서울 주간 변동률<br>금리 등 다른 요인도 섞여 있어요</p>
       </div>
         </div>
         <div class="mpane" data-p="l" hidden><div id="lqM"></div></div>
@@ -687,7 +694,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <p class="fsec">주택담보대출</p>
           <label for="b_type">종류<select id="b_type"><option value="first">생애최초</option><option value="normal">일반</option></select></label>
           <label for="b_mort">받을 금액 (만원)<input id="b_mort" inputmode="numeric" value="60000" placeholder="비우면 최대"></label>
-          <label for="b_rate"><span style="display:flex;justify-content:space-between;align-items:center;gap:4px;height:26px">금리 (%)<span class="seg sm" id="bRateMode" style="flex:none"><button type="button" data-v="m" aria-pressed="true">시장</button><button type="button" data-v="u" aria-pressed="false">직접</button></span></span><input id="b_rate" inputmode="decimal" value="4.5"><input type="hidden" id="b_rmode" value="m"></label>
+          <label for="b_rate"><span style="display:flex;justify-content:space-between;align-items:center;gap:4px;height:26px"><span class="nw">금리 %</span><span class="seg sm" id="bRateMode" style="flex:none"><button type="button" data-v="m" aria-pressed="true">시장</button><button type="button" data-v="u" aria-pressed="false">직접</button></span></span><input id="b_rate" inputmode="decimal" value="4.5"><input type="hidden" id="b_rmode" value="m"></label>
           <label for="b_years"><span style="display:flex;align-items:center;height:26px">기간 (년)</span><input id="b_years" inputmode="numeric" value="30"></label>
           <p class="muted" id="bRateHint" style="grid-column:1/-1;margin:-4px 0 0;font-size:12px;line-height:1.45"></p>
           <p class="fsec">그 밖의 대출 <span class="muted" style="font-size:var(--fs-note)">신용대출·사내대출 등</span></p>
@@ -721,7 +728,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         </div></details>
         <div class="list" id="cList"></div>
         <button type="button" class="more" id="cMore">10곳 더 보기</button>
-        <p class="src">기준 시세가 예산의 80~100%인 단지. 세대수·연식을 모르는 단지는 조건을 고르면 빠져요.</p>
+        <p class="src">기준 시세가 예산의 80~100%인 단지<br>세대수·연식 모르면 조건을 고를 때 빠짐</p>
       </div>
     </div>
   </section>
@@ -851,15 +858,15 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <h2>언제 살 수 있나 <small>내 예산 기준</small></h2>
         <div class="kpis"><div class="kpi"><span class="k">지금 가진 돈</span><span class="v" id="pSeed">–</span><span class="d" id="pSeedNote"></span></div>
           <div class="kpi"><span class="k">대출 계획</span><span class="v" id="pLoan">–</span><span class="d" id="pLoanNote"></span></div>
-          <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">가진 돈 + 대출 − 부대비용</span></div>
+          <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">돈 + 대출 − 비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <details class="more-f"><summary>계산 기준</summary><p class="src">필요 현금 = 집값 − 대출(주담대+그 밖) + 부대비용 · 집값 = 마지막 저장 최저 호가(같은 평형), 없으면 기준 시세 · 돈은 찾기 탭 '내 예산' · 주담대 = 한도·LTV·DSR 중 작은 값 · 오르면 = 1년 흐름대로 집값이 오를 때</p></details>
+        <details class="more-f"><summary>계산 기준</summary><p class="src">필요 현금 = 집값 − 대출 + 부대비용<br>집값 = 최저 호가, 없으면 기준 시세<br>주담대 = 한도·LTV·DSR 중 작은 값<br>오르면 = 1년 흐름대로 집값이 오를 때<br>내 돈·대출은 찾기 탭 '내 예산'</p></details>
       </div>
       <div class="card" id="pCond">
         <h2>살 때가 됐나 <small id="pCondSub">매수 조건표</small></h2>
         <div id="pCondTab"></div>
-        <details class="more-f"><summary>조건 기준</summary><p class="src">가격·상환: 위 내 예산(필요한 만큼만 빌림, 그 밖 대출 포함) · 급매: 30일 안 기준 시세 −5% 이하 거래 2건 이상 🔧 · 거래: 월 세대수 0.5% 이상(📖 p.137) · 금리: 주담대 3~5% 심리 한계(▶ 금리상승의 후폭풍 2:19) · 상환 세후 50% 🔧 · 2~3개면 움직이기 🔧<br>송희구: 무주택자는 하락장을 기다리지 마라(F7)</p></details>
+        <details class="more-f"><summary>조건 기준</summary><p class="src">가격 = 내 예산 안(필요한 만큼만 빌림)<br>급매 = 30일 안 −5% 이하 거래 2건 🔧<br>거래 = 한 달에 세대수의 0.5% 이상<br>금리 = 주담대 5% 이하(심리 한계 3~5%)<br>상환 = 세후 월급의 50% 이하 🔧<br>2~3개 맞으면 움직이기 🔧<br>송희구: 무주택자는 하락장 기다리지 마라</p></details>
       </div>
       <div class="card" id="pTax">
         <h2>해마다 내는 세금 <small id="pTaxSub">1주택 실거주</small></h2>
@@ -893,7 +900,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <div class="row" id="aptF" style="gap:6px;margin:10px 0 4px"><button type="button" class="chipb" data-v="all" aria-pressed="true">전체</button><button type="button" class="chipb" data-v="lfe" aria-pressed="false">생애최초 특공 있음</button><button type="button" class="chipb" data-v="mine" aria-pressed="false">⭐ 관심 지역</button></div>
         <div id="aptRg" style="font-size:12px;margin:2px 0 4px"></div>
         <div id="aptList"></div>
-        <p class="src">청약홈 모집공고 · 분양가 = 그 평형 최고가 · 주변 = 같은 시군구 같은 평형 시세 중간(10년 이내 단지 우선) · 자격·가점은 공고문에서 확인</p>
+        <p class="src">청약홈 공고 · 분양가 = 그 평형 최고가<br>주변 = 같은 시군구·평형 시세 중간<br>자격·가점은 공고문에서 확인</p>
       </details>
       <details class="card dfold" data-f="later" id="pLater">
         <summary><span class="fs"><b>집 산 뒤에</b><small>갈아타기·재개발 3개</small></span></summary>
@@ -908,7 +915,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <p class="src">1.5~2.5배 · 10km 안 · 되팔기 쉬운 곳만</p></div></details>
       </div>
       <div class="msub" id="mvFund">
-        <h2>갈아타기 자금 <small id="fundTitle"></small></h2>
+        <h2 style="display:block">갈아타기 자금 <small id="fundTitle" class="ln" style="margin-top:4px"></small></h2>
         <form class="form" id="fundForm" autocomplete="off">
           <label for="f_cur">지금 집 시세 (만원)<input id="f_cur" inputmode="numeric"></label>
           <label for="f_paid">지금 집 산 가격 (만원)<input id="f_paid" inputmode="numeric"></label>
@@ -1363,7 +1370,7 @@ function labelPt(k, g) {
     const ranked = keys.filter(k => V[k] && V[k][st.kind] != null).map(k => [k, V[k][st.kind]]).sort((a, b) => b[1] - a[1]);
     const top = ranked.slice(0, 4), bot = ranked.slice(-4).reverse();
     $('#wkAllRows').style.cssText = `margin-top:6px;grid-auto-flow:column;grid-template-rows:repeat(${Math.ceil(ranked.length / 2)},auto)`;   // 위→아래 순위
-    $('#wkAllRows').innerHTML = ranked.map(([k, v], i) => `<div><span><span class="muted num" style="display:inline-block;width:2em">${i + 1}</span>${short(k)}</span><span class="${v > 0 ? 'up' : v < 0 ? 'dn' : 'muted'} num">${fmt(v)}</span></div>`).join('');
+    $('#wkAllRows').innerHTML = ranked.map(([k, v], i) => `<div><span><span class="muted num" style="display:inline-block;width:2em">${i + 1}</span>${short(k).replace(/^(\S+ \S+)구$/, '$1')}</span><span class="${v > 0 ? 'up' : v < 0 ? 'dn' : 'muted'} num">${fmt(v)}</span></div>`).join('');
     $('#wkRank').innerHTML = `<b style="font-size:12px;color:var(--ink-3)">많이 오른 곳</b><b style="font-size:12px;color:var(--ink-3)">${bot[0] && bot[0][1] < 0 ? '내린 곳' : '덜 오른 곳'}</b>` +
       [0, 1, 2, 3].map(i => `<div><span>${top[i] ? short(top[i][0]) : ''}</span><span class="up num">${top[i] ? fmt(top[i][1]) : ''}</span></div><div><span>${bot[i] ? short(bot[i][0]) : ''}</span><span class="${bot[i] && bot[i][1] < 0 ? 'dn' : 'muted'} num">${bot[i] ? fmt(bot[i][1]) : ''}</span></div>`).join('');
   }
@@ -1385,7 +1392,7 @@ function labelPt(k, g) {
     if (m.m.endsWith('01')) txt(svg, x + w / 2, H - 6, m.m.slice(0, 4) + '년');
   });
   const p = ms.filter(m => m.partial && m.share);
-  $('#volNote').textContent = p.map(m => `${+m.m.slice(4)}월은 ${m.share}% 신고됨${m.est ? ` → 약 ${m.est.toLocaleString()}건 예상` : ''}`).join(' · ');   // 실거래는 계약 뒤 30일 안 신고 → 최근 달은 덜 잡힘(범례 '아직 신고 중')
+  $('#volNote').innerHTML = p.map(m => `${+m.m.slice(4)}월은 ${m.share}% 신고됨${m.est ? ` → 약 ${m.est.toLocaleString()}건 예상` : ''}`).join('<br>');   // 실거래는 계약 뒤 30일 안 신고 → 최근 달은 덜 잡힘(범례 '아직 신고 중')
   }; draw(); REDRAW.push(draw);
 })();
 
@@ -1406,7 +1413,7 @@ function myDeals() {
   // 관심 단지
   const wAll = [...watch].flatMap(seq => recent(seq).map(x => [seq, x])).sort((a, b) => a[1][1] < b[1][1] ? 1 : -1), w = wAll.slice(0, 5);
   const wHtml = `<div><p style="font-weight:700;font-size:13px;margin:0 0 6px">관심 단지 <span class="muted" style="font-weight:400">${w.length ? '' : '최근 30일 거래 없음'}</span></p>` + w.map(([seq, x]) => {
-    const g = gapOf(seq, x); return `<div class="deal"><span class="muted num">${x[1].slice(2, 4)}.${x[1].slice(4)}</span><span>${cxName(seq)} <span class="muted">${x[2]}㎡ ${x[3]}층</span>${g != null && g <= -5 ? ' <span class="pill acc">급매</span>' : ''}</span><span class="p"><span class="${g == null ? 'muted' : g <= -5 ? 'dn' : g >= 3 ? 'up' : 'muted'}" style="font-size:12px;font-weight:500">${g == null ? '' : sgn(g, 0)}</span> ${eok(x[4])}</span></div>`; }).join('') + '</div>';
+    const g = gapOf(seq, x); return `<div class="deal two"><span style="min-width:0"><span class="ln">${cxName(seq).replace(/아파트$/, '')}</span><span class="muted num" style="font-size:12px">${x[1].slice(2, 4)}.${x[1].slice(4)} · ${x[2]}㎡ ${x[3]}층${g != null && g <= -5 ? ' <span class="pill acc">급매</span>' : ''}</span></span><span class="p"><span class="${g == null ? 'muted' : g <= -5 ? 'dn' : g >= 3 ? 'up' : 'muted'}" style="font-size:12px;font-weight:500">${g == null ? '' : sgn(g, 0)}</span> ${eok(x[4])}</span></div>`; }).join('') + '</div>';
   // 내 예산대
   const b = budget.price, rows = b ? CAND.filter(r => r.ref <= b && r.ref >= b * 0.8) : [], seen = new Set(rows.map(r => r.seq + '|' + r.ag));
   let n = 0, cheap = 0, dear = 0; const gs = [];
@@ -1416,7 +1423,7 @@ function myDeals() {
     <p class="muted" style="margin:6px 0 4px;font-size:12px">점 1개 = 거래 1건 (그 단지 기준 시세 대비)</p>
     ${ladder({ lo: -15, hi: 15, bin: 3, cap: 16, r: 1.2, h: 110, base: 64, noMore: 1, bands: [[-15, -5, 'var(--accent)', 0.75], [-5, 3, 'var(--line)', 1], [3, 15, 'var(--up2)', 0.5]],
       pts: gs.map(g => ({ v: g, c: g <= -5 ? 'var(--accent)' : g >= 3 ? 'var(--up2)' : 'var(--ink-3)' })), marks: [{ v: -5, t: '−5%', s: '급매', c: 'var(--accent)' }, { v: 0, t: '0', s: '기준 시세', b: 1, line: 1, c: 'var(--ink)' }, { v: 3, t: '+3%', s: '비싸게', c: 'var(--up2)' }] })}
-    <div class="legend" style="margin-top:2px"><span style="color:var(--accent);font-weight:700">급매 ${cheap}건 (${Math.round(pct(cheap))}%)</span><span>시세 근처 ${mid}건</span><span style="color:var(--up2)">비싸게 ${dear}건 (${Math.round(pct(dear))}%)</span></div></div>` : '';
+    <div class="legend" style="margin-top:2px"><span style="color:var(--accent);font-weight:700">급매 ${cheap}건 ${Math.round(pct(cheap))}%</span><span>근처 ${mid}건</span><span style="color:var(--up2)">비싸게 ${dear}건 ${Math.round(pct(dear))}%</span></div></div>` : '';
   const r = D.recent || {};
   MYD = { w: wAll.map(([s, x]) => ({ s, x, g: gapOf(s, x) })), b, cx: new Set(rows.map(q => q.seq)).size, n, cheap, mid, dear, all: r }; pcHome();
   $('#myDeals').innerHTML = wHtml + bHtml + `<p class="muted" style="margin:0;border-top:1px solid var(--line);padding-top:14px">전체: 최근 등록 ${(r.n || 0).toLocaleString()}건 중 신고가 ${(r.highs || 0).toLocaleString()}건 (${r.n ? Math.round(r.highs / r.n * 100) : 0}%)</p>`;
@@ -1461,7 +1468,7 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
   const per = (String(d5.detail || '').match(/20(\d\d)\.(\d\d)~20\d\d\.(\d\d)/) || []).slice(1);
   if (dNow != null) {
     const on = d5.state === '충족', mx = Math.max(dNew || 0, dOld || 0) * 1.05 || 1, k = (v) => (v / 1000).toFixed(1) + '천';
-    parts.push(`<div style="display:grid;gap:12px;${parts.length ? 'padding-top:20px;border-top:1px solid var(--line)' : ''}">${head('신규 전세 계약', per.length ? `서울 ${per[0]}.${per[1]}~${per[2]}월` : '서울', sgn(dNow, 0), `<span class="pill ${on ? 'warn' : 'none'}">${on ? '상승 압력' : d5.state === '미충족' ? '압력 약함' : (d5.state || '')}</span>`, on ? 'var(--warn)' : '')}
+    parts.push(`<div style="display:grid;gap:12px;${parts.length ? 'padding-top:20px;border-top:1px solid var(--line)' : ''}">${head('신규 전세 계약', per.length ? `서울 ${+per[1]}~${+per[2]}월` : '서울', sgn(dNow, 0), `<span class="pill ${on ? 'warn' : 'none'}">${on ? '상승 압력' : d5.state === '미충족' ? '압력 약함' : (d5.state || '')}</span>`, on ? 'var(--warn)' : '')}
       ${dOld != null ? bar(dOld, mx, 'var(--c3)', '1년 전', k(dOld)) : ''}${dNew != null ? bar(dNew, mx, 'var(--c1)', '올해', k(dNew)) : ''}
       <p class="muted" style="margin:0;font-size:12px">${on ? `전세 구하기 어려워 → 사려는 사람 늘 수 있어요` : '새 전세가 줄고 전세값까지 오르면 상승 압력'}</p></div>`);
   }
@@ -1473,7 +1480,7 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
 (function supply() {
   const SRCS = {
     r: { data: D.v2_supply || {}, col: { '서울': 'var(--c1)', '수도권': 'var(--c3)', '동남권': 'var(--c2)' }, order: ['수도권', '동남권', '서울'], name: (k) => k, lbl: '매매수급지수', all: '2012~',
-         note: '한국부동산원 매매수급지수. 동남권 = 강동·송파·강남·서초.' },
+         note: '한국부동산원 매매수급지수. 동남권 = 강동·송파·강남·서초' },
     k: { data: D.v2_kbbuy || {}, col: { '서울': 'var(--c1)', '강북14개구': 'var(--c3)', '강남11개구': 'var(--c2)' }, order: ['강북14개구', '강남11개구', '서울'], name: (k) => k.replace('개구', '구'), short: (k) => k.replace(/\d+개구/, ''), lbl: 'KB 매수우위지수', all: '2003~', ref: 20,
          note: 'KB부동산 매수우위지수(중개업소 설문, 100 + 매수자 많음 % − 매도자 많음 %). 강남11구 = 한강 이남(강동 포함). 점선 20 = 커뮤니티 글의 매수 기준(책 근거 없음). 서울이 20 아래로 처음 간 때(2004-08, 2008-11, 2010-04, 2022-10) 4번 중 3번은 그 뒤 KB 시세가 8~10% 더 내렸어요.' } };
   const has = (o) => Object.keys(o.data).some(k => (o.data[k] || []).length);
@@ -1486,10 +1493,10 @@ const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' 
     $$('#supSrc button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === src));
     $$('#supSpan button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === wk); if (b.dataset.v === '0') b.textContent = O.all; });
     const last = SUP['서울'] ? SUP['서울'][SUP['서울'].length - 1][0] : SUP[ks[0]][SUP[ks[0]].length - 1][0];
-    $('#supDate').textContent = `${O.lbl} · ${last.slice(5).replace('-', '.')} 주`; $('#supNote').textContent = O.note;
+    $('#supDate').textContent = `${O.lbl} · ${last.slice(5).replace('-', '.')} 주`; $('#supNote').innerHTML = O.note.replace(/\. (?=.)/g, '<br>');
     $('#supKpis').innerHTML = ks.map(k => { const s = SUP[k], v = s[s.length - 1][1], [n, dir] = streak(s);
       return `<div class="kpi"><span class="k" style="justify-content:flex-start;gap:0"><i style="display:inline-block;width:9px;height:3px;border-radius:2px;background:${COL[k]};margin:0 5px 3px 0"></i>${O.name(k)}</span><span class="v">${v.toFixed(1)}</span>
-        <span class="d">${v >= 100 ? '<b style="color:var(--up2)">사려는 쪽 많음</b>' : '<b style="color:var(--dn2)">팔려는 쪽 많음</b>'}${n ? `<br>${n}주째 ${dir > 0 ? '오름' : '내림'}` : ''}</span></div>`; }).join('');
+        <span class="d">${v >= 100 ? '<b style="color:var(--up2)">매수 우위</b>' : '<b style="color:var(--dn2)">매도 우위</b>'}${n ? `<br>${n}주째 ${dir > 0 ? '오름' : '내림'}` : ''}</span></div>`; }).join('');
     const svg = $('#supChart'); svg.innerHTML = ''; svg.setAttribute('viewBox', PCV() ? `0 0 ${pcHalf()} 240` : '0 0 340 170');
     const S = Object.fromEntries(ks.map(k => [k, wk ? SUP[k].slice(-wk) : SUP[k]])), base = S['서울'] || S[ks[0]], n = base.length, d0 = base[0][0];
     const vals = ks.flatMap(k => S[k].filter(r => r[0] >= d0).map(r => r[1])), lo = Math.min(O.ref ? 0 : 60, Math.floor(Math.min(...vals) / 20) * 20), hi = Math.max(120, Math.ceil(Math.max(...vals) / 20) * 20);
@@ -1529,25 +1536,29 @@ let POLX = null;
     const wk = Math.max(Math.floor((new Date(D.asof).getTime() - t) / (7 * 864e5)), 0); return { pre, post, word, wk, r2, d }; };
   POLX = (p) => { const x = ev(p); return { pre: x.pre, post: x.d == null ? null : x.post, word: x.word, ing: x.wk < 8 ? x.wk : null }; };
   const P0 = 6; let shown = P0;
+  const tap = (e) => { const f = () => { e.classList.toggle('open'); e.setAttribute('aria-expanded', e.classList.contains('open')); }; e.addEventListener('click', f); e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } }); };
   $('#polLegend').innerHTML = Object.entries(KC).map(([k, c]) => `<span class="muted" style="display:inline-flex;gap:4px;align-items:center"><i style="width:4px;height:12px;border-radius:2px;background:${c}"></i>${k}</span>`).join('');
   function draw() {
     $('#polList').innerHTML = P.slice(0, shown).map(p => {
       const { pre, post, word, wk, r2, d } = ev(p);
       const cl = d == null || !r2(post) ? 'muted' : post > 0 ? 'up' : 'dn';   // 색 = 뒤 값이 오름(빨강)·내림(파랑). 전에는 '덜 오름'도 파란 ▼ 라 내린 것처럼 보였음
-      const ing = wk < 8 ? ` <span class="pill warn" style="font-size:11px;padding:0 6px;margin-left:2px;white-space:nowrap">집계 중 ${wk}/8주</span>` : '';   // 발표 뒤 8주가 안 찼으면(2026-11-02 사용자)
-      const eff = pre == null || post == null ? '<span class="muted">–</span>' : `<span class="num">${sgn(pre, 2)}</span><span class="muted"> → </span><span class="num ${cl}" style="font-weight:700">${sgn(post, 2)}</span><span class="muted" style="display:block">${word}</span>`;
-      return `<div class="pol" tabindex="0" role="button" aria-expanded="false" style="border-left-color:${KC[p[1]] || 'var(--c3)'}"><div class="pt"><b>${pShort(p)}${p[3] === 'auto' ? ' <span class="pill none" style="font-size:11px;padding:0 6px">자동</span>' : p[3] === 'ok' ? ' <span class="pill good" style="font-size:11px;padding:0 6px">공식</span>' : ''}</b><span class="muted num">${dt(p[0])} · ${p[1]}${ing}</span></div><div class="pe">${eff}</div><div class="full">${p[2]}</div></div>`;
+      const ing = wk < 8 ? `<span class="pill warn" style="font-size:11px;padding:0 6px;margin-left:6px">집계 ${wk}/8주</span>` : '';   // 발표 뒤 8주가 안 찼으면(2026-11-02 사용자)
+      const eff = pre == null || post == null ? (ing || '<span class="muted">–</span>') : `<span class="num">${sgn(pre, 2)}</span><span class="muted"> → </span><span class="num ${cl}" style="font-weight:700">${sgn(post, 2)}</span>${ing || `<span class="muted" style="margin-left:6px">${word}</span>`}`;
+      return `<div class="pol" tabindex="0" role="button" aria-expanded="false" style="border-left-color:${KC[p[1]] || 'var(--c3)'}"><div class="pt"><b>${pShort(p)}${p[3] === 'auto' ? ' <span class="pill none" style="font-size:11px;padding:0 6px">자동</span>' : p[3] === 'ok' ? ' <span class="pill good" style="font-size:11px;padding:0 6px">공식</span>' : ''}</b><span class="muted num">${dt(p[0])} · ${p[1]}</span></div><div class="pe">${eff}</div><div class="full">${p[2]}</div></div>`;
     }).join('');
-    [...$('#polList').children].forEach(e => { const f = () => { e.classList.toggle('open'); e.setAttribute('aria-expanded', e.classList.contains('open')); }; e.addEventListener('click', f); e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } }); });
+    [...$('#polList').children].forEach(tap);
     { const b = $('#polMore'), all = shown >= P.length; b.hidden = P.length <= P0; b.textContent = all ? '이전 정책 접기' : '이전 정책 더 보기'; $('#polCard').classList.toggle('all', all && P.length > P0); }
   }
   const PN = D.v2_pnews || [];   // 뉴스 감지 후보(확인 전): 정책 이력에 넣기 전까지 따로
+  // 예정 일정 제목: 괄호·' — ' 뒤 설명은 눌러서 펼친 칸에
+  const uShort = (t) => /^강남3구·용산.*서울 전역 토허가/.test(t) ? '강남3구·용산 지정 끝(서울 토허는 계속)' : t.replace(/\([^)]*\)/g, '').split(' — ')[0].replace(/ 아파트 토허/, ' 토허').replace(/(연장분|기간) 끝/, '끝').replace('서울 전역', '서울').replace(/용인 기흥·화성 동탄/, '기흥·동탄').replace('수도권 주담대 스트레스', '스트레스').replace('실거주 의무 유예', '실거주 유예').replace('생애최초 주택 취득세', '생애최초 취득세').replace(/\s+/g, ' ').trim();
   const UPL = D.v2_upcoming || [], dday = (d) => Math.round((new Date(d) - new Date(D.asof)) / 864e5);
   // 예정 일정은 접어 둠(2026-12-18 사용자 '정책에서 예정인 건 접어줘'): 제목 줄에 건수·가장 가까운 날만
   const UP = UPL.length ? `<details class="more-f" style="margin:6px 0 8px"><summary>예정 일정 ${UPL.length}건 · 가장 가까운 D-${dday(UPL[0][0])}</summary>`
-    + UPL.map(([d, k, t]) => `<div class="pol" style="border-left-color:${KC[k] || 'var(--c3)'};border-left-style:dotted"><div class="pt"><b>${t}</b><span class="muted num">${dt(d)} · D-${dday(d)}</span></div></div>`).join('') + '</details>' : '';
-  $('#polNew').innerHTML = UP + (PN.length ? PN.map(n => `<div class="pol" style="border-left-color:${KC[n.kind] || 'var(--c3)'};border-left-style:dashed"><div class="pt"><b>${n.kind} 새 발표? <span class="pill warn">확인 전</span></b><span class="muted num">${dt(n.d)} · 언론사 ${n.n}곳</span></div>${n.a ? `<div class="pn"><a href="${n.a.u}" target="_blank" rel="noopener">${n.a.t.slice(0, 60)}</a></div>` : ''}</div>`).join('')
+    + UPL.map(([d, k, t]) => { const s = uShort(t), m = s !== t; return `<div class="pol"${m ? ' tabindex="0" role="button" aria-expanded="false"' : ''} style="border-left-color:${KC[k] || 'var(--c3)'};border-left-style:dotted${m ? '' : ';cursor:default'}"><div class="pt"><b>${s}</b><span class="muted num">${dt(d)} · ${k}</span></div><div class="pe num">D-${dday(d)}</div>${m ? `<div class="full">${t}</div>` : ''}</div>`; }).join('') + '</details>' : '';
+  $('#polNew').innerHTML = UP + (PN.length ? PN.map(n => `<div class="pol" style="border-left-color:${KC[n.kind] || 'var(--c3)'};border-left-style:dashed"><div class="pt"><b>${n.kind} 새 발표? <span class="pill warn">확인 전</span></b><span class="muted num">${dt(n.d)} · 언론사 ${n.n}곳</span></div>${n.a ? `<div class="pn"><a href="${n.a.u}" target="_blank" rel="noopener">${n.a.t}</a></div>` : ''}</div>`).join('')
     : '<p class="muted" style="margin:0 0 4px">뉴스 감지(하루 두 번): 최근 30일 새 정책 후보 없음</p>');
+  $$('#polNew .pol[role]').forEach(tap);
   $('#polMore').addEventListener('click', () => { const all = shown >= P.length; shown = all ? P0 : P.length; draw(); if (all) scrollTo(0, Math.max(0, $('#polCard').getBoundingClientRect().top + scrollY - 16)); });   // 접으면 정책 칸 처음으로(2026-12-27 사용자)
   draw();
 })();
@@ -1754,19 +1765,19 @@ const bfit = (p, long) => { if (!budget.price || !p) return ''; const B = budget
     const oYrs = Math.max(1, num('b_oyears'));
     budget.v = { p, seed, mort: mortV, other, cost, cap: best.cap, capWhy: best.capWhy, over, tax: Calc.acqTax(p), etc: cost - Calc.acqTax(p), pay: mPay + oPay, mPay, oPay, share, intr: mInt + oInt, yrs, oYrs, dsr, lim: [RULE.cap(p), p * ltv, dsr.max], alt: alt && alt.p - best.p >= 500 ? alt.p : 0 };
     $('#bKpis').innerHTML = `
-      <div class="kpi wide"><span class="k">볼 수 있는 집값</span><span class="v" style="font-size:28px">${eok(p)}</span><span class="d">종잣돈 ${man(seed)} + 주담대 ${man(mortV)}${other ? ` + 그 밖 대출 ${man(other)}` : ''} − 부대비용 ${man(cost)}</span></div>
+      <div class="kpi wide"><span class="k">볼 수 있는 집값</span><span class="v" style="font-size:28px">${eok(p)}</span><span class="d">내 돈 ${man(seed)} + 대출 ${man(mortV + other)} − 비용 ${man(cost)}</span></div>
       <div class="kpi wide"><span class="k">받을 수 있는 주담대 <span class="pill ${best.capWhy === 'DSR' && over ? 'bad' : over ? 'warn' : 'good'}">${best.capWhy === 'DSR' && over ? '소득 심사에 막힘' : over ? '희망액 초과' : '상한 안'}</span></span><span class="v">${man(best.cap)}</span>
         <span class="dsr3${best.capWhy === 'DSR' && over ? ' cut' : ''}">${[['한도', RULE.cap(p), '한도'], ['LTV', p * ltv, 'LTV'], ['DSR', dsr.max, 'DSR']].map(([k, v, w]) => `<span class="${w === best.capWhy ? 'on' : ''}">${k}<b>${v === Infinity ? '–' : man(Math.round(v / 100) * 100)}</b></span>`).join('')}</span>
         ${dsr.both < dsr.bank ? `<span class="d">은행 40% ${man(dsr.bank)} → 합쳐 50% <b style="color:var(--ink)">${man(dsr.both)}</b></span>` : ''}
         <span class="d">심사 금리 ${dsr.rate.toFixed(2)}%${dsr.est ? ' · 연소득은 월급으로 어림 🔧' : dsr.avg > 1 ? ` · 소득은 ${dsr.avg}년 평균으로 인정` : ''}</span>${alt && alt.p - best.p >= 500 ? `
         <span class="d">주담대를 먼저 받으면 집값 <b style="color:var(--ink)">${eok(alt.p)}</b></span>` : ''}</div>
-      <div class="kpi"><span class="k nw">월 상환 <span class="pill ${share > 40 ? 'bad' : share > 30 ? 'warn' : 'good'}">월급 ${share == null ? '–' : Math.round(share)}%</span></span><span class="v">${man(mPay + oPay)}</span><span class="d">주담대 ${man(mPay)}${other ? ` + 그 밖 ${man(oPay)}` : ''} (첫 달)</span></div>
-      <div class="kpi"><span class="k">총 대출 이자</span><span class="v">${man(mInt + oInt)}</span><span class="d">주담대 ${yrs}년 ${man(mInt)}${other ? ` · 그 밖 ${oYrs}년 ${man(oInt)}` : ''}</span></div>
-      <div class="kpi wide"><span class="k">부대비용</span><span class="v">${man(cost)}</span><span class="d"><span class="nw">취득세 ${man(Calc.acqTax(p))}${first && p <= Calc.FIRST_MAX ? ' (생애최초 −200만)' : ''}</span> · <span class="nw">중개 ${man(Calc.brokerFee(p))}</span> · <span class="nw">법무 ${man(Calc.legal(p))}</span> · <span class="nw">이사 200만</span></span></div>`;
+      <div class="kpi"><span class="k nw">월 상환 <span class="pill ${share > 40 ? 'bad' : share > 30 ? 'warn' : 'good'}">월급 ${share == null ? '–' : Math.round(share)}%</span></span><span class="v">${man(mPay + oPay)}</span><span class="d">${other ? `주담대 ${man(mPay)}<br>그 밖 ${man(oPay)}` : '첫 달 기준'}</span></div>
+      <div class="kpi"><span class="k">총 대출 이자</span><span class="v">${man(mInt + oInt)}</span><span class="d">주담대 ${yrs}년 ${man(mInt)}${other ? `<br>그 밖 ${oYrs}년 ${man(oInt)}` : ''}</span></div>
+      <div class="kpi wide"><span class="k">부대비용</span><span class="v">${man(cost)}</span><span class="d"><span class="nw">취득세 ${man(Calc.acqTax(p))}${first && p <= Calc.FIRST_MAX ? ' (생애최초)' : ''}</span> · <span class="nw">중개 ${man(Calc.brokerFee(p))}</span><br><span class="nw">법무 ${man(Calc.legal(p))}</span> · <span class="nw">이사 200만</span></span></div>`;
     const tot = seed + mortV + other, parts = [['종잣돈', seed, 'var(--c1)'], ['주담대', mortV, 'var(--c2)'], ['그 밖 대출', other, 'var(--c3)']].filter(x => x[1] > 0);
     $('#bStack').innerHTML = parts.map(([n, v, c]) => `<span style="width:${v / tot * 100}%;background:${c}">${v / tot > (innerWidth < 400 ? 0.27 : 0.2) ? n + ' ' + man(v) : ''}</span>`).join('');
     $('#bLegend').innerHTML = parts.map(([n, v, c]) => `<span><i style="background:${c};height:8px"></i>${n} ${man(v)}</span>`).join('');
-    $('#bRule').innerHTML = `<details class="more-f" style="margin:0"><summary style="font-weight:400">${RULE.name} 한도·LTV·DSR 반영</summary><div class="body" style="display:block">한도 15억 이하 6억 · 25억 이하 4억 · 초과 2억<br>LTV 규제지역 40% · 그 밖 70% · 생애최초 70%<br>DSR: 1년에 갚는 돈이 세전 연소득의 은행 40%, 2금융권 50%까지(다른 대출 합쳐서). 소득이 1년 새 20% 넘게 오르면 2년, 30% 넘게 오르면 3년 평균만 인정(2027년 1월 예정). 금리에 최대 3%p를 더해 심사(5년 고정 혼합형 2.4 · 5년마다 바뀌는 주기형 1.2)<br>정확한 금액은 은행 가심사로 확인<br>생애최초 취득세 감면 반영: 12억 이하면 200만 덜 냄(2028년 말 취득분까지, 신청해야 받음)</div></details>`   // 2026-11-10 사용자 문구. 생애최초 70% = 6개월 안 전입, DSR = 그 밖 대출 합산(은행·세무 확인)
+    $('#bRule').innerHTML = `<details class="more-f" style="margin:0"><summary style="font-weight:400">${RULE.name} 한도·LTV·DSR 반영</summary><div class="body" style="display:block">한도 6억(15억까지) · 4억(25억까지)<br>25억 넘는 집은 2억<br>LTV 규제지역 40% · 그 밖·생애최초 70%<br>DSR = 1년에 갚는 돈 ÷ 세전 연소득<br>은행 40% · 2금융권 50%까지(합쳐서)<br>소득 1년 새 20%↑ 2년 · 30%↑ 3년 평균<br>(소득 평균은 2027년 1월 예정)<br>심사 금리 = 금리 + 최대 3%p<br>(5년 고정 혼합형 2.4 · 주기형 1.2)<br>생애최초 취득세 감면: 12억까지 200만<br>(2028년 말 취득분까지, 신청해야 받음)<br>정확한 금액은 은행 가심사로 확인</div></details>`   // 2026-11-10 사용자 문구. 생애최초 70% = 6개월 안 전입, DSR = 그 밖 대출 합산(은행·세무 확인)
       + (p > 140000 && p <= 160000 ? '<br>15억 경계 근처라 은행 시세(KB) 기준 구간 확인 필요.' : '');
     // ④ 대출 규칙 경고(2026-11-17 사용자): 계산 기준(RULE) 날짜 뒤 '대출' 정책이 정책 이력에 있으면 확인 필요
     // 2026-12-12 사용자 '정책 구조 점검': 대출 발표면 다 띄우던 것 → 계산 영향 있음(collector/policy.py CALC_EFFECT)인데 RULE.covers 에 없는 것 + 확인 전 자동 추가(대출·세금)만
@@ -1849,7 +1860,7 @@ function drawCand() {
       <span class="tags">${r.grade ? `<span class="pill none">${r.grade}급지</span>` : ''}${r.phase === '상승장' ? '' : phPill(r.phase)}${r.newbig ? '<span class="pill acc">신축 대단지</span>' : ''}${abPill(r.ab)}${r.stage ? `<span class="pill ${r.sno >= 3 ? 'acc' : 'warn'}">정비 ${r.stage}</span>` : ''}${sigShort(r.seq)}</span></button>
       <span class="side"><span class="pr">${eok(r.ref)}${r.est ? '<span class="muted">*</span>' : ''}</span><button type="button" class="heart" data-s="${r.seq}" aria-pressed="${watch.has(r.seq)}" aria-label="관심 단지">${watch.has(r.seq) ? '♥' : '♡'}</button></span></div>`;
   }).join('') || '<p class="muted" style="padding:12px 0">조건에 맞는 단지가 없습니다. 조건을 넓혀 보세요.</p>';
-  if (SHF[cst.shut] != null && SHT.err) $('#cList').insertAdjacentHTML('afterbegin', `<p class="src" style="margin:0 0 6px">⚠️ 셔틀 정류장을 못 불러와 셔틀 조건 없이 보여요(${SHT.err}) · 셔틀 칩을 다시 누르면 재시도</p>`);
+  if (SHF[cst.shut] != null && SHT.err) $('#cList').insertAdjacentHTML('afterbegin', `<p class="src" style="margin:0 0 6px">⚠️ 셔틀 정류장을 못 불러왔어요(${SHT.err})<br>셔틀 칩을 다시 누르면 재시도</p>`);
   $('#cMore').hidden = candList.length <= cst.shown; pcFind();
 }
 $('#cList').addEventListener('click', (e) => {
@@ -1912,16 +1923,16 @@ const RM_STAGES = ['추진위', '조합설립', '시공사', '안전진단', '�
 function remodelHtml(seq) {
   const R = (D.v2_remodel || {})[seq];
   if (!R) return '';
-  if (R.none) return `<p class="muted" style="margin:6px 0">재건축·리모델링 추진 기록이 없습니다${R.chk ? ` (${dt(R.chk)} 확인)` : ''}. 준공 ${R.by}년(${YEAR - R.by}년). 관심 단지는 매일 아침 기사로 확인합니다.</p>`;
+  if (R.none) return `<p class="muted" style="margin:6px 0">재건축·리모델링 기록 없음${R.chk ? `(${dt(R.chk)} 확인)` : ''}<br>준공 ${R.by}년(${YEAR - R.by}년) · 매일 아침 기사 확인</p>`;
   const esc = (x) => String(x || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ST = R.st || RM_STAGES, now = Math.max(...R.s.map(x => ST.indexOf(x[0]))), N = ST.length, last = R.s[R.s.length - 1];
   const dd = (d) => d ? d.slice(2, 7).replace('-', '.') : '';
   const bar = `<div class="rmbar" style="grid-template-columns:repeat(${N},1fr)">${ST.map((_, i) => `<i class="${i < now ? 'on' : i === now ? 'now' : ''}"></i>`).join('')}</div>`
     + `<div class="rmlab"><span>${ST[0]}</span><span style="color:var(--accent);font-weight:700">${ST[now]} (${now + 1}/${N})</span><span>${ST[N - 1]}</span></div>`;
-  const done = R.s.map(([st, d, note, lab, url, auto]) => `<div class="rmrow"><span class="muted num">${dd(d)}</span><span class="st"><i class="dot"></i><span>${esc(note)}${auto && auto !== 'o' ? ' <span class="rmauto">자동</span>' : ''}</span></span>`
+  const done = R.s.map(([st, d, note, lab, url, auto]) => `<div class="rmrow${(note || '').length > 13 ? ' lg' : ''}"><span class="muted num">${dd(d)}</span><span class="st"><i class="dot"></i><span>${esc(note).replace(/ · /g, '<span class="sp"> · </span>')}${auto && auto !== 'o' ? ' <span class="rmauto">자동</span>' : ''}</span></span>`
     + (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(lab)} ›</a>` : `<span class="muted" style="font-size:var(--fs-note)">${esc(lab)}</span>`) + `</div>`).join('');
   // D11(송희구, 부읽남TV 26-11-06 13:22·18:20): 초기 재개발·재건축 주의 — 조합설립 전(구역지정·추진위·예정구역)이면 한 줄
-  const early = R.st && now < ST.indexOf('조합설립') ? `<p class="rmnext" style="color:var(--warn)">초기 단계: 기간·분담금이 불확실해요. 작가 기준 재개발은 최소 시공사 선정 뒤, 재건축은 조합설립 뒤 거래 제한도 확인.</p>` : '';
+  const early = R.st && now < ST.indexOf('조합설립') ? `<p class="rmnext" style="color:var(--warn)">초기 단계: 기간·분담금이 불확실해요<br>송희구: 재개발은 시공사 선정 뒤<br>재건축은 조합설립 뒤 거래 제한 확인</p>` : '';
   const todo = ST.slice(now + 1).map(s => `<div class="rmrow todo"><span></span><span class="st"><i class="dot"></i><span>${s}</span></span><span></span></div>`).join('');
   return `<div class="rmhd"><b>${esc(R.k)}${R.zone ? ` <span class="muted" style="font-size:var(--fs-note);font-weight:400">${esc(R.zone)} 구역 · 공식 자료</span>` : ''}</b><span class="pill acc">${esc(ST[now])}${last[0] === ST[now] && /통과|가결|인가|선정|승인/.test(last[2]) ? ' ' + (last[2].match(/통과|가결|인가|선정|승인/) || [''])[0] : ''}</span></div>${bar}`
     + (R.n ? `<p class="rmnext">다음: ${esc(R.n)}</p>` : '') + early + done
@@ -1938,19 +1949,19 @@ const AUM = {}, AUP = {};
 function authHtml(seq, then) {
   const r = areaRow(seq); if (!r) return '';
   const ab = r.ab || 0, row = (k, v, pill, note) => `<div class="arow"><span class="muted">${k}</span><span><span class="av">${v}</span> ${pill || ''}${note ? `<br><span class="muted" style="font-size:12px">${note}</span>` : ''}</span></div>`;
-  const pl = (c, t) => `<span class="pill ${c}" style="font-size:11px;padding:0 7px">${t}</span>`, PN = { 1: ['good', '신고가 돌파', '전고점 넘음 = 상급지 신호'], 2: ['warn', '순조로운 회복', '전고점의 60% 넘게 회복 = 상승 여력'], 3: ['bad', '회복 지연', '회복이 더딤 = 사면 안 되는 단지'] }[ab & 3];
+  const pl = (c, t) => `<span class="pill ${c}" style="font-size:11px;padding:0 7px">${t}</span>`, PN = { 1: ['good', '신고가 돌파', '전고점 넘음 = 상급지 신호'], 2: ['warn', '순조로운 회복', '전고점의 60% 넘게 회복'], 3: ['bad', '회복 지연', '사면 안 되는 단지'] }[ab & 3];
   const ok = window.HC_WEB && HC_WEB.ok;
   if (ok && !AUM[seq] && !AUP[seq]) AUP[seq] = fetch('/api/metrics?s=' + encodeURIComponent(seq), { headers: { 'x-hc-key': HC_WEB.key } }).then(x => x.ok ? x.json() : null).then(j => { AUM[seq] = (j && j.d) || []; then && then(); }).catch(() => {});
   const m = (AUM[seq] || []).find(z => z.area_group === r.ag), ref = cxRef(seq), ym = (v) => v ? `${String(v).slice(2, 4)}.${String(v).slice(4)}` : '';
   let h = '';
-  h += row('전고점 회복', m && m.peak_10k && m.trough_10k ? `<b>${eok(m.peak_10k)}</b>(${ym(m.peak_month)}) → 저점 ${eok(m.trough_10k)}(${ym(m.trough_month)}) → 지금 <b>${eok(ref)}</b>` : (PN ? '' : '<span class="muted">전고점·저점 자료 없음</span>'), PN ? pl(PN[0], PN[1]) : '', PN ? PN[2] : '');
+  h += row('전고점 회복', m && m.peak_10k && m.trough_10k ? `<span class="nw">${eok(m.peak_10k).replace('억', '')} → ${eok(m.trough_10k).replace('억', '')} → <b>${eok(ref)}</b></span>` : (PN ? '' : '<span class="muted">자료 없음</span>'), PN ? `${m && m.peak_10k && m.trough_10k ? '<br>' : ''}${pl(PN[0], PN[1])}` : '', [m && m.peak_10k && m.trough_10k ? `고점 ${ym(m.peak_month)} · 저점 ${ym(m.trough_month)}` : '', PN ? PN[2] : ''].filter(Boolean).join('<br>'));
   { const pn = ({ 1: '신고가 돌파', 2: '순조로운 회복', 3: '회복 지연' })[ab & 3], V = pn ? (D.b2_validation || []).filter(v => v.pattern === pn) : [];   // 2026-12-02 사용자(리치고 '과거 검증' 참고): 백테스트를 화면에
     if (V.length) { const bp = V.map(v => +v.beat_pct), lo = Math.min(...bp), hi = Math.max(...bp), sg = (v) => (v > 0 ? '+' : '') + v.toFixed(1) + '%p';
-      h += `<details class="more-f" style="margin:6px 0 2px"><summary>과거 검증 · 이 패턴 단지가 지역보다 오른 비율 ${lo.toFixed(0)}${hi !== lo ? '~' + hi.toFixed(0) : ''}%</summary><div class="body">`
+      h += `<details class="more-f" style="margin:6px 0 2px"><summary>과거 검증 · 지역보다 오른 비율 ${lo.toFixed(0)}${hi !== lo ? '~' + hi.toFixed(0) : ''}%</summary><div class="body">`
         + `<table class="per" style="width:100%"><tr><th style="text-align:left">기준 시점</th><th style="text-align:right">단지</th><th style="text-align:right">그 뒤</th><th style="text-align:right">지역 대비</th><th style="text-align:right">오른 비율</th></tr>`
         + V.map(v => `<tr><td>${v.asof.slice(2, 7).replace('-', '.')}</td><td style="text-align:right">${v.n}</td><td style="text-align:right">${v.horizon_m}개월</td><td style="text-align:right" class="${+v.mean_excess < 0 ? 'dn' : 'up'}">${sg(+v.mean_excess)}</td><td style="text-align:right"><b>${(+v.beat_pct).toFixed(0)}%</b></td></tr>`).join('') + '</table>'
-        + `<p class="src" style="margin:6px 0 0">이 패턴 단지들의 이후 시세 − 지역 평균 · 50% 근처면 참고만</p></div></details>`; } }   // 백테스트. 오른 비율이 50% 근처면 이 패턴만으로는 앞으로를 맞히기 어려움
-  h += row(m && m.trough_month ? `저점(${ym(m.trough_month)}) 대비` : '23년 초 대비', ab & 4 ? '<b style="color:var(--bad)">반등 없음</b>' : m && m.trough_10k ? `저점보다 <b>${sgn((ref / m.trough_10k - 1) * 100, 0)}</b>` : PN ? '' : '–', ab & 4 ? pl('bad', '주의') : PN ? pl('good', '반등함') : '', ab & 4 ? '23년 초보다 안 오른 단지는 주의' : '');
+        + `<p class="src" style="margin:6px 0 0">지역 대비 = 이후 시세 − 지역 평균<br>오른 비율이 50% 근처면 참고만</p></div></details>`; } }   // 백테스트. 오른 비율이 50% 근처면 이 패턴만으로는 앞으로를 맞히기 어려움
+  h += row(m && m.trough_month ? `저점(${ym(m.trough_month)}) 대비` : '23년 초 대비', ab & 4 ? '<b style="color:var(--bad)">반등 없음</b>' : m && m.trough_10k ? `저점보다 <b>${sgn((ref / m.trough_10k - 1) * 100, 0)}</b>` : PN ? '' : '–', ab & 4 ? pl('bad', '주의') : PN ? pl('good', '반등함') : '', ab & 4 ? '23년 초보다 안 오름' : '');
   if (m) {
     if (m.chg_36m != null && m.region_chg_36m != null) {   // C12: 최소 3년으로 비교(작가 숫자), 1년은 아래 줄. 판정은 부호만(같이·더 / 덜)
       const d3 = +m.chg_36m - +m.region_chg_36m, nb = (m.nb3 || []).map(([n, ...x]) => [n.replace(/\s*아파트$/, ''), ...x]), w = m.w3 || [], wf = (a, b) => a ? `${+a.slice(0, 2)}.${+a.slice(2)}~${+b.slice(2)}` : '', w3a = wf(w[0], w[1]) || '3년 전', w3b = wf(w[2], w[3]) || '지금', pre = (() => { const ns = nb.map(x => x[0]); let k = 0; while (ns.length > 1 && ns.every(n => n[k] && n[k] === ns[0][k])) k++; return k >= 2 && ns.every(n => n.length > k + 1) ? ns[0].slice(0, k) : ''; })();   // 단지 이름 앞 공통 부분(미사강변 등)은 머리글로
@@ -1960,12 +1971,12 @@ function authHtml(seq, then) {
       if (nb.length > 1) h += `<details class="more-f" style="margin-top:6px"><summary>이웃 단지 ${nb.length - 1}곳과 3년 비교</summary><div class="body">`
         + `<div style="display:grid;grid-template-columns:1fr 50px 50px 40px;gap:2px 6px;font-size:12px;align-items:baseline"><span class="muted">${pre ? escA(pre.trim()) + ' ' : ''}${r.ag}㎡</span><span class="muted num" style="text-align:right">${w3a}</span><span class="muted num" style="text-align:right">${w3b}</span><span class="muted" style="text-align:right">오름</span>`
         + nb.map(([n, a, b, me]) => `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap${me ? ';font-weight:700;color:var(--accent)' : ''}">${escA(n.slice(pre.length).trim() || n)}</span><span class="num" style="text-align:right">${(a / 1e4).toFixed(1)}</span><span class="num" style="text-align:right${me ? ';font-weight:700' : ''}">${(b / 1e4).toFixed(1)}</span><span class="num" style="text-align:right">${sgn((b / a - 1) * 100, 0)}</span>`).join('')
-        + `</div><p class="src" style="margin:6px 0 0">6개월 중앙값 · 3년 전과 차이 비슷하면 같이 움직인 것(송희구)</p></div></details>`;   // 억 원, 위 기준 시세와 다름. 매달 3년 전 같은 6개월과 다시 비교
+        + `</div><p class="src" style="margin:6px 0 0">6개월 중앙값(억)<br>오름이 비슷하면 같이 움직인 것(송희구)</p></div></details>`;   // 억 원, 위 기준 시세와 다름. 매달 3년 전 같은 6개월과 다시 비교
     } else if (m.rel_strength != null) { const rs = +m.rel_strength; h += row('같은 생활권 대비', `<span class="nw">1년 ${sgn(+m.chg_12m, 1)}</span> vs <span class="nw">생활권 ${sgn(+m.region_chg_12m, 1)}</span>`, rs >= 0 ? pl('good', '강한 파도') : pl('warn', '약한 파도'), '덜 오르면 약한 파도(참고만)'); }   // 차이 %p 는 두 숫자로 보임, 백테스트상 지속성 약해 참고
     if (m.e2_ratio != null) { const e2 = +m.e2_ratio; h += row('주변 시세 위치', `${m.e2_basis || '주변'} ${m.e2_n}곳 평당가의 <b>${e2.toFixed(2)}배</b>`, e2 >= 1 ? pl('none', '주변보다 비쌈') : pl('acc', '주변보다 쌈'), '1보다 작으면 따라 오를 여지'); }   // 작가 예시 숫자뿐, 기준선 없음
-    if (m.e3_target_10k) h += row('바로 위 급지', `${m.e3_name || '비교 단지'} <b>${eok(m.e3_target_10k)}</b>`, pl('acc', `지금보다 ${sgn((m.e3_target_10k / ref - 1) * 100, 0)}`), '미래 시세 = 바로 위 급지의 지금 시세');   // 과도한 비교는 금지
+    if (m.e3_target_10k) h += row('바로 위 급지', `<span class="ln">${m.e3_name || '비교 단지'}</span><b>${eok(m.e3_target_10k)}</b>`, pl('acc', `지금보다 ${sgn((m.e3_target_10k / ref - 1) * 100, 0)}`), '내 미래 시세로 보는 값');   // 과도한 비교는 금지
     if (m.turnover_pct != null) h += row('거래', `월 회전율 <b>${(+m.turnover_pct).toFixed(2)}%</b>${m.c6_band_turn != null ? ` <span class="muted nw">비슷한 단지 ${(+m.c6_band_turn).toFixed(2)}%</span>` : ''}`, m.c6_reason ? pl('warn', m.c6_reason) : '', '');   // 작가 기준 월 0.5%는 요즘 거의 다 걸려 같은 구·가격 구간 단지와 견줌
-  } else if (!ok) h += '<p class="muted" style="margin:8px 0 0;font-size:12px">생활권 대비·주변 시세·바로 위 급지·거래는 비밀 문구로 연 화면에서 보여요.</p>';
+  } else if (!ok) h += '<p class="muted" style="margin:8px 0 0;font-size:12px">주변 시세·급지·거래 비교는<br>비밀 문구로 연 화면에서 보여요</p>';
   return h;
 }
 /* 라이벌 격차(2026-12-02 사용자, 리치고 '라이벌 레이스' 참고): /api/metrics 의 rv(작가 기준 점검과 같은 요청·비밀 문구). 반기 거래가 적으면 흔들림 → 건수 함께 */
@@ -1979,7 +1990,7 @@ function drawRace(seq) {
   $('#dRaceCard').hidden = false;
   const k = L.findIndex(x => x[0] === seq), nm = (s) => cxName(s).replace(/\s*아파트$/, '').replace(/^미사강변\s*/, ''), ym = (v) => `${v.slice(0, 2)}.${v.slice(2, 4)}`;
   $('#dRaceSum').textContent = k >= 0 ? `반경 1km ${L.length}곳 중 ${k + 1}위 · 최고가 대비 ${sgn(L[k][2], 1)}` : `반경 1km ${L.length}곳 · 이 단지는 순위 밖`;   // 2026-12-12 사용자: 기본 접힘 → 접힌 줄에 순위
-  $('#dRaceHead').innerHTML = k >= 0 ? `${escA(nm(seq))} <span class="${L[k][2] < 0 ? 'dn' : 'up'}">${L.length}곳 중 ${k + 1}위</span> <span class="muted" style="font-weight:400;font-size:12px">· 최고가 대비 ${sgn(L[k][2], 1)}</span>`
+  $('#dRaceHead').innerHTML = k >= 0 ? `<span class="${L[k][2] < 0 ? 'dn' : 'up'}">${L.length}곳 중 ${k + 1}위</span> <span class="muted" style="font-weight:400;font-size:12px">· 최고가 대비 ${sgn(L[k][2], 1)}</span>`
     : `<span class="muted" style="font-weight:400;font-size:13px">이 단지는 최근 3개월 거래가 없어 순위 밖 · 주변 ${L.length}곳</span>`;
   const row = (x, i) => `<tr${x[0] === seq ? ' style="background:var(--accent-bg)"' : ''}><td><b>${i + 1}. ${escA(nm(x[0]))}</b> <span class="muted" style="font-size:11px">${x[1]}㎡</span><br><span class="muted" style="font-size:11px">최고 ${eok(x[3])}(${ym(x[4])}) → ${eok(x[5])}(${ym(x[6])})</span></td><td style="text-align:right"><b class="${x[2] < 0 ? 'dn' : 'up'}">${sgn(x[2], 1)}</b></td></tr>`;
   const rows = L.slice(0, 4).map(row); if (k >= 4) rows.push(row(L[k], k));
@@ -2005,8 +2016,8 @@ function verdict(seq) {
   const ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA, A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(), last = ds[ds.length - 1];
   const sale = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p).sort((a, b) => a - b) : [];
   const lo = sale[0], p = lo || ref || cxRef(seq); if (!p) return '';
-  const zone = lo && ref ? (lo <= ref * 0.95 ? '<b style="color:var(--accent)">급매선 아래</b>' : lo <= ref * 1.03 ? `<b>기준 근처</b> <span class="muted">(급매선보다 ${man(lo - ref * 0.95)} 높음)</span>` : lo <= ref * 1.05 ? '<b>기준 +3~5%</b>' : '<b style="color:var(--up2)">기준 +5% 넘음</b>') : '';
-  return [lo ? `최저 호가 <b>${eok(lo)}</b>${zone ? ' = ' + zone : ''}` : `기준 <b>${eok(p)}</b>`, bfit(p, true)].filter(Boolean).join('<br>');
+  const zone = lo && ref ? (lo <= ref * 0.95 ? '<b style="color:var(--accent)">급매선 아래</b>' : lo <= ref * 1.03 ? `<b>기준 근처</b> <span class="muted">(급매선 +${man(lo - ref * 0.95)})</span>` : lo <= ref * 1.05 ? '<b>기준 +3~5%</b>' : '<b style="color:var(--up2)">기준 +5% 넘음</b>') : '';
+  return [lo ? `최저 <b>${eok(lo)}</b>${zone ? ' = ' + zone : ''}` : `기준 <b>${eok(p)}</b>`, bfit(p, true)].filter(Boolean).join('<br>');
 }
 document.addEventListener('toggle', (e) => { const d = e.target; if (!d.classList || !d.classList.contains('dfold') || d.closest('.pcv')) return;
   const o = store.get('v2-dfold', {}); o[d.dataset.f] = d.open; store.set('v2-dfold', o); if (d.open && d.dataset.f === 'map') { try { nmapFit(); } catch (_) {} } }, true);
@@ -2054,13 +2065,13 @@ function priceHtml(seq) {
   const tile = (k, v, d, c) => `<div class="kpi"><span class="k">${k}</span><span class="v"${c ? ` style="color:var(${c})"` : ''}>${v}</span><span class="d">${d}</span></div>`;
   // 2026-11-21 사용자 A안: 기준 시세는 위 카드에 있으니 적정가 칸을 빼고 3칸 + 한 줄씩. 매물 분포 그림은 아래 '호가 매물' 맨 위 사다리
   const ch = q1y(seq), q = refInfo(seq);
-  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('<span class="nw">설명 가능선</span>', eok(ok3), '기준 +3%')}${tile('호가 최저', sale.length ? eok(sale[0]) : '–', sale.length ? `매물 ${sale.length}개` : '붙여넣으면 나와요')}</div>`
+  return `<div class="kpis" style="grid-template-columns:repeat(3,1fr)">${tile('급매선', eok(quick), '기준 −5%', '--accent')}${tile('<span class="nw">설명 가능선</span>', eok(ok3), '기준 +3%')}${tile('호가 최저', sale.length ? eok(sale[0]) : '–', sale.length ? `매물 ${sale.length}개` : '기록 없음')}</div>`
     + `${sale.length ? `<div class="row" style="gap:4px;margin-top:8px"><span class="pill acc">급매선 아래 ${nq}개</span><span class="pill none">기준 근처 ${n3 - nq}개</span><span class="pill none">+5% 넘음 ${n5}개</span></div>` : ''}<p class="rmnext" style="margin-top:6px">`
     + (r && r.js ? (() => {
-      return `전세가율 <b>${jr.toFixed(0)}%</b> · 정상 ${a}~${b}%${few ? '' : jr < a ? '(낮은 편)' : jr > b ? '(높은 편)' : ''} · 역전세 ${few ? '<b class="muted nw">자료 적음</b>' : r.rr == null ? '자료 없음' : r.rr ? '<b style="color:var(--warn)">위험</b>' : '없음'}`
+      return `전세가율 <b>${jr.toFixed(0)}%</b> · 정상 ${a}~${b}%${few ? '' : jr < a ? '(낮은 편)' : jr > b ? '(높은 편)' : ''}<span class="sp s"> · </span>역전세 ${few ? '<b class="muted nw">자료 적음</b>' : r.rr == null ? '자료 없음' : r.rr ? '<b style="color:var(--warn)">위험</b>' : '없음'}`
         + `</p><p class="src" style="margin:2px 0 0">${jCnt(r.jn, r.jw)} ${eok(r.js)}${r.j24 ? ` · 2년 전 ${eok(r.j24)}` : ''}${r.jx ? ` · 임대 추정 ${r.jx}건 뺌` : ''}`; })() : '') + '</p>'
     + (q && q.days === 180 && ch > 0 ? '<p class="src" style="margin:6px 0 0;color:var(--warn)">거래가 적어 6개월치 기준 → 실제보다 낮을 수 있어요.</p>' : '')
-    + (r && r.est && !useFull(seq) ? `<p class="src" style="margin:6px 0 0;color:var(--warn)">${r.est > 1 ? r.est + '㎡' : '다른 평형'} 시세로 환산한 추정이라 급매선은 참고만 하세요.</p>` : '');   // A5(2026-11-25 송파더센트레)
+    + (r && r.est && !useFull(seq) ? `<p class="src" style="margin:6px 0 0;color:var(--warn)">${r.est > 1 ? r.est + '㎡' : '다른 평형'} 시세로 환산한 추정 · 급매선은 참고만</p>` : '');   // A5(2026-11-25 송파더센트레)
 }
 /* 계획 탭(2026-11-21 사용자 '진행'): ① 언제 살 수 있나 — 찾기 탭 예산(가진 돈·대출 종류·지역)과 한 달 저축(v2-plan, 서버 저장)으로
    관심 단지마다 필요 현금(기준 시세 − 주담대 + 부대비용)에 닿는 달. 저축만 / 지난 1년 변화율이 이어진다면(기다림 비용과 같은 가정, 예측 아님) */
@@ -2077,7 +2088,7 @@ function drawWhen() {
   $('#pSeed').textContent = eok(seed).replace(/\.0+억$/, '억');   // 한 값 칸은 4.00억 → 4억(목록은 자릿수 고정 유지) $('#pSeedNote').textContent = '찾기 탭 예산';
   const dsrCut = B.dsr.max < want;   // DSR(은행 소득 심사)에 막히면 실제 받을 수 있는 주담대로
   $('#pLoan').textContent = (dsrCut ? man(B.dsr.max) : want === Infinity ? '최대' : man(want)) + (other ? ` + ${man(other)}` : '');
-  $('#pLoanNote').innerHTML = dsrCut ? `<span class="up">소득 심사(DSR)에 막힘</span>${want === Infinity ? '' : ' · 희망 ' + man(want)}` : `주담대 ${first ? '생애최초' : reg ? '규제지역' : '비규제'} ${rate}% ${yrs}년${other ? ` · 그 밖 대출 ${num('b_orate')}% ${Math.max(1, num('b_oyears'))}년` : ''}`;
+  $('#pLoanNote').innerHTML = dsrCut ? `<span class="up">DSR에 막힘</span>${want === Infinity ? '' : '<br>희망 ' + man(want)}` : `${first ? '생애최초' : reg ? '규제지역' : '비규제'} ${rate}% ${yrs}년${other ? `<br>그 밖 ${num('b_orate')}% ${Math.max(1, num('b_oyears'))}년` : ''}`;
   $('#pMax').textContent = budget.price ? eok(budget.price).replace(/\.0+억$/, '억') : '–';
   // 2026-12-12 사용자: '지금 살 수 있어요'를 최저 호가로(실제로 살 수 있는 값). 호가를 저장 안 한 단지는 기준 시세 그대로, 표에 '호가'/'시세'로 구분
   const rows = [...watch].map(s => { const lo = lowAsk(s), ref = lo || cxRef(s); if (!ref) return null; const c = useFull(s) ? CXS[s] : null, ch = c && c.phase ? +c.phase.chg_12m : q1y(s);
@@ -2183,7 +2194,7 @@ function drawTax() {
   // 공시가격 없는 관심 단지는 빼지 않고 맨 아래(2026-12-04 사용자 '3번': 더샵강동센트럴시티 2025-12 사용승인 → 2026-01-01 공시 파일에 없음, 리치고도 '공시가격 없음')
   const K = PCV() ? 10 : 6, gy = (D.v2_gongsi || {})._y || 0, J = 140000, J2 = 120000;
   const NEW = new Set((D.v2_gongsi || {})._new || []);
-  const miss = [...watch].filter(s => !gongsiOf(s)).map(s => ({ nm: cxName(s).replace(/아파트$/, ''), why: NEW.has(s) ? `새 아파트 · ${gy}년 공시 파일에 없음` : '공시가격 못 찾음' }));
+  const miss = [...watch].filter(s => !gongsiOf(s)).map(s => ({ nm: cxName(s).replace(/아파트$/, ''), why: NEW.has(s) ? `새 아파트 · ${gy}년 공시 없음` : '공시가격 못 찾음' }));
   $('#pTaxSub').textContent = `1주택 실거주 · ${AREA}㎡`;
   const JJ = rows.some(r => r.g > J2);   // 종부세 칸은 걸릴 수 있는 단지가 있을 때만(2026-12-26, 위 줄에 '모두 없음')
   const jong = (g) => g > J ? '<b class="up">대상</b>' : g > J2 ? '없음*' : '<span class="muted">없음</span>';
@@ -2217,7 +2228,7 @@ let aptRgEdit = false;
 function drawAptRg() {
   const R = aptRegions(), esc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nm = (n) => n.replace(/^(서울|경기|인천) /, '');
-  if (!aptRgEdit) { $('#aptRg').innerHTML = `<span class="muted">⭐ 관심 지역: </span>${R.list.length ? R.list.map(n => esc(nm(n))).join(' · ') : '<span class="muted">없음</span>'}<span class="muted"> ${R.own ? '(직접 고름)' : '(관심 단지 기준)'}</span> <button type="button" class="linkb" data-a="edit">바꾸기</button>`; return; }
+  if (!aptRgEdit) { $('#aptRg').innerHTML = `<span style="display:flex;gap:8px;align-items:baseline"><span class="ln" style="flex:0 1 auto">⭐ ${R.list.length ? R.list.map(n => esc(nm(n).replace(/^.+시 /, ''))).join(' · ') : '<span class="muted">관심 지역 없음</span>'}</span><button type="button" class="linkb" data-a="edit" style="flex:none">바꾸기</button></span>`; return; }
   $('#aptRg').innerHTML = `<div style="display:grid;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:4px 0">
     <div class="row" style="gap:6px">${R.list.map(n => `<button type="button" class="chipb" aria-pressed="true" data-rm="${esc(n)}">${esc(nm(n))} ×</button>`).join('') || '<span class="muted">고른 지역 없음</span>'}</div>
     <div class="row" style="gap:6px;flex-wrap:nowrap"><select id="aptRgSel" class="icon-btn" aria-label="지역 더하기" style="min-width:0;flex:1;font-size:13px"><option value="">지역 더하기…</option>${RG_ALL.filter(n => !R.list.includes(n)).map(n => `<option value="${esc(n)}">${esc(n)}${n.split(' ').length === 2 && RG_ALL.some(x => x.startsWith(n + ' ')) ? ' 전체' : ''}</option>`).join('')}</select>
@@ -2258,8 +2269,8 @@ function drawApt() {
     return { pa, ob, p, alt, sched, next, dday: next ? dd(next) : '', cmp: aptCmp(r, pa, p), url: r.u && /^https:\/\/(www\.)?applyhome\.co\.kr\//.test(r.u) ? esc(r.u) : '' }; };
   APTX.line = line;
   const row = (r) => { const { pa, ob, p, alt, sched, next, dday, cmp, url } = line(r);
-    const nm = url ? `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(r.nm)} ↗</a>` : esc(r.nm);
-    return `<div style="padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:4px">
+    const nm = url ? `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:inherit;display:flex;gap:4px"><span class="ln">${esc(r.nm)}</span>↗</a>` : `<span class="ln">${esc(r.nm)}</span>`;
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:4px">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px;min-width:0">${nm}</b><b class="num" style="white-space:nowrap">${p ? eok(p) : `<span class="muted" style="font-weight:500;font-size:12px">${alt ? ob + '형 ' + eok(alt) : pa + '형 없음'}</span>`}</b></div>
       <div class="muted" style="font-size:12px;display:flex;justify-content:space-between;gap:8px"><span>${esc(r.g)}${r.t ? ' · ' + esc(r.t) : ''}${r.hh ? ' · ' + Number(r.hh).toLocaleString() + '세대' : ''}</span>${p ? bfit(p) : ''}</div>
       <div class="row" style="gap:4px">${cmp}${r.lf > 0 ? `<span class="pill acc">생애최초 특공 ${r.lf}세대</span>` : r.lf === 0 ? '<span class="pill none">생애최초 특공 없음</span>' : ''}${r.star ? '<span class="pill warn">⭐ 관심 지역</span>' : ''}</div>
@@ -2316,7 +2327,7 @@ function drawWait() {
   if (!rows.length) { $('#waitTab').innerHTML = '<p class="muted">관심 단지(♡)의 1년 변화가 있어야 계산해요.</p>'; return; }
   // 2026-12-08 360px 넘침: 5칸 → 4칸. '1년 변화'는 단지 이름 아래 둘째 줄, 이름은 줄바꿈 허용
   const head = `<tr><th>단지 · 1년</th><th>지금</th><th class="nw">${m}개월 뒤</th><th>차이</th></tr>`;
-  const tr = (x) => `<tr><td style="white-space:normal">${x.nm}<br><span class="${x.ch > 0 ? 'up' : 'dn'}" style="font-size:var(--fs-note)">${sgn(x.ch, 1)}</span></td><td>${eok(x.ref)}</td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
+  const tr = (x) => `<tr><td><span class="ln" style="max-width:min(118px, 32vw)">${x.nm}</span><span class="${x.ch > 0 ? 'up' : 'dn'}" style="font-size:var(--fs-note)">${sgn(x.ch, 1)}</span></td><td>${eok(x.ref)}</td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
   $('#waitTab').innerHTML = `<table class="per">${head}${rows.slice(0, 5).map(tr).join('')}</table>`
     + (rows.length > 5 ? `<details class="more-f" style="margin-top:4px"><summary>나머지 ${rows.length - 5}곳</summary><table class="per">${head}${rows.slice(5).map(tr).join('')}</table></details>` : '');
   $('#waitSrc').innerHTML = `<b>가정이에요</b> · 지난 1년 흐름이 ${m}개월 더 가면`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
@@ -2409,19 +2420,19 @@ function factsHtml(seq) {
   // ③ 규제(2026-11-17 사용자: 첫 매수 실거주 의무): 토허구역(collector/policy.py toh_now) + 규제지역(reg_now, LTV 40%)
   { const tz = (D.v2_toh || {})[rc], inToh = tz && (!tz[0] || tz[0].includes(inf[2])), reg = (D.reg_now || []).includes(rc);
     if (inToh || reg) out.push(row('규제', `${inToh ? '<span class="pill bad">토허구역</span> ' : ''}${reg ? '<span class="pill warn">규제지역</span>' : ''}`,
-      [inToh ? '구청 허가 + 실거주(갭투자 안 됨)' : '', reg ? 'LTV 40%' : ''].filter(Boolean).join(' · '))); }
+      [inToh ? '허가 + 실거주(갭투자 안 됨)' : '', reg ? 'LTV 40%' : ''].filter(Boolean).join('<span class="sp"> · </span>'))); }
   if (inf[5] && inf[6] != null) out.push(row('가까운 역', `<b>${inf[5]}역 ${inf[6].toLocaleString()}m</b> <span class="pill ${inf[6] <= 700 ? 'good' : 'none'}">${inf[6] <= 700 ? '역세권' : '700m 밖'}</span>`, '직선거리 · 역세권 = 평지 700m'));   // 📖 p.220~228 (2026-11-10 사용자: 화면에서 쪽수는 빼되 원칙은 그대로)
   const wk = [['강남', inf[9]], ['여의도', inf[8]], ['사대문', inf[7]]].filter(x => x[1] != null);
   if (wk.length) { const mn = Math.min(...wk.map(x => x[1]));
-    out.push(row('업무지구까지', wk.map(([n, m]) => m === mn ? `<b>${n} ${m}분</b>` : `${n} ${m}분`).join(' · '))); }
+    out.push(row('업무지구까지', wk.map(([n, m], i) => (i === 2 ? '<span class="sp s"> · </span>' : i ? ' · ' : '') + (m === mn ? `<b>${n} ${m}분</b>` : `${n} ${m}분`)).join(''))); }
   out.push(...shuttleRows(seq, () => { if (dSeq === seq) drawDaily(); }, row));   // 회사 셔틀(비밀 문구 화면만)
   // 한강(2026-11-15 사용자: 직선거리 말고 '한강뷰 단지'인지) = B 손 관리(collector/hanview.py) 우선, 없으면 A 지도 추정(collector/hanbank.py:
   // OSM 한강 물가까지 직선 + 단지와 물가 사이에 다른 아파트 단지가 없는지). 단지 중심 한 점이라 동·층·향 차이는 못 봄 → '추정'. 2km 넘으면 줄 없음
   const HV = (D.v2_hanview || {})[seq], hb = inf[21], hf = inf[22], hk = inf[23], km = (m) => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m / 10) * 10 + 'm';
   if (HV) out.push(row('한강', `<b>한강뷰 ${HV[0]}</b>${HV[1] ? ' · ' + HV[1] : ''}${hb != null ? ` · 물가까지 ${km(hb)}` : ''}`,
     `${HV[3] ? `<a href="${HV[3]}" target="_blank" rel="noopener">${HV[2]}</a>` : HV[2]} · ${dt(HV[4])} 확인 · 동·층·향마다 다름`));
-  else if (hb != null && hf) out.push(row('한강', `<b>물가까지 ${km(hb)} · 앞을 가리는 아파트 없음</b> <span class="pill acc">한강뷰 가능 · 추정</span>`,
-    '직선거리 · 사이에 다른 단지 없음 · 동·층마다 다름'));
+  else if (hb != null && hf) out.push(row('한강', `<b>물가까지 ${km(hb)}<span class="sp"> · </span>앞을 가리는 아파트 없음</b> <span class="pill acc">한강뷰 가능 · 추정</span>`,
+    '직선거리 · 사이에 다른 단지 없음<span class="sp"> · </span>동·층마다 다름'));
   else if (hb != null && hk) out.push(row('한강', `물가까지 <b>${km(hb)}</b> · 앞에 ${hk} 단지`, '직선거리 · 한강뷰는 일부 고층만'));
   else if (hb != null) out.push(row('한강', `물가까지 <b>${km(hb)}</b>`, '직선거리'));
   if (la) {   /* 기존 역(STBY) + 새 역(가칭, 기사 지명으로 잡은 근사 좌표). 새 역 좌표가 아예 없는 사업은 같은 시군구면 '위치 미확인'으로 따로 */
@@ -2437,29 +2448,29 @@ function factsHtml(seq) {
   }
   // 세대당 주차(2026-12-12 사용자, 리치고 '오를 이유'의 주차 참고): K-apt 지상+지하 주차 면수 ÷ 세대수. 점수 없이 시군구 중간과 나란히만
   const pk = inf[24], pkr = (D.v2_park_rg || {})[rc];
-  if (pk != null && pk > 0) out.push(row('주차', `세대당 <b>${pk.toFixed(2)}대</b>${pkr ? ` <span class="pill ${pk >= pkr ? 'good' : 'none'}">시군구 중간 ${pkr.toFixed(2)}대</span>` : ''}`, 'K-apt 주차 면수(지상+지하) ÷ 세대수'));
+  if (pk != null && pk > 0) out.push(row('주차', `세대당 <b>${pk.toFixed(2)}대</b>${pkr ? ` <span class="pill ${pk >= pkr ? 'good' : 'none'}">시군구 중간 ${pkr.toFixed(2)}대</span>` : ''}`, '주차 면수(지상+지하) ÷ 세대수'));
   const e = (POI.elem || [])[(D.v2_elemz || {})[seq]];
-  if (e && la) out.push(row('배정 초등학교', `<b>${sname(e[0])} ${Math.round(distM(la, lo, e[1], e[2])).toLocaleString()}m</b>${e[3] ? ` · 학생 ${e[3].toLocaleString()}명` : ''}`,
+  if (e && la) out.push(row('배정 초등학교', `<b>${sname(e[0])} ${Math.round(distM(la, lo, e[1], e[2])).toLocaleString()}m</b>${e[3] ? `<span class="sp s"> · </span>학생 ${e[3].toLocaleString()}명` : ''}`,
     e[3] ? `1년 전입 ${e[4]} · 전출 ${e[5]}` : ''));   // 학교알리미. 학령인구가 줄면 최상위 학군만 견고 📖 p.89~95
   const m = (POI.mid || [])[(D.v2_midz || {})[seq]];
-  if (m && la) out.push(row('가까운 중학교', `<b>${sname(m[0])} ${Math.round(distM(la, lo, m[1], m[2])).toLocaleString()}m</b>${m[3] ? ` · 학생 ${m[3].toLocaleString()}명` : ''}`,
+  if (m && la) out.push(row('가까운 중학교', `<b>${sname(m[0])} ${Math.round(distM(la, lo, m[1], m[2])).toLocaleString()}m</b>${m[3] ? `<span class="sp s"> · </span>학생 ${m[3].toLocaleString()}명` : ''}`,
     m[3] ? `1년 전입 ${m[4]} · 전출 ${m[5]}` : ''));   // 학교군 안 추첨 배정이라 '가까운'
   // 학원가(H3, 2026-11-10 사용자 요청): 같은 법정동 입시·보습 학원+교습소 수와 수도권 동 순위(extract v2_acad). 학군지 판정은 안 함(학원 수만으로는 못 봄 📖 p.89~95)
   const AC = D.v2_acad || {}, ac = (AC.d || {})[`${rc}|${inf[2] || (main(seq) || {}).umd}`];
   if (ac) out.push(row('학원가', `입시·보습 <b>${ac[0].toLocaleString()}곳</b> · <span class="nw">수도권 ${ac[1].toLocaleString()}위</span>`));   // 976개 동 중
   // 공원(2026-11-11 사용자 요청, jobs/infra.py park): 가장 가까운 근린공원 이상(어린이·소공원 뺌), 직선 2km 🔧 안. 전국도시공원정보표준데이터
-  if (inf[17] && inf[20] != null) out.push(row('공원', `<b>${inf[17]} ${inf[20].toLocaleString()}m</b>${inf[18] ? ` · ${inf[18]}` : ''}${inf[19] ? ` ${inf[19] >= 10000 ? (inf[19] / 10000).toFixed(1) + '만' : inf[19].toLocaleString()}㎡` : ''}`));
+  if (inf[17] && inf[20] != null) out.push(row('공원', `<b>${inf[17]} ${inf[20].toLocaleString()}m</b>${inf[18] ? `<span class="sp"> · </span>${inf[18]}` : ''}${inf[19] ? ` ${inf[19] >= 10000 ? (inf[19] / 10000).toFixed(1) + '만' : inf[19].toLocaleString()}㎡` : ''}`));
   const z = (D.v2_lz || {})[seq], me = cxName(seq).replace(/\s/g, ''), ip = ((z && (D.v2_ipz || {})[z]) || []).filter(x => x[0].replace(/\s/g, '') !== me);
-  out.push(row('6개월 입주', ip.length ? `<b>${ip.reduce((a, x) => a + x[1], 0).toLocaleString()}세대</b> · ${ip.slice(0, 2).map(x => x[0]).join(', ')}${ip.length > 2 ? ` 외 ${ip.length - 2}곳` : ''}` : '<span class="muted">없음</span>'));   // 같은 생활권 입주 예정. 입주장엔 전세가 눌림 📖 p.153~154, 6개월 🔧
+  out.push(row('6개월 입주', ip.length ? `<b>${ip.reduce((a, x) => a + x[1], 0).toLocaleString()}세대</b><span class="sp"> · </span>${ip.slice(0, 2).map(x => `<span class="lp">${x[0]}</span>`).join('<span class="sp">, </span>')}${ip.length > 2 ? ` 외 ${ip.length - 2}곳` : ''}` : '<span class="muted">없음</span>'));   // 같은 생활권 입주 예정. 입주장엔 전세가 눌림 📖 p.153~154, 6개월 🔧
   // 주변 이주(S7 📺 2026-12-20, 2026-12-26 시안): 직선 3km 🔧 안 재건축·재개발의 기존 세대. 이주 중(최근 1년 시작) + 곧(관리처분 인가 2년 안)
   const mvn = la && D['v2_mv'] ? D['v2_mv'].out.filter(x => x[3] < 2 && x[5] && distM(la, lo, x[5], x[6]) <= 3000).sort((a, b) => b[2] - a[2]) : [];
-  if (la && D['v2_mv']) out.push(row('주변 이주', mvn.length ? `<b>${mvn.reduce((a, x) => a + x[2], 0).toLocaleString()}세대</b> · ${mvn.slice(0, 2).map(x => `${x[1]}(${x[3] ? '곧' : '이주 중'})`).join(', ')}${mvn.length > 2 ? ` 외 ${mvn.length - 2}곳` : ''}` : '<span class="muted">없음</span>', mvn.length ? '3km 안 재건축·재개발' : ''));
+  if (la && D['v2_mv']) out.push(row('주변 이주', mvn.length ? `<b>${mvn.reduce((a, x) => a + x[2], 0).toLocaleString()}세대</b><span class="sp"> · </span>${mvn.slice(0, 2).map(x => `<span class="lp">${x[1]}(${x[3] ? '곧' : '이주 중'})</span>`).join('<span class="sp">, </span>')}${mvn.length > 2 ? ` 외 ${mvn.length - 2}곳` : ''}` : '<span class="muted">없음</span>', mvn.length ? '3km 안 재건축·재개발' : ''));
   // 같은 시군구 신도시·신규택지(D7 추가 공급 토지 📖 p.218~219). 공급 효과는 입주 때(📖 p.54~56)라 입주·착공 목표를 같이
   const NTS = { '입주': 'acc', '착공': 'good', '지구지정': 'warn', '발표': 'none' }, nt = (D.v2_newtown || []).filter(t => t[1].includes(rc));
   // 일정은 청약홈 입주자모집공고 입주 예정 월(v2_newtown_ps, 2026-11-10 교차 확인: 기사 일정이 틀린 곳이 있음). 공고가 없으면 기사 일정
   const NPS = D.v2_newtown_ps || {}, ym = (v) => v.slice(0, 4) + '.' + v.slice(4);
-  const ntWhen = (t) => { const q = NPS[t[0]]; return q ? `첫 입주 <b>${ym(q[0])}</b>${q[1] !== q[0] ? `~${ym(q[1])}` : ''} · 분양 공고 ${q[2]}건 ${q[3].toLocaleString()}세대` : t[4]; };
-  if (rc) out.push(row('신도시·택지', nt.length ? nt.map(t => `<span class="pill ${NTS[t[3]] || 'none'}">${t[3]}</span> ${t[0]} <b>${t[2]}호</b> <span class="muted" style="font-size:var(--fs-note)">${t[6] ? t[6] + ' 발표' : ''}</span><br><span class="muted" style="font-size:var(--fs-note)">${t[5]} · ${ntWhen(t)}</span>`).join('<br>') : `<span class="muted">${rn(rc).split(' ').pop()}에 없음</span>`));   // 같은 시군구(지구 좌표 없음). 입주 = 청약홈 공고, 공고 전이면 기사 일정
+  const ntWhen = (t) => { const q = NPS[t[0]]; return q ? `첫 입주 <b>${ym(q[0])}</b>${q[1] !== q[0] ? `~${ym(q[1])}` : ''}<span class="sp"> · </span>분양 공고 ${q[2]}건 ${q[3].toLocaleString()}세대` : `<span class="lp">${t[4].split(', ').join('</span><span class="sp">, </span><span class="lp">')}</span>`; };
+  if (rc) out.push(row('신도시·택지', nt.length ? nt.map(t => `<span class="pill ${NTS[t[3]] || 'none'}">${t[3]}</span> ${t[0]} <b>${t[2]}호</b> <span class="muted" style="font-size:var(--fs-note)">${t[6] ? `<span class="nw">${t[6]} 발표</span>` : ''}</span><br><span class="muted" style="font-size:var(--fs-note)">${t[5]}<span class="sp"> · </span>${ntWhen(t)}</span>`).join('<br>') : `<span class="muted">${rn(rc).split(' ').pop()}에 없음</span>`));   // 같은 시군구(지구 좌표 없음). 입주 = 청약홈 공고, 공고 전이면 기사 일정
   const by = inf[15], hh = inf[16];
   // V8(송희구, 부읽남TV 26-11-06 42:56): 최소 250세대. 작으면 나홀로 느낌, 교통 좋은 곳에 소형 단지가 몰려 있으면 괜찮음 → 판정 없이 주의 딱지만
   if (by || hh) out.push(row('단지', `<b>${hh ? hh.toLocaleString() + '세대' : ''}${hh && by ? ' · ' : ''}${by ? YEAR - by + '년차' : ''}</b>${hh && hh < 250 ? ' <span class="pill warn">250세대 미만</span>' : ''}`,
@@ -2523,18 +2534,20 @@ function devParts(seq) {
   // 역 좌표가 있으면 반경 1.5km 안만. 새 역 좌표가 없는 사업(위례신사선 등)은 같은 시군구여도 거리를 몰라 따로 흐리게
   const far = near.filter(x => !x.best && x.inReg).map(x => x.p), nearAll = near;
   near = near.filter(x => x.best && x.best[1] <= 1500).sort((a, b) => a.best[1] - b.best[1]);
+  // 2026-12-27 '한 줄': 노선 이름 / 구간 / 역·단계 / 목표를 줄마다 하나씩(긴 글은 …)
+  const nmOf = (p) => { const i = p.name.indexOf('('); return i < 0 ? [p.name, ''] : [p.name.slice(0, i), p.name.slice(i + 1).replace(/\)$/, '')]; }, wd = (x) => [...x].reduce((s, c) => s + (c > '\u1100' ? 2 : 1), 0), pack = (a) => a.reduce((o, x) => { const l = o[o.length - 1]; if (l && wd(l) + wd(x) <= 33) o[o.length - 1] = l + ' · ' + x; else o.push(x); return o; }, []), lns = (a) => a.filter(Boolean).map(x => `<span class="ln">${x}</span>`).join('');
+  const pj = (p, head) => { const [n, sec] = nmOf(p), g = (p.outlook || '').split(' · ').filter(Boolean); return `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span class="ln"><b>${n}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
+      <span class="o" style="min-width:0">${lns([sec, head + (p.status_date ? ` · ${dt(p.status_date)}` : ''), ...pack(g)])}</span></div>`; };
   const zones = (D.v2_redev || []).filter(z => z.rc === rc);
   const sameDong = zones.filter(z => z.umd === umd), byStage = {};
   zones.forEach(z => { byStage[z.stage] = (byStage[z.stage] || 0) + 1; });
-  const list = (near.length ? near.map(({ p, best }) => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
-      <span class="o">${best[0]}역${best[2] ? '(가칭)' : ''} ${Math.round(best[1]).toLocaleString()}m · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('') : '<p class="muted">반경 1.5km 안에 역이 생기거나 지나는 철도 사업이 없습니다.</p>')
+  const list = (near.length ? near.map(({ p, best }) => pj(p, `${best[0]}역${best[2] ? '(가칭)' : ''} ${Math.round(best[1]).toLocaleString()}m`)).join('') : '<p class="muted">반경 1.5km 안에 역이 생기거나 지나는 철도 사업이 없습니다.</p>')
     // 같은 시군구인데 새 역 좌표가 없는 사업도 단계·전망을 같이(2026-11-10 사용자: 사실표엔 '확정'이 있는데 여기는 왜 없나)
-    + far.map(p => `<div class="proj"><span class="pill ${PST[p.status] || 'none'}">${p.status}</span><span><b>${p.name}</b>${p.cbd ? ` → ${p.cbd.replace(/,/g, '·')}` : ''}</span>
-      <span class="o">새 역 위치 미확인 · ${p.status_date ? dt(p.status_date) + ' · ' : ''}${p.outlook || ''}</span></div>`).join('');
+    + far.map(p => pj(p, '새 역 위치 미확인')).join('');
   const redev = `<p style="font-weight:700;font-size:13px;margin-top:10px">주변 정비사업 <span class="muted" style="font-weight:400">${rn(rc)} ${zones.length}곳</span></p>`
     + (zones.length ? `<div class="row">${Object.entries(byStage).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill none">${k} ${n}</span>`).join('')}</div>` : '')
-    + (sameDong.length ? sameDong.slice(0, 6).map(z => `<div class="proj"><span class="pill ${z.stage_no >= 3 ? 'acc' : 'warn'}">${z.stage}</span><span>${z.zone_nm} <span class="muted">${z.biz_type || ''}</span></span><span class="o">${redevNote(z)}</span></div>`).join('')
-        + '<p class="src">입주까지 = 서울 정비구역 단계별 중앙값 합 · 가장 큰 위험은 시간</p>'   /* 다음 단계까지 간 구역만이라 실제는 더 길 수 있음, 착공 뒤 3년 가정. 재개발은 조합설립 뒤가 매수 시점 */
+    + (sameDong.length ? sameDong.slice(0, 6).map(z => `<div class="proj"><span class="pill ${z.stage_no >= 3 ? 'acc' : 'warn'}">${z.stage}</span><span>${z.zone_nm} <span class="muted">${z.biz_type || ''}</span></span><span class="o" style="min-width:0">${lns(redevNote(z).split(' · '))}</span></div>`).join('')
+        + '<p class="src">입주까지 = 서울 단계별 중앙값 합<br>가장 큰 위험은 시간</p>'   /* 다음 단계까지 간 구역만이라 실제는 더 길 수 있음, 착공 뒤 3년 가정. 재개발은 조합설립 뒤가 매수 시점 */
       : `<p class="muted">${umd || '같은 동'}에는 진행 중인 정비구역이 없습니다.</p>`);
   return { time: devTime(inf, nearAll), list, n: near.length + far.length, redev, zone: { nm: rn(rc), n: zones.length, st: Object.entries(byStage).sort((a, b) => b[1] - a[1]), same: sameDong, umd } };
 }
@@ -2841,7 +2854,7 @@ function soakRow(seq) {   // 상세 '호가 매물' 한 줄. 관심 단지면 �
   const x = soak(seq); if (!x) return '';
   const R = soakAll().filter(y => y.m != null), k = R.findIndex(y => y.seq === seq) + 1;
   return `<div class="fact" style="margin:6px 0 8px"><span class="k">소진 기간</span><span class="v">${x.m == null ? '<b>거래 적음</b>' : `<b>${x.m < 1 ? '' : '약 '}${soakM(x.m)}</b>${k && R.length > 1 ? ` · <span class="nw">관심 ${R.length}곳 중 ${k}위</span>` : ''}`}</span>`
-    + `<span class="o"><span class="nw">매물 ${x.n}개 ÷ 한 달 거래 ${(x.t / 12).toFixed(1)}건</span>${x.old == null ? '' : ` · <span class="nw">한 달 전 매물 ${x.old}개</span>`}</span></div>`;
+    + `<span class="o"><span class="nw">매물 ${x.n}개 ÷ 한 달 거래 ${(x.t / 12).toFixed(1)}건</span>${x.old == null ? '' : `<span class="sp"> · </span><span class="nw">한 달 전 매물 ${x.old}개</span>`}</span></div>`;
 }
 function drawSoak() {
   const R = soakAll(), M = R.filter(x => x.m != null), F = R.filter(x => x.m == null); $('#wSoakCard').hidden = M.length < 2; if (M.length < 2) return;
@@ -2850,7 +2863,7 @@ function drawSoak() {
   const late = (x) => (new Date(last) - new Date(x.L)) / 864e5 >= 5 ? ` · ${x.L.slice(5).replace('-', '.')}` : '';   // 다른 단지보다 5일 넘게 오래된 저장이면 저장일
   const tr = (x) => `<div class="soak"><span class="n"><b>${nm(x.seq)}</b><span class="muted">매물 ${x.n} · 1년 ${x.t}건${late(x)}</span></span><span class="tk"><i style="width:${(x.m / mx * 100).toFixed(1)}%"></i></span><b class="m">${soakM(x.m)}</b></div>`;
   $('#wSoakAg').textContent = [...new Set(R.map(x => x.ag))].sort((a, b) => a - b).join('·') + '㎡';
-  const more = M.slice(5).map(tr).join('') + (F.length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">거래 적음(1년 ${SOAK_MIN}건 미만): ${F.map(x => nm(x.seq)).join(', ')}</p>` : '');
+  const more = M.slice(5).map(tr).join('') + (F.length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">거래 적음(1년 ${SOAK_MIN}건 미만)${F.map(x => `<span class="ln">${nm(x.seq)}</span>`).join('')}</p>` : '');
   $('#wSoak').innerHTML = M.slice(0, 5).map(tr).join('') + (more ? `<details class="more-f"><summary>${[M.length > 5 ? `나머지 ${M.length - 5}곳` : '', F.length ? `거래 적음 ${F.length}곳` : ''].filter(Boolean).join(' · ')}</summary>${more}</details>` : '');
   $('#wSoakSrc').textContent = `매물 수 ÷ 한 달 평균 거래(1년) · 중간 ${Math.round(mid)}개월 🔧`;
 }
@@ -2951,8 +2964,8 @@ $('#wSort').addEventListener('change', (e) => { wSort = e.target.value; store.se
     $('#rdKpis').innerHTML = `
       <div class="kpi"><span class="k">지금 들어갈 현금</span><span class="v">${man(cash)}</span><span class="d">취득세 ${man(tax)} 포함</span></div>
       <div class="kpi"><span class="k">입주 때 더 낼 돈</span><span class="v">${man(add)}</span><span class="d">합계 ${man(total)}</span></div>
-      <div class="kpi"><span class="k">기다리는 시간</span><span class="v">${L ? '약 ' + L.med.toFixed(0) + '년' : '–'}</span><span class="d">${L ? `짧으면 ${L.lo.toFixed(0)}년, 길면 ${L.hi.toFixed(0)}년` : ''}</span></div>
-      <div class="kpi"><span class="k">입주 뒤 남는 몫</span><span class="v ${gain >= 0 ? 'up' : 'dn'}">${man(gain)}</span><span class="d">새 시세 − 매수가 − 분담금 − 취득세${L ? ` · 해마다 ${man(gain / L.med)}` : ''}</span></div>`;
+      <div class="kpi"><span class="k">기다리는 시간</span><span class="v">${L ? '약 ' + L.med.toFixed(0) + '년' : '–'}</span><span class="d">${L ? `${L.lo.toFixed(0)}~${L.hi.toFixed(0)}년 사이` : ''}</span></div>
+      <div class="kpi"><span class="k">입주 뒤 남는 몫</span><span class="v ${gain >= 0 ? 'up' : 'dn'}">${man(gain)}</span><span class="d">새 시세 − 낸 돈${L ? `<br>해마다 ${man(gain / L.med)}` : ''}</span></div>`;
   }
   $('#rdForm').addEventListener('input', draw); draw();
 })();
@@ -3025,8 +3038,8 @@ function drawJq(seq) {
   const qn = (q) => `'${q.slice(2, 4)}.${q.slice(5)}분기`, g0 = ss[f] - js[f], gN = ss[l] - js[l];
   $('#dJqSub').textContent = `${AREA}㎡ · 갭 ${eok(gN)} · 전세가율 ${Math.round(rN)}%`;
   $('#dJq').innerHTML = `<p style="margin:4px 0 6px;font-size:14px">갭(매매 − 전세) <b>${eok(gN)}</b> <span class="muted">· ${qn(qs[f])} ${eok(g0)}</span></p>${svg}
-    <p style="margin:10px 0 2px;font-size:14px">전세가율 <b>${Math.round(rN)}%</b> <span class="muted">· 정상 ${bN[0]}~${bN[1]}% · ${qn(qs[f])} ${Math.round(r0)}%</span></p>${svg2}
-    <p class="src">매매 = 중개·1층 제외 · 전세 = 새 계약(없는 분기는 갱신 포함) · 회색 = 갭 · 초록 = 그 분기 매매가의 정상 전세가율(📖 p.148~152)</p>`;
+    <p style="margin:10px 0 2px;font-size:14px">전세가율 <b>${Math.round(rN)}%</b> <span class="muted">· 정상 ${bN[0]}~${bN[1]}%<span class="sp s"> · </span>${qn(qs[f])} ${Math.round(r0)}%</span></p>${svg2}
+    <p class="src">매매 = 중개(1층 제외) · 전세 = 새 계약<br>새 계약 없는 분기는 갱신도 넣음<br>회색 = 갭 · 초록 = 정상 전세가율</p>`;
 }
 function drawDaily() {
   const seqs = [...watch].filter(s => CXS[s] || main(s) || SR[s]);
@@ -3048,8 +3061,8 @@ function drawDaily() {
   // 임시 기준 시세(2026-11-21 사용자 ②, 🔧 출처 없는 우리 규칙 — 백테스트 전): 기준 시세 없는 단지의 같은 평형(±1㎡) 1년 거래
   // 최근 5건(매매·분양권·입주권, 직거래 뺌) 중앙값, 3건 미만이면 없음. 입주권은 추가분담금이 빠져 낮게 나올 수 있어 섞이면 표시
   const tmp = lite ? tmpRef(seq) : null;   // 위 고르기 상자·관심 목록과 같은 함수
-  $('#dHead').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:17px">${cxName(seq)} ${lite ? '<span class="pill none">기준 시세 없음</span>' : agTag(seq)}</b><button type="button" class="icon-btn" id="dOpen">단지 정보 →</button></div><div class="row" id="dSub" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:var(--fs-note);min-width:0">${D.asof.slice(5).replace('-', '.')} 아침 갱신${lite && sx ? ` · ${rn(sx.rc)} ${sx.umd || ''}${sx.pre ? ' · ' + preNote(sx) : sx.by ? ' · ' + sx.by + '년' : ''}${sx.hh ? ' · ' + Number(sx.hh).toLocaleString() + '세대' : ''}` : ''}</span></div>
-    <div class="kpis"><div class="kpi"><span class="k">${tmp ? mainAg + '㎡ 임시 기준 <span class="pill warn" style="font-size:11px;padding:0 6px">🔧 임시</span>' : lite ? '최근 거래가' : r && r.est ? mainAg + '㎡ 추정 시세 <span class="pill warn" style="font-size:11px;padding:0 6px">추정</span>' : r && r.ask ? mainAg + '㎡ 호가 중간' : mainAg + '㎡ 기준 시세'}</span><span class="v">${tmp ? eok(tmp.v) : lite ? eok(lp && lp.p) : eok(ref)}</span>${!lite && !c && r && r.ask ? `<span class="d">실거래 없음 · 호가 ${r.ask}개 (${r.askD.slice(5).replace('-', '.')})</span>` : ''}${!lite && !c && r && r.est ? `<span class="d">${r.est > 1 ? r.est + '㎡ 시세로 환산' : '다른 평형으로 환산'}</span>` : ''}${!lite && refInfo(seq) ? (() => { const q = refInfo(seq); return `<span class="d">${q.days}일${q.n ? ` ${q.n}건` : ''}${q.n ? ` · <span class="nw">${eok(q.lo).replace('억', '')}~${eok(q.hi)}</span>` : ' 중앙값'} ${confPill(q)}</span>`; })() : ''}${tmp ? `<span class="d">최근 ${tmp.n}건 중앙값${tmp.ip ? ' · 입주권 포함' : tmp.bun ? ' · 분양권 포함' : ''}</span>` : lite && lp ? `<span class="d">${lp.k} · ${lp.d.slice(0, 2)}.${lp.d.slice(2, 4)}.${lp.d.slice(4)} · ${lp.ag}㎡</span>` : ''}</div><div class="kpi"><span class="k">최근 ${lite ? '1년' : '90일'} 거래</span><span class="v">${deals.length}건</span><span class="d">${mainAg}㎡ ${same.length}건${(RG[seq] || []).length ? ' · <span class="nw">분양권·입주권 포함</span>' : ''}${TODAY_NEW.has(seq) ? ' · 오늘 새로 등록' : ''}</span></div></div>
+  $('#dHead').innerHTML = `<div class="row" style="justify-content:space-between"><b style="font-size:17px">${cxName(seq)} ${lite ? '<span class="pill none">기준 시세 없음</span>' : agTag(seq)}</b><button type="button" class="icon-btn" id="dOpen">단지 정보 →</button></div><div class="row" id="dSub" style="justify-content:space-between;flex-wrap:nowrap"><span class="muted" style="font-size:var(--fs-note);min-width:0">${D.asof.slice(5).replace('-', '.')}${lite && sx ? '' : ' 아침 갱신'}${lite && sx ? ` · ${sx.umd || rn(sx.rc)}${sx.pre ? ' · ' + preNote(sx) : sx.by ? '<span class="sp s"> · </span>' + sx.by + '년' : ''}${sx.hh ? ' · ' + Number(sx.hh).toLocaleString() + '세대' : ''}` : ''}</span></div>
+    <div class="kpis"><div class="kpi"><span class="k">${tmp ? mainAg + '㎡ 기준 <span class="pill warn" style="font-size:11px;padding:0 6px">🔧 임시</span>' : lite ? '최근 거래가' : r && r.est ? mainAg + '㎡ 시세 <span class="pill warn" style="font-size:11px;padding:0 6px">추정</span>' : r && r.ask ? mainAg + '㎡ 호가 중간' : mainAg + '㎡ 기준 시세'}</span><span class="v">${tmp ? eok(tmp.v) : lite ? eok(lp && lp.p) : eok(ref)}</span>${!lite && !c && r && r.ask ? `<span class="d">실거래 없음<br>호가 ${r.ask}개(${r.askD.slice(5).replace('-', '.')})</span>` : ''}${!lite && !c && r && r.est ? `<span class="d">${r.est > 1 ? r.est + '㎡ 시세로 환산' : '다른 평형으로 환산'}</span>` : ''}${!lite && refInfo(seq) ? (() => { const q = refInfo(seq); return `<span class="d">${q.days}일${q.n ? ` ${q.n}건` : ''}${q.n ? ` · <span class="nw">${eok(q.lo).replace('억', '')}~${eok(q.hi)}</span>` : ' 중앙값'} ${confPill(q)}</span>`; })() : ''}${tmp ? `<span class="d">최근 ${tmp.n}건 중앙값${tmp.ip ? '<br>입주권 포함' : tmp.bun ? '<br>분양권 포함' : ''}</span>` : lite && lp ? `<span class="d">${lp.k} · ${lp.d.slice(0, 2)}.${lp.d.slice(2, 4)}.${lp.d.slice(4)} · ${lp.ag}㎡</span>` : ''}</div><div class="kpi"><span class="k">최근 ${lite ? '1년' : '90일'} 거래</span><span class="v">${deals.length}건</span><span class="d">${mainAg}㎡ ${same.length}건${(RG[seq] || []).length ? ' · <span class="nw">분양권·입주권 포함</span>' : ''}${TODAY_NEW.has(seq) ? ' · 오늘 새로 등록' : ''}</span></div></div>
     ${lite ? '<p class="src" style="margin:0">거래 적거나 등기 전이라 기준 시세 없음</p>' : ''}<div class="dprice" id="dPriceWrap" hidden><h2>가격 판단 <small id="dPriceSub"></small></h2><div id="dPrice"></div></div><p class="dverdict" id="dVerdict" hidden></p>`;   // 2026-12-12 사용자: 가격 판단을 맨 위 카드로   // 입주권·분양권만 신고. 입주권 가격은 추가분담금이 빠져 실제 집값보다 낮게 보일 수 있음
   $('#dOpen').addEventListener('click', () => openCx(seq));
   xlinks(seq);
@@ -3266,13 +3279,13 @@ function askFloors(seq) {
 function drawAsks() {
   $('#askLadder').innerHTML = askLadder(dSeq);
   { const { ref0, L0, now, B, cz } = askFloors(dSeq);
-    const czHtml = cz && cz.n >= 2 ? `<div class="fact" style="margin:6px 0 8px"><span class="k">집중 호가</span><span class="v"><b>${cz.lo === cz.hi ? eok(cz.lo) : eok(cz.lo).replace('억', '') + '~' + eok(cz.hi)}</b> · 매물 ${cz.all}개 중 ${cz.n}개</span>`
-      + `<span class="o">매물이 가장 많이 몰린 가격(0.5억 폭 🔧) · 가장 싼 매물 ${eok(cz.min)}${ref0 ? ` · 기준 시세 ${eok(ref0)}` : ''}</span></div>` : '';
+    const czHtml = cz && cz.n >= 2 ? `<div class="fact" style="margin:6px 0 8px"><span class="k">집중 호가</span><span class="v"><b>${cz.lo === cz.hi ? eok(cz.lo) : eok(cz.lo).replace('억', '') + '~' + eok(cz.hi)}</b> · ${cz.all}개 중 ${cz.n}개</span>`
+      + `<span class="o">매물이 몰린 0.5억 폭 🔧<br>최저 ${eok(cz.min)}${ref0 ? ` · 시세 ${eok(ref0)}` : ''}</span></div>` : '';
     $('#askFloor').innerHTML = soakRow(dSeq) + czHtml + (now.length >= 4 && B.length >= 2 ? `<details class="more-f"><summary>층별 하단 (저·중·고) <span class="muted" style="font-weight:400;font-size:12px">· ${L0.slice(5).replace('-', '.')} 저장</span></summary>`
       + `<table class="per" style="width:100%"><tr><th style="text-align:left">층</th><th style="text-align:right">매물</th><th style="text-align:right">하단</th><th style="text-align:right">가운데</th><th style="text-align:right">기준 대비</th></tr>`
       + B.map(([b, ps, os]) => { const lo = askLow3(ps), ol = askLow3(os), g = ref0 ? (lo / ref0 - 1) * 100 : null;
         return `<tr><td><b>${b}층</b>${ol ? `<br><span class="muted" style="font-size:11px">3주 전 하단 ${eok(ol)}</span>` : ''}</td><td style="text-align:right">${ps.length}</td><td style="text-align:right"><b>${eok(lo)}</b></td><td style="text-align:right">${eok(askMid(ps))}</td><td style="text-align:right${g != null && g <= -5 ? ';color:var(--accent);font-weight:700' : ''}">${g == null ? '–' : sgn(g, 1)}</td></tr>`; }).join('') + '</table>'
-      + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 쪽 호가 3개 가운데 값 · 매물 적으면 흔들림 🔧</p></details>' : ''); }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
+      + '<p class="src" style="margin:4px 0 0">하단 = 그 층 싼 호가 3개의 가운데 값 🔧<br>매물이 적으면 흔들려요</p></details>' : ''); }   // 같은 집 한 번. 층 = 네이버 저·중·고, 숫자면 전체 층의 1/3씩
   { const no = Object.keys(NMAP).find(k => NMAP[k] === dSeq), nm = (cxName(dSeq) || '').replace(/\(.*\)$/, '');   // 2026-11-30 사용자: 흐름 칸 '열기'처럼 상세 탭에서도 네이버 매물 바로(번호를 알면 새 부동산 단지 화면, 모르면 검색)
     $('#askOpen').href = no ? finLandUrl(no) : `https://search.naver.com/search.naver?query=${encodeURIComponent(nm + ' 아파트')}`; }
   const { dates, ref, ag, snap, last, now, prevD, sale, jeon, mark, dn, up, fresh, gone } = askNow(dSeq);
@@ -3355,23 +3368,23 @@ function drawAsks() {
   const pn = prevD ? snap(prevD).filter(x => x.t === '매매').length : null, gm = gap(med(sale));
   $('#askSum').innerHTML = !now.length ? '' : `
     <div class="kpi"><span class="k">매매 매물</span><span class="v">${sale.length}개</span><span class="d">${pn == null ? '지난 기록 없음' : `${prevD.slice(5).replace('-', '.')} 대비 ${sale.length - pn >= 0 ? '+' : ''}${sale.length - pn}개`}${jeon.length ? `<br>전세 ${jeon.length}개` : ''}</span></div>
-    <div class="kpi"><span class="k"><span class="nw">중간 호가</span> <span class="pill ${cl(gm)}">${gm == null ? '–' : sgn(gm, 1)}</span></span><span class="v">${sale.length ? eok(med(sale)) : '–'}</span><span class="d">최저 ${sale.length ? eok(sale[0].p) : '–'} · ${ref ? '기준 ' + eok(ref) : ag + '㎡ 시세 없음'}</span></div>
+    <div class="kpi"><span class="k"><span class="nw">중간 호가</span> <span class="pill ${cl(gm)}">${gm == null ? '–' : sgn(gm, 1)}</span></span><span class="v">${sale.length ? eok(med(sale)) : '–'}</span><span class="d">최저 ${sale.length ? eok(sale[0].p) : '–'}<br>${ref ? '기준 ' + eok(ref) : ag + '㎡ 시세 없음'}</span></div>
 `;   // 2026-11-22: 전세 매물 칸은 매매 칸 아래 줄로(세 칸이면 휴대폰에서 한 칸만 남음)
   const where = (x) => `${x.dong ? x.dong + '동 ' : ''}${x.fl ? x.fl + (x.tot ? '/' + x.tot : '') + '층' : ''} ${x.dir || ''}`.trim();
   // 목록 안 표시(2026-11-11 사용자: '▼5,000만'처럼 같은 자리에 '신규'도). 2026-11-15 사용자: 청록 글씨만으론 안 보임 → 연한 배경 딱지
   const tagOf = (x) => { const m = mark.get(x); if (!m) return ''; return m[0] === 'new' ? ' <span style="font-size:var(--fs-note);font-weight:700;color:var(--accent);background:var(--accent-bg);border-radius:4px;padding:1px 5px;margin-left:2px">신규</span>' : ` <span class="${m[0] === 'dn' ? 'dn' : 'up'}" style="font-size:var(--fs-note);font-weight:700">${m[0] === 'dn' ? '▼' : '▲'}${man(Math.abs(m[1]))}</span>`; };
   const row = (x) => { const g = gap(x.p);
-    return `<div class="deal"><span class="muted">${x.dong ? x.dong + '동' : ''}</span><span>${x.fl ? x.fl + (x.tot ? '/' + x.tot : '') + '층' : ''} ${x.dir || ''}${tagOf(x)}${x.conf ? `<br><span class="muted" style="font-size:var(--fs-note)">${x.conf === '직접' ? '직접 기록' : '확인 ' + x.conf.slice(3)}</span>` : ''}</span><span class="p"><span class="pill ${cl(g)}">${g == null ? '–' : sgn(g, 1)}</span> ${eok(x.p)}</span></div>`; };
+    return `<div class="deal ask"><span class="muted nw">${x.dong ? x.dong + '동' : ''}</span><span class="nw">${x.fl ? x.fl + (x.tot ? '/' + x.tot : '') + '층' : ''} ${x.dir || ''}${tagOf(x)}${x.conf ? `<br><span class="muted" style="font-size:var(--fs-note)">${x.conf === '직접' ? '직접 기록' : '확인 ' + x.conf.slice(3)}</span>` : ''}</span><span class="p"><span class="pill ${cl(g)}">${g == null ? '–' : sgn(g, 1)}</span> ${eok(x.p)}</span></div>`; };
   const li = (t) => `<div style="font-size:var(--fs-note);padding:2px 0">${t}</div>`;
   // 2026-11-11 사용자 결정(B안): 접힌 한 줄 요약, 펼치면 내림만 한 줄씩, 신규·제외는 한 줄로 묶음. 이름 새→신규, 빠짐→제외
   const cnt = [dn.length && `<b class="dn">내림 ${dn.length}</b>`, fresh.length && `신규 ${fresh.length}`, gone.length && `제외 ${gone.length}`, up.length && `올림 ${up.length}`].filter(Boolean).join(' · ');
-  const brief = (xs) => xs.sort((a, b) => a.p - b.p).slice(0, 4).map(x => `${x.dong ? x.dong + '동 ' : ''}${eok(x.p)}`).join(', ') + (xs.length > 4 ? ` 외 ${xs.length - 4}` : '');
-  const diffHtml = !prevD || !cnt ? '' : `<details class="more-f" style="margin:6px 0 2px"><summary><span>지난 저장(${dt(prevD).slice(3)}) 대비: ${cnt}</span></summary>
+  const brief = (xs) => xs.sort((a, b) => a.p - b.p).slice(0, 3).map(x => `${x.dong ? x.dong + '동 ' : ''}${eok(x.p).replace(/억$/, '')}`).join(', ') + '억' + (xs.length > 3 ? ` 외 ${xs.length - 3}` : '');
+  const diffHtml = !prevD || !cnt ? '' : `<details class="more-f" style="margin:6px 0 2px"><summary><span>${dt(prevD).slice(3)}보다 ${cnt}</span></summary>
     ${dn.sort((a, b) => (a[0].p - a[1].p) - (b[0].p - b[1].p)).slice(0, 5).map(([x, o]) => li(`<span class="dn">▼</span> ${where(x)} ${eok(o.p)} → <b>${eok(x.p)}</b>`)).join('')}
     ${fresh.length ? li(`<span style="color:var(--accent);font-weight:700">신규</span> ${brief(fresh)}`) : ''}${gone.length ? li(`<span class="muted">제외 ${brief(gone)}</span>`) : ''}</details>`;
   $('#askList').innerHTML = sale.length ? diffHtml + sale.slice(0, 5).map(row).join('')
       + (sale.length > 5 ? `<details class="more-f"><summary>나머지 ${sale.length - 5}개 보기</summary>${sale.slice(5).map(row).join('')}</details>` : '')
-    : `<p class="muted">${ag}㎡ 매매 호가 기록이 없습니다. 네이버 부동산 단지 화면에서 '호가 저장' 버튼을 누른 뒤 아래 '붙여넣기'에 넣어 주세요.</p>`;
+    : `<p class="muted">${ag}㎡ 매매 호가 기록이 없어요<br>네이버 부동산 단지 화면에서 '호가 저장'<br>그다음 아래 '붙여넣기'에 넣어 주세요</p>`;
 }
 $('#dSpan').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.set('v2-dspan', b.dataset.v); drawDaily(); } });
 $('#askSpan').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { store.set('v2-askspan', b.dataset.v); drawAsks(); } });
@@ -3595,7 +3608,7 @@ function gapChart(st) {
   // 글씨는 선 위에 배경을 깔고 맨 나중에 그린다(선에 가리지 않게)
   s += pill(L + 4, Math.min(H - B - 6, y(lo) - 6), `하위 20% = ${eok(st.p20)} 이하`, 'var(--good)', 'start');
   s += pill(lx - 6, Math.max(14, ly - 10), `지금 ${eok(last[1])} · 하위 ${st.pct}%`, 'var(--ink)', 'end');
-  return s + `</svg><p class="muted">세로 = ${TA() === AREA ? `두 단지 ${AREA}㎡` : `목표 ${TA()}㎡ − 내 집 ${AREA}㎡`} 분기 중앙가 차이${TA() === AREA ? '(목표 − 내 집)' : ''}, 가로 = 분기('21 4Q = 2021년 4분기). 초록 칸까지 내려오면 격차가 좁혀진 때.</p>`;
+  return s + `</svg><p class="muted">선 = ${TA() === AREA ? `목표 − 내 집(${AREA}㎡` : `목표 ${TA()}㎡ − 내 집 ${AREA}㎡(`}${TA() === AREA ? ' ' : ''}분기 중앙가)<br>초록 칸 = 격차가 좁혀진 때</p>`;
 }
 /* 갈아타기 보강(2026-12-06 사용자 시안). 배수: 1.2배 미만 = 거래비용으로 상쇄(송희구 L4 📖 p.436~438), 1.5배 = 최소 기준 */
 const ratioPill = (r, bare) => { const n = bare ? '' : r.toFixed(2) + '배 · '; return !r ? '<span class="pill none">–</span>' : r < 1.2 ? `<span class="pill bad">${n}비용만 나감</span>` : r < 1.5 ? `<span class="pill warn">${n}1.5배 미만</span>` : `<span class="pill good">${bare ? '1.5배 이상' : r.toFixed(2) + '배'}</span>`; };
@@ -3663,7 +3676,7 @@ function drawMove() {
   const cmp = [['지역', rn(im[1]), rn(it[1])], ['지역 국면', rm.phase || '–', rt.phase || '–'], ['지역 1년 매매', sgn(yr(my), 1), sgn(yr(myTarget), 1)], ['급지', rm.grade ? rm.grade + '급지' : '–', rt.grade ? rt.grade + '급지' : '–'],
     ['역까지', im[6] != null ? im[6] + 'm' : '–', it[6] != null ? it[6] + 'm' : '–']].concat(liqRows(my, myTarget)).concat(WORK[cst.work] != null ? [[`${cst.work}까지`, (workMin(my) ?? '–') + '분', (workMin(myTarget) ?? '–') + '분']] : []);
   $('#moveMain').innerHTML = `<div class="row">${ratioPill(ratio)}${cross && ratio ? `<span class="pill none">㎡당 ${(ratio * AREA / TA()).toFixed(2)}배</span>` : ''}${st ? `<span class="pill ${st.pct <= 20 ? 'good' : 'none'}">격차 하위 ${st.pct}%</span>` : ''}${dist ? `<span class="pill none">${(dist / 1000).toFixed(1)}km</span>` : ''}</div>
-    <p style="font-size:14px">${st ? `지금 차이 <b>${eok(st.cur)}</b>은 지난 ${st.n}분기 중 <b>하위 ${st.pct}%</b> 위치입니다. ${st.pct <= 20 ? '<b>좁혀진 때</b>라 갈아타기 좋은 구간입니다.' : `${eok(st.p20)} 이하(하위 20%)로 좁혀지면 갈아타기 좋은 때입니다. 지금보다 ${eok(st.cur - st.p20)} 더 좁혀져야 합니다.`}` : (light(my) || light(myTarget) ? `${[my, myTarget].filter(light).map(cxName).join('·')}은(는) 기준 시세가 없어 최근 거래가(${[my, myTarget].filter(light).map(pxNote).join(', ')})로 배율만 계산했습니다. 겹치는 분기 거래가 6개 이상 쌓이면 격차 추이가 나옵니다.` : `겹치는 ${AREA}㎡ 분기 거래가 6개 미만이라 격차 추이를 못 그려요. 다른 평형으로 바꿔 보세요.`)}</p>
+    <p style="font-size:14px">${st ? `차이 <b>${eok(st.cur)}</b> · ${st.n}분기 중 <b>하위 ${st.pct}%</b><br>${st.pct <= 20 ? '<b>좁혀진 때</b>라 갈아타기 좋아요' : `${eok(st.p20)} 이하면 갈아타기 좋은 때<br>지금보다 ${eok(st.cur - st.p20)} 더 좁혀져야 해요`}` : (light(my) || light(myTarget) ? `${[my, myTarget].filter(light).map(cxName).join('·')}은(는) 기준 시세가 없어 최근 거래가(${[my, myTarget].filter(light).map(pxNote).join(', ')})로 배율만 계산했습니다. 겹치는 분기 거래가 6개 이상 쌓이면 격차 추이가 나옵니다.` : `겹치는 ${AREA}㎡ 분기 거래가 6개 미만이라 격차 추이를 못 그려요. 다른 평형으로 바꿔 보세요.`)}</p>
     ${cross ? `<p class="muted" style="font-size:12px;margin:0">내 집 ${AREA}㎡ → 갈아탈 곳 ${TA()}㎡. 배수는 집값 총액(옮기는 비용을 넘는지, 📖 p.436~438), ㎡당은 넓이를 뺀 동네·단지 급 차이.</p>` : ''}
     ${st ? gapChart(st) : ''}${st && [my, myTarget].some(x => (D.v2_qr || {})[x]) ? `<p class="src">${[my, myTarget].filter(x => (D.v2_qr || {})[x]).map(cxName).join('·')}: 등기 전 분기는 분양권·입주권으로 채움</p>` : ''}
     <table class="cmp"><thead><tr><th></th><th>${cxName(my).slice(0, 8)}</th><th>${cxName(myTarget).slice(0, 8)}</th></tr></thead><tbody>${cmp.map(r => `<tr><td class="muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`;
@@ -3753,10 +3766,10 @@ function drawFund() {
   document.querySelectorAll('#fundForm .fSplit').forEach(l => { l.style.display = z.toh ? 'none' : ''; });
   $('#fundKpis').innerHTML = `
     <div class="kpi"><span class="k">목표 ÷ 지금 집</span><span class="v">${ratio.toFixed(2)}배</span><span class="d">${ratioPill(ratio, true)}</span></div>
-    <div class="kpi"><span class="k">옮기는 비용</span><span class="v">${man(move)}</span><span class="d">양도세 ${man(tx.tax)} · 중개·취득세 등 ${man(sellFee + buyCost)}</span></div>
-    <div class="kpi"><span class="k">쓸 수 있는 돈</span><span class="v">${man(net)}</span><span class="d">판 돈 − 비용 − 남은 대출 + 현금</span></div>
-    <div class="kpi"><span class="k">실거주로 갈아타기</span><span class="v">대출 ${man(loanOwn)}</span><span class="d">${over > 0 ? `<span class="up">${why} ${man(cap)}까지 · 현금 ${man(over)} 모자람</span>${gain ? `<br>남은 그 밖의 대출 ${man(ds.left)} 먼저 갚으면 ${over2 > 0 ? man(over2) + ' 모자람' : '가능'}` : ''}` : `월 ${man(payOwn)}${sh != null ? ` · <span style="color:var(--${sh > 40 ? 'bad' : sh > 30 ? 'warn' : 'good'})">소득 ${Math.round(sh)}%</span>` : ''}`}</span></div>
-    ${z.toh ? '' : `<div class="kpi"><span class="k">분리로 갈아타기</span><span class="v">대출 ${man(loanSplit)}</span><span class="d">${overS > 0 ? `<span class="up">DSR ${man(ds.max)}까지 · 현금 ${man(overS)} 모자람</span>` : `월 ${man(paySplit)} (월세 포함)`}</span></div>`}`;
+    <div class="kpi"><span class="k">옮기는 비용</span><span class="v">${man(move)}</span><span class="d">양도세 ${man(tx.tax)}<br>중개·취득세 ${man(sellFee + buyCost)}</span></div>
+    <div class="kpi"><span class="k">쓸 수 있는 돈</span><span class="v">${man(net)}</span><span class="d">판 돈 − 빚 + 현금</span></div>
+    <div class="kpi"><span class="k">실거주로 갈아타기</span><span class="v">대출 ${man(loanOwn)}</span><span class="d">${over > 0 ? `<span class="up">${why} ${man(cap)}까지<br>현금 ${man(over)} 모자람</span>${gain ? `<br>빚 ${man(ds.left)} 갚으면<br>${over2 > 0 ? man(over2) + ' 모자람' : '가능'}` : ''}` : `월 ${man(payOwn)}${sh != null ? ` · <span style="color:var(--${sh > 40 ? 'bad' : sh > 30 ? 'warn' : 'good'})">소득 ${Math.round(sh)}%</span>` : ''}`}</span></div>
+    ${z.toh ? '' : `<div class="kpi"><span class="k">분리로 갈아타기</span><span class="v">대출 ${man(loanSplit)}</span><span class="d">${overS > 0 ? `<span class="up">DSR ${man(ds.max)}까지<br>현금 ${man(overS)} 모자람</span>` : `월 ${man(paySplit)}<br>월세 포함`}</span></div>`}`;
   const parts = [['판 돈(순)', Math.max(0, cur - sellFee - tx.tax - debt), 'var(--c1)'], ['현금', cash, 'var(--accent)'], ['대출(실거주)', Math.min(loanOwn, cap), 'var(--c2)'], ['모자람', Math.max(0, over), 'var(--bad)']].filter(x => x[1] > 0), tot = parts.reduce((a, x) => a + x[1], 0) || 1;
   $('#fundStack').innerHTML = parts.map(([n, v, c]) => `<span style="width:${v / tot * 100}%;background:${c}">${v / tot > 0.18 ? n : ''}</span>`).join('');
   $('#fundLegend').innerHTML = parts.map(([n, v, c]) => `<span><i style="background:${c};height:8px"></i>${n} ${man(v)}</span>`).join('') + `<span>= 목표 집 ${man(target)} + 부대비용 ${man(buyCost)}</span>`;
@@ -3793,11 +3806,11 @@ function drawRentP() {
       + `<td>${pc(x[3] / (x[3] + x[4]) * 100)}<span class="muted" style="font-size:11px"> ←${Math.round(x[5] / (x[5] + x[6]) * 100)}</span></td>`
       + `<td class="${q > 0 ? 'up' : 'dn'}">${q == null ? '–' : sgn(q, 1)}${extra ? extra[1] : rk([], '')}</td><td>${on ? '<span class="pill warn" style="font-size:11px;padding:0 6px">압력</span>' : '<span class="muted" style="font-size:12px">약함</span>'}</td></tr>`; };   // 2026-11-26: 360px 에서 '상승 압력'이면 표가 카드 밖으로 → '압력'
   const rs = rcs.map(rc => [rc, yo(P.v[rc])]).sort((a, b) => a[1] - b[1]), [m0, m1] = P.m;
-  $('#rentP').innerHTML = `<div style="margin-top:12px;padding-top:20px;border-top:1px solid var(--line)"><b style="font-size:14px">관심 지역 전세</b> <span class="muted" style="font-size:12px">${m0.slice(2, 4)}.${m0.slice(4)}~${m1.slice(4)}월, 1년 전 대비</span>
+  $('#rentP').innerHTML = `<div style="margin-top:12px;padding-top:20px;border-top:1px solid var(--line)"><b style="font-size:14px">관심 지역 전세</b> <span class="muted" style="font-size:12px">${+m0.slice(4)}~${+m1.slice(4)}월, 1년 전 대비</span>
     <table class="per"><tr><th>지역</th><th>새 전세</th><th>월세 비중</th><th>전세 3개월</th><th></th></tr>`
     + line('<span class="muted">서울 전체</span>', sum('11'), W.agg.seoul.qj, null, '') + line('<span class="muted">수도권</span>', sum(''), W.agg.sudo.qj, null, 'gap')
-    + rs.map(([rc]) => line(rn(rc), P.v[rc], (W.v[rc] || {}).qj, [rk(yr, rc), rk(qr, rc)])).join('')
-    + `</table><p class="muted" style="margin:4px 0 0;font-size:12px">압력 = 새 전세↓·전세값↑ · 순위: 수도권 ${yr.length}곳 중 · ←1년 전</p></div>`;
+    + rs.map(([rc]) => line(rn(rc).replace(/^.+시 /, ''), P.v[rc], (W.v[rc] || {}).qj, [rk(yr, rc), rk(qr, rc)])).join('')
+    + `</table><p class="muted" style="margin:4px 0 0;font-size:12px">압력 = 새 전세↓ · 전세값↑<br>순위 = 수도권 ${yr.length}곳 중 · ← = 1년 전</p></div>`;
 }
 function drawSigMine() {   // 2026-12-18: 시장국면 칸의 관심 지역 1년 줄 → 큰 그래프 지역 선택지(v2-mkregs, 없으면 관심 단지가 많은 구 2곳)
   const WR = D.v2_wkr || {}, LZ = D.v2_lzm || {}; let ks = store.get('v2-mkregs');
@@ -3889,7 +3902,7 @@ function drawMv(ks) {
   const A = mine.map(mk), rest = [...(window.HC_MINE || [])].filter(k => !mine.includes(k)).map(mk).filter(r => r.a + r.b > r.i).sort((x, y) => (y.a + y.b - y.i) - (x.a + x.b - x.i));
   if (!A.length && !rest.length) return;
   const over = A.filter(r => r.a + r.b > r.i);
-  $('#mvSum').innerHTML = `<span>입주·이주 물량<span class="prt"> · ${over.length ? `${over.map(r => r.n).join('·')}는 이주가 더 많음` : '내 지역은 입주가 더 많음'}</span></span>`;
+  $('#mvSum').innerHTML = `<span>입주·이주 물량<span class="prt"> · ${over.length ? `${over.length > 2 ? over.length + '곳은' : over.map(r => r.n).join('·') + '는'} 이주가 더 많음` : '내 지역은 입주가 더 많음'}</span></span>`;
   const draw = () => {
     const show = MVALL ? rest : rest.slice(0, 3), mx = Math.max(1, ...[...A, ...show].flatMap(r => [r.i, r.a + r.b])), w = (x) => `calc((100% - 52px) * ${(x / mx).toFixed(4)})`;
     const list = (r) => { const L = [...r.I.filter(x => x[3] >= 50).map(x => ['입주', x[2], `${n0(x[3])} · ${ym(x[4])}`, x[5] === '임대' ? ' (임대)' : '']), ...r.O.map(x => [MV_K[x[3]], x[1], `${n0(x[2])}${x[3] === 0 ? ` · ${ym(x[4])}~` : ''}`, ''])];
@@ -4034,7 +4047,7 @@ function drawFlowTab() {
       + `<p class="muted" style="font-size:11px;margin:6px 0 0">열고 북마크를 누르면 저장돼요. 2주에 한 번.</p></details>`;
     $('#flSrc').innerHTML = '호가 = 매매 싼 쪽 3개 가운데 값<br>그래프 = 팔로잉 시작(26.11.30)부터 저장마다 하단.';   // 2026-11-30 사용자 문구(중복 매물 한 번·압구정 평당 가운데 값·시작 대비·2주 알림은 코드 주석과 HANDOFF)
   } else {   // 실거래 카드: 그래프 = 묶음 1년, 숫자 = 3달 전 → 지금(2026-11-30 사용자: 아래 줄은 3달 전)
-    $('#flSave').innerHTML = ''; $('#flSrc').textContent = '그래프 = 묶음 3개월 이동 중앙값 1년. % = 3달 전 대비(단지별 비율). 흐린 % = 거래 5건 미만. 84㎡(표시한 곳 59㎡), 비슷한 가격 이웃 대단지 합침·압구정은 평당. ▶ 대장이 먼저(송희구 11/24)';
+    $('#flSave').innerHTML = ''; $('#flSrc').innerHTML = '그래프 = 3개월 이동 중앙값, 1년<br>% = 3달 전 대비 · 흐린 % = 5건 미만<br>84㎡(표시한 곳 59㎡) · 압구정은 평당';   // 비슷한 가격 이웃 대단지 합침, 단지별 비율. ▶ 대장이 먼저(송희구 11/24)
     $('#flTop').innerHTML = grid(RP.map((x, i) => { const c = chg(x), py = x[6], n = x[4], p = x[3], P = (x[11] || []).map((q, k) => [k, q[1]]), few = n && n[1] < 5;
       return card(spark(P, colOf(c), 'flg' + i, 0, Math.max(1, P.length - 1)), false, nmOf(x),
         `${ev(n, py)} <span class="${clsOf(c)}" style="font-size:12px;font-weight:600${few ? ';opacity:.45' : ''}">${c == null ? '–' : sgn(c, 1)}</span>`,
