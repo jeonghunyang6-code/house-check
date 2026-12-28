@@ -5,20 +5,23 @@ const { Client } = require('pg');
 
 module.exports = async (req, res) => {
   if (!process.env.HC_KEY || req.headers['x-hc-key'] !== process.env.HC_KEY) return res.status(401).json({ error: 'key' });
-  const s = String((req.query && req.query.s) || '');
-  if (!/^\d{5}-\d{1,8}$/.test(s)) return res.status(400).json({ error: 's' });
+  // 2026-12-28: 화면을 열 때 단지마다 따로 부르면 DB 접속 수를 넘겨 일부가 실패 → ss=단지,단지,…(최대 40곳)로 한 번에. s=단지 하나는 옛 화면용
+  const q = req.query || {}, many = !!q.ss, L = String(q.ss || q.s || '').split(','), s = many ? L : L.slice(0, 1);
+  if (!s.length || L.length > (many ? 40 : 1) || !s.every(x => /^\d{5}-\d{1,8}$/.test(x))) return res.status(400).json({ error: 's' });
   const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-  await db.connect();
   try {
+    await db.connect();
     const r = await db.query(`SELECT to_char(contract_date, 'YYMMDD') d, area_group ag, floor fl, price_10k p, CASE WHEN deal_type = '직거래' THEN 1 ELSE 0 END dt,
-        CASE WHEN rgst_date IS NOT NULL THEN 1 ELSE 0 END rg, apt_dong dg
-      FROM deals WHERE apt_seq = $1 AND NOT is_cancelled AND contract_date >= (now() AT TIME ZONE 'Asia/Seoul')::date - 760
+        CASE WHEN rgst_date IS NOT NULL THEN 1 ELSE 0 END rg, apt_dong dg, apt_seq s
+      FROM deals WHERE apt_seq = ANY($1::text[]) AND NOT is_cancelled AND contract_date >= (now() AT TIME ZONE 'Asia/Seoul')::date - 760
       AND area_group BETWEEN 40 AND 135 ORDER BY contract_date DESC`, [s]);
     // 2026-12-06 단지 카드(동·층): 8번째 = 동(등기 뒤 채워짐, 0093), dg = 건축물대장 동별 [동, 지상 층수, 세대수](0094)
-    const g = await db.query('SELECT dong, floors, hhld FROM complex_dong WHERE apt_seq = $1', [s]).catch(() => ({ rows: [] }));
+    const g = await db.query('SELECT dong, floors, hhld, apt_seq s FROM complex_dong WHERE apt_seq = ANY($1::text[])', [s]).catch(() => ({ rows: [] }));
     res.setHeader('Cache-Control', 'private, max-age=3600');
-    return res.status(200).json({ d: r.rows.map(x => [x.d, x.ag, x.fl, x.p, x.dt, null, x.rg, x.dg]),   // 6번째 칸은 비움(화면에서 분양권·입주권 표시 칸), 7번째 = 등기 1/0
-      dg: g.rows.map(x => [x.dong, x.floors, x.hhld]) });
+    const m = Object.fromEntries(s.map(k => [k, { d: [], dg: [] }]));
+    r.rows.forEach(x => m[x.s].d.push([x.d, x.ag, x.fl, x.p, x.dt, null, x.rg, x.dg]));   // 6번째 칸은 비움(화면에서 분양권·입주권 표시 칸), 7번째 = 등기 1/0
+    g.rows.forEach(x => m[x.s].dg.push([x.dong, x.floors, x.hhld]));
+    return res.status(200).json(many ? { m } : m[s[0]]);
   } catch (e) {
     return res.status(500).json({ error: 'db' });
   } finally {

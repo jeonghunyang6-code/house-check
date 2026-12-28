@@ -27,8 +27,8 @@ module.exports = async (req, res) => {
   const s = String((req.query && req.query.s) || '');
   if (!/^\d{5}-\d{1,8}$/.test(s)) return res.status(400).json({ error: 's' });
   const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-  await db.connect();
   try {
+    await db.connect();
     const r = await db.query(`SELECT m.area_group, m.peak_10k, m.peak_month, m.trough_10k, m.trough_month, m.chg_12m, m.region_chg_12m, m.rel_strength,
         m.e2_ratio, m.e2_n, m.e2_basis, m.e3_target_10k, c3.apt_name AS e3_name, m.turnover_pct, m.c6_band_turn, m.c6_reason,
         m.chg_36m, m.region_chg_36m
