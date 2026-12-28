@@ -110,6 +110,14 @@ def test_my_area_follows_site_choice():
     assert my_area(_D(None)) == 84 and my_area(_D("73")) == 84 and my_area(_D("x")) == 84
 
 
+def test_ask_one_counts_same_home_once():
+    """같은 집을 중개사 여러 곳이 올리면 한 번만, 값·층·동이 다르면 따로."""
+    from jobs.notify import ask_one
+    a = {"t": "매매", "p": 100000, "ex": 59.9, "fl": "중", "dong": "101", "conf": "26.12.20"}
+    rows = [a, {**a, "conf": "26.12.26"}, {**a, "p": 101000}, {**a, "dong": "102"}, {**a, "fl": "고"}, {**a, "t": "전세"}]
+    assert len(ask_one(rows)) == 5
+
+
 def test_ask_diff_same_rules_as_site():
     """사이트 호가 카드와 같은 규칙: 향은 안 보고 층은 저·중·고로, 같은 가격은 그대로."""
     from jobs.notify import ask_diff
