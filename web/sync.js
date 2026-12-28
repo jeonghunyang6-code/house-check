@@ -27,7 +27,7 @@
   var VK = 'hc-state-ver', since = '', ver = '', dirty = {}, seq = 0;
   function mark() { try { if (ver && !Object.keys(dirty).length) localStorage.setItem(VK, ver); else localStorage.removeItem(VK); } catch (e) {} }
   try { since = localStorage.getItem(VK) || ''; localStorage.removeItem(VK); } catch (e) {}
-  window.__stateP = fetch('/api/state?d=1' + (since ? '&since=' + encodeURIComponent(since) : ''), { headers: { 'x-hc-key': key } }).then(function (r) {
+  window.__stateP = fetch('/api/state?d=1&p=1' + (since ? '&since=' + encodeURIComponent(since) : ''), { headers: { 'x-hc-key': key } }).then(function (r) {
     if (r.status === 401) { W.bad = true; return null; }
     return r.ok ? r.json() : null;
   }).then(function (R) {   // 서버엔 있는데 이 기기에 없는 키가 있으면(지워졌거나 다른 기록) 한 번 전부 받는다
@@ -41,6 +41,8 @@
     W.ok = true;
     for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (SYNC.test(k) && !all[k]) post(k, JSON.parse(localStorage.getItem(k))).catch(function () {}); }   // 서버에 없던 이 기기 기록은 올림
     Object.keys(S).forEach(function (k) { localStorage.setItem(k, JSON.stringify(S[k])); });
+    // 2026-12-28: 호가는 바뀐 단지만(R.np) 받아 이 기기 기록에 합친다. 이 기기에 없으면 위(miss)에서 이미 전부 받음
+    if (R.np && Object.keys(R.np).length) { var cur = JSON.parse(localStorage.getItem('v2-naver')); Object.keys(R.np).forEach(function (s) { cur[s] = R.np[s]; }); localStorage.setItem('v2-naver', JSON.stringify(cur)); }
     var nv = null; try { nv = 'v2-naver' in S ? S['v2-naver'] : JSON.parse(localStorage.getItem('v2-naver') || 'null'); } catch (e) {}
     last = snap(nv);
     ver = R.ver || ''; mark();
