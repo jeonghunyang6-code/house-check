@@ -11,7 +11,9 @@ function askLine(asks, seq) {
   const byDate = (asks || {})[seq] || {}, dates = Object.keys(byDate).sort();
   if (!dates.length) return null;
   const d = dates[dates.length - 1];
-  const ps = (byDate[d] || []).filter(x => x.t === '매매' && x.ex && +x.ex >= 75 && +x.ex < 100).map(x => x.p).sort((a, b) => a - b);
+  // 같은 집을 중개사 여러 곳이 올린 것은 한 번만(2026-12-28 사용자, 사이트 askOne 과 같은 규칙)
+  const one = new Map((byDate[d] || []).filter(x => x.t === '매매' && x.ex && +x.ex >= 75 && +x.ex < 100).map(x => [[x.p, x.ex, x.fl || '', x.dong || ''].join('|'), x.p]));
+  const ps = [...one.values()].sort((a, b) => a - b);
   return ps.length ? `🏷️ 저장 호가 84㎡대 ${ps.length}개 · 중간 ${eok(ps[(ps.length - 1) >> 1])} · 최저 ${eok(ps[0])} (${d.slice(5).replace('-', '/')})` : null;
 }
 

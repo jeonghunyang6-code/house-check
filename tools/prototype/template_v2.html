@@ -1026,13 +1026,12 @@ function ladder(o) {
 }
 const colAsk = (v, ref) => v <= ref * 0.95 ? 'var(--accent)' : v <= ref * 1.03 ? 'var(--ink-3)' : v > ref * 1.05 ? 'var(--up2)' : 'var(--warn)';   // 급매선 −5%·설명 가능선 +3%·+5%(가격 판단과 같은 기준)
 const bandsAt = (ref, lo, hi) => [[lo, ref * 0.95, 'var(--accent)', 0.75], [ref * 0.95, ref * 1.03, 'var(--line)', 1], [ref * 1.03, ref * 1.05, 'var(--warn)', 0.55], [ref * 1.05, hi, 'var(--up2)', 0.5]];
-/* 저장 호가(v2-naver) 가장 최근 저장의 같은 평형 매매, 그 전 저장보다 내린 매물 표시(같은 동·전체 층·층·전용 정수 = 같은 매물) */
+/* 저장 호가(v2-naver) 가장 최근 저장의 같은 평형 매매, 그 전 저장보다 내린 매물 표시(askMatch) */
 function asksOf(seq, ag) {
   const A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(); if (!ds.length) return null;
-  const pick = (d) => (A[d] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1);
-  const cur = pick(ds[ds.length - 1]), prev = ds.length > 1 ? pick(ds[ds.length - 2]) : [], k = (x) => [x.dong || '', x.tot || '', x.fl || '', Math.floor(x.ex)].join('|'), pm = {};
-  prev.forEach(x => (pm[k(x)] = Math.min(pm[k(x)] || 1e9, x.p)));
-  return { d: ds[ds.length - 1], xs: cur.map(x => ({ p: x.p, down: !!(pm[k(x)] && x.p < pm[k(x)]) })) };
+  const pick = (d) => askUniq(A[d], ag);
+  const cur = pick(ds[ds.length - 1]).sort((a, b) => a.p - b.p), { mark } = askMatch(ds.length > 1 ? pick(ds[ds.length - 2]) : null, cur);
+  return { d: ds[ds.length - 1], xs: cur.map(x => ({ p: x.p, down: (mark.get(x) || [])[0] === 'dn' })) };
 }
 function txt(p, x, y, s, a = 'middle', extra = {}) { const t = el('text', { x, y, 'text-anchor': a, ...extra }, p); t.textContent = s; return t; }
 const tip = $('#tip');
@@ -2046,7 +2045,7 @@ function drawRival(seq) {
    호가가 없으면 기준 시세로 예산만. 판정 문구는 작가 선 그대로, 새 기준 없음 */
 function verdict(seq) {
   const ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA, A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(), last = ds[ds.length - 1];
-  const sale = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p).sort((a, b) => a - b) : [];
+  const sale = last ? askUniq(A[last], ag).map(x => x.p).sort((a, b) => a - b) : [];
   const lo = sale[0], p = lo || ref || cxRef(seq); if (!p) return '';
   const zone = lo && ref ? (lo <= ref * 0.95 ? '<b style="color:var(--accent)">급매선 아래</b>' : lo <= ref * 1.03 ? `<b>기준 근처</b> <span class="muted">(급매선 +${man(lo - ref * 0.95)})</span>` : lo <= ref * 1.05 ? '<b>기준 +3~5%</b>' : '<b style="color:var(--up2)">기준 +5% 넘음</b>') : '';
   return [lo ? `최저 <b>${eok(lo)}</b>${zone ? ' = ' + zone : ''}` : `기준 <b>${eok(p)}</b>`, bfit(p, true)].filter(Boolean).join('<br>');
@@ -2085,7 +2084,7 @@ function priceInfo(seq) {
   const ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA;
   if (!ref) return null;
   const A = store.get('v2-naver', {})[seq] || {}, dates = Object.keys(A).sort(), last = dates[dates.length - 1];
-  const sale = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p).sort((a, b) => a - b) : [];
+  const sale = last ? askUniq(A[last], ag).map(x => x.p).sort((a, b) => a - b) : [];
   const quick = ref * 0.95, ok3 = ref * 1.03, ok5 = ref * 1.05;
   const nq = sale.filter(p => p <= quick).length, n3 = sale.filter(p => p <= ok3).length, n5 = sale.filter(p => p > ok5).length;
   const jr = r && r.js ? r.js / ref * 100 : null, band = bandFor(ref), few = r ? jFew(r.jn, r.jw) : true;
@@ -2835,7 +2834,7 @@ function refInfo(seq, then) {
 }
 const confPill = (q) => { const cl = q.days === 60 ? 'good' : q.days === 90 ? 'warn' : 'bad', lab = q.days === 60 ? '자료 충분' : q.days === 90 ? '자료 보통' : '자료 적음';
   return `<span class="pill ${cl}" style="font-size:11px;padding:0 6px;vertical-align:1px">${lab}</span>`; };
-/* ⑦·⑧ 저장 호가(v2-naver): 가장 최근 저장의 같은 평형 매매 최저가, 그 전 저장 대비 내린 매물 수(같은 동·전체 층·층·전용 정수 = 같은 매물, 호가 그래프 비교보다 단순) */
+/* ⑦·⑧ 저장 호가(v2-naver): 가장 최근 저장의 같은 평형 매매 최저가, 그 전 저장 대비 내린 매물 수(askMatch) */
 function lastAsks(seq) {
   const r = main(seq), a = asksOf(seq, r ? r.ag : +AREA); if (!a) return null; const p = a.xs.map(x => x.p);
   return { d: a.d, min: p.length ? Math.min(...p) : null, n: p.length, down: a.xs.filter(x => x.down).length };
@@ -3201,7 +3200,11 @@ function parseLines(text) {   // 북마크(tools/pc/naver_ask_bookmarklet.js)와
 }
 /* 호가 저장: 붙여넣기·북마크 바로 열기(#ask=) 공통. seq 를 모르면 null 을 돌려줌 */
 /* 저장 호가 하단(2026-12-02, 흐름 칸과 같은 규칙): 같은 가격·층·동·면적은 한 번, 싼 쪽 3개의 가운데 값. xs = 저장 항목(t·p·ex·fl·dong) */
-const askUniq = (xs, ag) => [...new Map(xs.filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => [`${x.p}|${x.fl || ''}|${x.dong || ''}|${x.ex}`, x])).values()];
+/* 같은 집을 중개사 여러 곳이 올린 것은 한 번만(2026-12-28 사용자): 거래 종류·값·면적·층·동이 모두 같으면 한 집으로 보고, m = 올린 중개사 수.
+   확인일은 가장 늦은 것. 저장은 네이버에 보인 그대로 두고 셀 때만 묶는다. 층이 고·중·저뿐이면 다른 집이 묶일 수 있고, 값을 다르게 올린 같은 집은 못 묶는다 */
+function askOne(xs) { const m = new Map(); xs.forEach(x => { const k = [x.t, x.p, x.ex, x.fl || '', x.dong || ''].join('|'), o = m.get(k); if (!o) m.set(k, { ...x, m: 1 }); else { o.m++; if ((x.conf || '') > (o.conf || '')) o.conf = x.conf; } }); return [...m.values()]; }
+const askIn = (xs, ag) => askOne((xs || []).filter(x => x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1));   // 그 평형만
+const askUniq = (xs, ag) => askIn(xs, ag).filter(x => x.t === '매매');
 const askLow3 = (ps) => { const v = [...ps].sort((a, b) => a - b); return v.length ? (v.length >= 3 ? v[1] : v[0]) : null; };
 const askMid = (ps) => { const v = [...ps].sort((a, b) => a - b), h = v.length >> 1; return v.length ? (v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2) : null; };
 function askItems(d) {   // 새 북마크(v2)·붙여넣기는 전용면적·층을 따로 준다. 옛 북마크는 spec 글자('112/84㎡, 12/25층, 남향')에서
@@ -3279,22 +3282,19 @@ function askLadder(seq) {   // ① 호가 매물 맨 위: 저장 매물 하나�
   return `<p class="muted" style="margin:0 0 2px;font-size:12px">점 1개 = 매물 1개${nd ? ` · <span style="color:var(--accent)">○ 내린 매물 ${nd}개</span>` : ''}</p>`
     + ladder({ lo, hi, bands: bandsAt(ref, lo, hi), pts: a.xs.map(x => ({ v: x.p, c: colAsk(x.p, ref), ring: x.down })),
       marks: [{ v: ref * 0.95, t: eok(ref * 0.95), s: '급매선', c: 'var(--accent)' }, { v: ref, t: eok(ref), s: '기준', c: 'var(--ink)', b: 1, line: 1 }, { v: ref * 1.03, t: eok(ref * 1.03), s: '설명 가능선', a: 'start', dx: 4 }] })
-    + `<p class="rmnext" style="margin:2px 0 10px"><b class="nw" style="color:var(--accent)">급매선 아래 ${nq}개</b> · <span class="nw">기준 근처 ${n3}개</span> · <span class="nw">+3~5% ${v.length - nq - n3 - n5}개</span> · <span class="nw">+5% 넘음 ${n5}개</span></p>`;
+    + `<p class="rmnext" style="margin:2px 0 10px"><b class="nw" style="color:var(--accent)">급매선 아래 ${nq}</b>${[['근처', n3], ['+3~5%', v.length - nq - n3 - n5], ['+5%↑', n5]].filter(x => x[1]).map(([k, n]) => ` · <span class="nw">${k} ${n}</span>`).join('')}</p>`;
 }
 /* 저장 호가 계산만(휴대폰 drawAsks·PC pcDaily 같이 씀): 고른 평형의 지금 매물(매매·전세)과 지난 저장 대비 내림·올림·신규·제외 */
-function askNow(seq) {
-  const A = store.get('v2-naver', {})[seq] || {}, dates = Object.keys(A).sort(), ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA;
-  const inArea = (x) => x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1;
-  const snap = (d) => (A[d] || []).filter(inArea), last = dates[dates.length - 1], now = last ? snap(last) : [], prevD = dates[dates.length - 2];
-  const sale = now.filter(x => x.t === '매매').sort((a, b) => a.p - b.p), jeon = now.filter(x => x.t === '전세').sort((a, b) => a.p - b.p);
+/* 지난 저장과 견준 내림·올림·신규·빠짐. 상세 목록·점 그림·관심 표가 같이 쓴다(2026-12-28: 점 그림만 다른 규칙이라 '내린 매물' 수가 달랐음) */
+function askMatch(prev, sale) {
   /* 지난 저장 대비 매물 변화(2026-11-11 사용자 요청 시안): 같은 동·전체 층·층 구간(저·중·고)·전용(정수 ㎡) = 같은 매물로 본다.
      향은 중개사마다 달리 적고(남향↔남동향), 층은 숫자·저중고가 섞여서 뺌/묶음(그라시움 11/06→11/09 실제 기록으로 확인: 향·층 그대로면 새 15·빠짐 12, 묶으면 새 5·빠짐 2).
      한 칸에 여러 매물이면 싼 것끼리 차례로 짝짓는다(그래서 가끔 짝이 틀릴 수 있음). 빠진 매물 = 팔렸거나 내렸거나 네이버에서 묶임 */
   const fband = (x) => { const f = String(x.fl || ''), n = +f, t = +x.tot || 0; return /^[저중고]$/.test(f) || !n || !t ? f : n / t <= 1 / 3 ? '저' : n / t <= 2 / 3 ? '중' : '고'; };
   const akey = (x) => [x.dong || '', x.tot || '', fband(x), Math.floor(x.ex)].join('|');
   const mark = new Map(), dn = [], up = [], fresh = [], gone = [];
-  if (prevD) {
-    const old = {}; snap(prevD).filter(x => x.t === '매매').forEach(x => (old[akey(x)] = old[akey(x)] || []).push(x));
+  if (prev) {
+    const old = {}; prev.forEach(x => (old[akey(x)] = old[akey(x)] || []).push(x));
     const cur = {}; sale.forEach(x => (cur[akey(x)] = cur[akey(x)] || []).push(x));
     Object.keys({ ...old, ...cur }).forEach(k => { let o = (old[k] || []).slice().sort((p, q) => p.p - q.p), c = (cur[k] || []).slice().sort((p, q) => p.p - q.p);
       // 같은 가격은 먼저 '그대로'로 지운다(147동 중층 23억 하나 → 21억·23억·23억 일 때 23→21 '내림'으로 잘못 짝짓던 것)
@@ -3302,6 +3302,13 @@ function askNow(seq) {
       c.forEach((x, i) => { if (i >= o.length) { fresh.push(x); mark.set(x, ['new']); } else if (x.p < o[i].p) { dn.push([x, o[i]]); mark.set(x, ['dn', x.p - o[i].p]); } else { up.push([x, o[i]]); mark.set(x, ['up', x.p - o[i].p]); } });
       o.slice(c.length).forEach(x => gone.push(x)); });
   }
+  return { mark, dn, up, fresh, gone };
+}
+function askNow(seq) {
+  const A = store.get('v2-naver', {})[seq] || {}, dates = Object.keys(A).sort(), ref = askRef(seq), r = areaRow(seq), ag = r ? r.ag : +AREA;
+  const snap = (d) => askIn(A[d], ag), last = dates[dates.length - 1], now = last ? snap(last) : [], prevD = dates[dates.length - 2];
+  const sale = now.filter(x => x.t === '매매').sort((a, b) => a.p - b.p), jeon = now.filter(x => x.t === '전세').sort((a, b) => a.p - b.p);
+  const { mark, dn, up, fresh, gone } = askMatch(prevD ? snap(prevD).filter(x => x.t === '매매') : null, sale);
   return { dates, ref, ag, snap, last, now, prevD, sale, jeon, mark, dn, up, fresh, gone };
 }
 /* 층별 하단·집중 호가 계산만(휴대폰·PC 같이 씀). 2026-12-02 사용자(리치고 '층별 적정 호가' 참고). B = [층, 지금 가격들, 3주 전 가격들] */
@@ -3414,7 +3421,7 @@ function drawAsks() {
   // 목록 안 표시(2026-11-11 사용자: '▼5,000만'처럼 같은 자리에 '신규'도). 2026-11-15 사용자: 청록 글씨만으론 안 보임 → 연한 배경 딱지
   const tagOf = (x) => { const m = mark.get(x); if (!m) return ''; return m[0] === 'new' ? ' <span style="font-size:var(--fs-note);font-weight:700;color:var(--accent);background:var(--accent-bg);border-radius:4px;padding:1px 5px;margin-left:2px">신규</span>' : ` <span class="${m[0] === 'dn' ? 'dn' : 'up'}" style="font-size:var(--fs-note);font-weight:700">${m[0] === 'dn' ? '▼' : '▲'}${man(Math.abs(m[1]))}</span>`; };
   const row = (x) => { const g = gap(x.p);
-    return `<div class="deal ask"><span class="muted nw">${x.dong ? x.dong + '동' : ''}</span><span class="nw">${x.fl ? x.fl + (x.tot ? '/' + x.tot : '') + '층' : ''} ${x.dir || ''}${tagOf(x)}${x.conf ? `<br><span class="muted" style="font-size:var(--fs-note)">${x.conf === '직접' ? '직접 기록' : '확인 ' + x.conf.slice(3)}</span>` : ''}</span><span class="p"><span class="pill ${cl(g)}">${g == null ? '–' : sgn(g, 1)}</span> ${eok(x.p)}</span></div>`; };
+    return `<div class="deal ask"><span class="muted nw">${x.dong ? x.dong + '동' : ''}</span><span class="nw">${x.fl ? x.fl + (x.tot ? '/' + x.tot : '') + '층' : ''} ${x.dir || ''}${tagOf(x)}${x.conf || x.m > 1 ? `<br><span class="muted" style="font-size:var(--fs-note)">${[x.conf === '직접' ? '직접 기록' : x.conf ? '확인 ' + x.conf.slice(3) : '', x.m > 1 ? `중개 ${x.m}곳` : ''].filter(Boolean).join(' · ')}</span>` : ''}</span><span class="p"><span class="pill ${cl(g)}">${g == null ? '–' : sgn(g, 1)}</span> ${eok(x.p)}</span></div>`; };
   const li = (t) => `<div style="font-size:var(--fs-note);padding:2px 0">${t}</div>`;
   // 2026-11-11 사용자 결정(B안): 접힌 한 줄 요약, 펼치면 내림만 한 줄씩, 신규·제외는 한 줄로 묶음. 이름 새→신규, 빠짐→제외
   const cnt = [dn.length && `<b class="dn">내림 ${dn.length}</b>`, fresh.length && `신규 ${fresh.length}`, gone.length && `제외 ${gone.length}`, up.length && `올림 ${up.length}`].filter(Boolean).join(' · ');
@@ -4027,11 +4034,11 @@ function drawFlowTab() {
   const NV = store.get('v2-naver', {}) || {}, t0 = new Date(D.asof).getTime();
   // 호가 하단 = 같은 면적 매매 호가 중 싼 쪽 3개의 가운데 값(급매·미끼 매물 하나에 안 흔들리게 🔧, 2026-11-29). py = 평당(압구정, 면적 무관)
   const askLow = (seq, ag, py) => { const A = NV[seq] || {}, ds = Object.keys(A).sort(); if (!ds.length || !ag) return null;
-    // 2026-11-30 사용자: 같은 집을 중개사 여러 곳이 올린 것(같은 가격·층·동)은 한 번만(은마 31.0억 두 번 → 하단이 사실상 최저가가 됨). 매물 수는 네이버 표시와 같게 그대로.
+    // 2026-11-30 사용자: 같은 집을 중개사 여러 곳이 올린 것(같은 가격·층·동)은 한 번만(은마 31.0억 두 번 → 하단이 사실상 최저가가 됨). 매물 수도 한 번만(2026-12-28 사용자, askOne).
     //   평당(압구정)은 평형·저층이 섞여 싼 쪽이 작은 평형에 끌려가 가운데 값(중앙값)
     const one = (d) => { const xs = (A[d] || []).filter(x => x.t === '매매' && x.ex != null && (py || Math.abs(Math.floor(x.ex) - ag) <= 1)); if (!xs.length) return null;
-      const u = [...new Map(xs.map(x => [`${x.p}|${x.fl || ''}|${x.dong || ''}|${x.ex}`, x])).values()].map(x => py ? x.p / x.ex * 3.3058 : x.p).sort((a, b) => a - b);
-      return [py ? (u.length % 2 ? u[u.length >> 1] : (u[u.length / 2 - 1] + u[u.length / 2]) / 2) : u.length >= 3 ? u[1] : u[0], xs.length]; };
+      const u = askOne(xs).map(x => py ? x.p / x.ex * 3.3058 : x.p).sort((a, b) => a - b);
+      return [py ? (u.length % 2 ? u[u.length >> 1] : (u[u.length / 2 - 1] + u[u.length / 2]) / 2) : u.length >= 3 ? u[1] : u[0], u.length]; };
     const L = ds[ds.length - 1], la = one(L); if (!la) return null;
     const E = [...ds].reverse().find(d => (new Date(L) - new Date(d)) / 864e5 >= 21), ea = E ? one(E) : null;
     // 팔로잉 시작(2026-11-30 사용자: 모든 단지 같은 날로 맞춤) = FLOW_ASK_START. 시작 값 = 그날 이전 마지막 저장(없으면 그 뒤 첫 저장), 그래프 = 시작 날부터 저장마다
@@ -4529,7 +4536,7 @@ function pcAskP({ seq, r, ref, lite, tmp, lp, mainAg, clist, rgPill }) {
   const LX = [...(DY[seq] || clist || []), ...(RG[seq] || [])].filter(x => Math.abs(x[2] - ag) <= 1 && pYm(x[1]) >= beg).sort((a, b) => a[1] < b[1] ? 1 : -1), mk0 = (x) => (mark.get(x) || [])[0], F = { all: S, low: P ? S.filter(x => x.p <= P.quick) : [], dn: S.filter(x => mk0(x) === 'dn'), new: S.filter(x => mk0(x) === 'new'), deal: LX }; if (!F[pdF].length) pdF = S.length ? 'all' : 'deal';
   const gp = (p) => { const z = base ? (p / base - 1) * 100 : null; return z == null ? pNo : `<span class="${z <= -5 ? 'ok' : 'q'}">${sgn(z)}</span>`; }, mk = (x) => { const k = mark.get(x); return !k ? '' : k[0] === 'new' ? '<span class="q">신규</span>' : `<span class="${k[0]}">${k[0] === 'dn' ? '▼' : '▲'}${man(Math.abs(k[1]))}</span>`; };
   const tbl = `<div class="scr lt" style="--h:${H}px"><table>${pdF === 'deal' ? `<thead><tr><th>거래가</th><th>기준 대비</th><th>계약일</th><th>층</th><th></th></tr></thead><tbody>${LX.map(x => `<tr><td>${eok(x[4])}</td><td>${gp(x[4])}</td><td>${x[1].slice(0, 2)}.${x[1].slice(2, 4)}.${x[1].slice(4)}</td><td>${x[3]}층</td><td class="q" style="font-size:13px">${x[5] ? '직거래' : x[6] || ''}${rgPill(x)}</td></tr>`).join('')}</tbody>`
-    : `<thead><tr><th>호가</th><th>기준 대비</th><th>동</th><th>층</th>${wide ? '<th>향</th>' : ''}<th>변화</th></tr></thead><tbody>${F[pdF].map((x) => `<tr data-k="${S.indexOf(x)}" class="${x === S[0] ? 'on' : ''}"${x.conf ? ` title="${escA(x.conf === '직접' ? '직접 기록' : x.conf.slice(3) + ' 확인')}"` : ''}><td>${eok(x.p)}</td><td>${gp(x.p)}</td><td>${x.dong ? escA(x.dong) : '–'}</td><td>${x.fl ? escA(x.fl) : '–'}${x.tot ? `<span class="q">/${x.tot}</span>` : ''}</td>${wide ? `<td class="q">${escA(x.dir || '') || '–'}</td>` : ''}<td>${mk(x)}</td></tr>`).join('')}</tbody>`}</table></div>`;
+    : `<thead><tr><th>호가</th><th>기준 대비</th><th>동</th><th>층</th>${wide ? '<th>향</th><th>중개</th>' : ''}<th>변화</th></tr></thead><tbody>${F[pdF].map((x) => `<tr data-k="${S.indexOf(x)}" class="${x === S[0] ? 'on' : ''}"${x.conf || x.m > 1 ? ` title="${escA([x.conf === '직접' ? '직접 기록' : x.conf ? x.conf.slice(3) + ' 확인' : '', `중개 ${x.m}곳`].filter(Boolean).join(' · '))}"` : ''}><td>${eok(x.p)}</td><td>${gp(x.p)}</td><td>${x.dong ? escA(x.dong) : '–'}</td><td>${x.fl ? escA(x.fl) : '–'}${x.tot ? `<span class="q">/${x.tot}</span>` : ''}</td>${wide ? `<td class="q">${escA(x.dir || '') || '–'}</td><td class="q">${x.m > 1 ? x.m + '곳' : ''}</td>` : ''}<td>${mk(x)}</td></tr>`).join('')}</tbody>`}</table></div>`;
   const cnt = [['내림', N.dn], ['올림', N.up], ['신규', N.fresh], ['빠짐', N.gone]].filter(x => x[1] && x[1].length).map(([t, a]) => `${t} ${a.length}`).join(' · ');
   const c3 = wide ? [1.25, 1, .8] : [1.2, 1, .85], u = (w - 96) / c3.reduce((a, b) => a + b), [w1, w2, w3] = c3.map(x => Math.floor(x * u)), h2 = 210;
   /* 매매·전세 5년 */

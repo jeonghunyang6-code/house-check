@@ -312,6 +312,11 @@ def _fband(x: dict) -> str:
     return "저" if r <= 1 / 3 else "중" if r <= 2 / 3 else "고"
 
 
+def ask_one(rows: list[dict]) -> list[dict]:
+    """같은 집을 중개사 여러 곳이 올린 것은 한 번만(2026-12-28 사용자, 사이트 askOne 과 같은 규칙): 거래 종류·값·면적·층·동이 모두 같으면 한 집."""
+    return list({(x.get("t"), x["p"], x.get("ex"), x.get("fl") or "", x.get("dong") or ""): x for x in rows}.values())
+
+
 def ask_diff(prev: list[dict], now: list[dict]) -> dict[str, int]:
     """지난 저장 대비 매물 변화(사이트 상세 탭 호가 카드와 같은 규칙, 2026-11-11 사용자 결정 B안).
     같은 동·전체 층·층 구간(저·중·고)·전용(정수 ㎡) = 같은 매물. 같은 가격은 먼저 그대로로 지우고, 남은 것은 싼 것끼리 짝."""
@@ -386,7 +391,7 @@ def watch_info(db: Db, seqs: list[str], save: bool = False, ag: int = 84) -> dic
         ask, moved = "", False
         dates = sorted(asks.get(s, {}))
         if dates:
-            rows_of = lambda d: [x for x in asks[s][d] if x.get("t") == "매매" and x.get("ex") and lo <= float(x["ex"]) < hi]
+            rows_of = lambda d: ask_one([x for x in asks[s][d] if x.get("t") == "매매" and x.get("ex") and lo <= float(x["ex"]) < hi])
             cnt = lambda d: sorted(x["p"] for x in rows_of(d))
             now = cnt(dates[-1])
             if now:
