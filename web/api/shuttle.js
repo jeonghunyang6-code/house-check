@@ -10,8 +10,8 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'method' });
   if (!process.env.HC_KEY || !same(req.headers['x-hc-key'], process.env.HC_KEY)) return res.status(401).json({ error: 'key' });
   const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
-  await db.connect();
   try {
+    await db.connect();
     const r = await db.query('SELECT kind, name, lat, lng, route, t_board, t_arrive, hours FROM shuttle_stops');
     const o = [], h = [];
     r.rows.forEach(x => x.kind === 'o' ? o.push([x.name, x.lat, x.lng, x.route, x.t_board, x.t_arrive]) : h.push([x.name, x.lat, x.lng, x.route, String(x.hours || '').split(',').filter(Boolean)]));
