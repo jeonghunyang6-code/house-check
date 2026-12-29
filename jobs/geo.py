@@ -27,7 +27,7 @@ from collector.archive import open_store
 from collector.db import Db, DbError, connect, lit, select
 from collector.infra import dist_m, nearest
 from collector.regions import REGIONS
-from collector.sgis import Sgis, SgisError, accept, address_candidates
+from collector.sgis import Sgis, SgisError, SgisUnreachable, accept, address_candidates
 
 KST = ZoneInfo("Asia/Seoul")
 FAIL_STREAK = 20
@@ -63,6 +63,10 @@ def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
                 shown += 1
                 print(f"  못 찾음 {c['apt_seq']} 우리 동 '{c['umd_name']}' 법정동 {c['bjd_code']}: "
                       + " | ".join(f"{a_} → {({k: h_.get(k) for k in ('leg_cd', 'leg_nm', 'sgg_nm')} if h_ else None)}" for a_, h_ in seen))
+        except SgisUnreachable as e:   # 재시도 4번 끝에도 접속 못 함(약 3분) → 다음 단지도 같으니 멈추고 다음 날 다시(12-22·12-29 는 약 1시간씩 기다림)
+            flush()
+            print(f"  SGIS 접속 불가로 중단: {e} (좌표 {ok}개 받음, 나머지는 다음 실행에)", file=sys.stderr)
+            return 2
         except SgisError as e:
             err += 1
             streak += 1

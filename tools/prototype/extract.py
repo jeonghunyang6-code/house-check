@@ -341,6 +341,8 @@ def _lq():
     names = {r['z']: r['n'] for r in select(db, "SELECT zone_id z, name n FROM lifezone")}
     return build(cx, sold, names, shift(_d.today().strftime('%Y%m'), -2))
 out['v2_lq'] = _lq()
+# 분양·임대가 섞인 단지 전체(2026-12-29 사용자, K-apt 분양형태 '혼합'). 임대 세대수는 자동 자료가 없어 싣지 않는다(비공개 user_state v2-rentn, 화면에서 합침)
+out['v2_rent'] = [r['s'] for r in select(db, "SELECT c.apt_seq s FROM complexes c JOIN kapt_complexes k USING (kapt_code) WHERE k.sale_type = '혼합' ORDER BY 1")]
 # 관심 목록 작은 그래프 대체(2026-12-11 사용자: '추이만 보면 되니 59가 없으면 24~29평 값으로'). 최근 8분기(2024Q4~, DB 안)
 # 59·60㎡ 와 전용 61~74㎡(공급 약 25~29평) 면적군별 분기 중앙가. build_v2 가 59㎡ 시계열이 없는 단지만 골라 넣는다. E6 격차·상승률 계산엔 안 씀
 out['v2_q59x'] = select(db, """SELECT apt_seq s, CASE WHEN area_group IN (59, 60) THEN 59 ELSE area_group END ag,

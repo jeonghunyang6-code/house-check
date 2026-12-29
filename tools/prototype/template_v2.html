@@ -1633,6 +1633,19 @@ const CAND = (D.cand || []).map(r => ({ name: r[0] ?? (INFO[r[23]] || [])[0], rc
   js: r[24], jn: r[25], rr: r[26], j24: r[27], uz: r[28], ab: r[29] || 0, jw: r[30] || 0, jx: r[31] || 0 }));   // jw 전세 몇 달치, jx 공공임대로 보여 뺀 건수
 /* 용적률 옆 용도지역: 400%가 넘는 곳은 대부분 상업지역 주상복합·준주거·준공업이라 오류가 아님(2026-10-25 점검 414곳 중 405곳) */
 const zoneTag = (z, vl) => !z ? (vl > 400 ? ' · 용도지역 미확인' : '') : /상업/.test(z) ? ' · 상업지역(주상복합)' : ' · ' + z.replace('일반주거지역', '일반').replace('지역', '');
+/* 임대 세대(2026-12-29 사용자): v2_rent = 분양·임대가 섞인 단지 전체(K-apt 분양형태 '혼합'). 몇 세대인지는 자동 자료가 없어 자료 두 곳이 같은 단지만
+   비공개 기록 v2-rentn = { 단지: [임대 세대, 하락기 분위(있으면)] } 에 둔다(공개 파일·저장소에는 섞임 여부만). 임대는 사고팔 수 없으니 거래 비율은 분양 세대로 다시 나눈다 */
+const RMIX = new Set(D.v2_rent || []), RENTN = store.get('v2-rentn', null) || {}, rentN = (s) => +(RENTN[s] || [])[0] || 0,
+  rentTx = (s) => rentN(s) ? `임대 ${rentN(s).toLocaleString()}` : RMIX.has(s) ? '임대 섞임' : '',
+  hhTx = (s, hh) => hh ? `${Number(hh).toLocaleString()}세대${rentTx(s) ? ` (${rentTx(s)})` : ''}` : '',
+  rentHh = Object.fromEntries(Object.keys(RENTN).map(s => [s, +(INFO[s] || [])[16] || (((D.v2_lq || {}).c || {})[s] || [])[1] || 0])),
+  rentK = (s) => rentHh[s] > rentN(s) ? rentHh[s] / (rentHh[s] - rentN(s)) : 1,   // 분양 세대로 나눌 때 곱할 값
+  auD = (s, j) => ((j && j.d) || []).map(m => m.turnover_pct == null ? m : { ...m, turnover_pct: m.turnover_pct * rentK(s) });   // /api/metrics 응답
+{ const Q = (D.v2_lq || {}).c || {};
+  for (const s of Object.keys(RENTN)) { const n = rentN(s), dr = (RENTN[s] || [])[1], k = rentK(s); if (!n || k === 1) continue;
+    CAND.forEach(r => { if (r.seq !== s) return; if (r.tv != null) r.tv *= k; if (dr != null && r.dr != null) r.dr = dr; });
+    const c = CXS[s]; if (c) { if (c.m && c.m.turnover_pct != null) c.m.turnover_pct *= k; if (dr != null && c.liq && c.liq.down_rank != null) c.liq.down_rank = dr; }
+    if (Q[s] && Q[s][1] > n) Q[s][1] -= n; } }
 const CANDBY = {}; CAND.forEach(r => (CANDBY[r.seq] = CANDBY[r.seq] || []).push(r));
 /* 평형 선택(관심·상세·계획 공통): 84 = 84·85㎡, 없으면 75~99㎡ 중 가장 가까운 것 / 59 = 59·60㎡, 없으면 50~74㎡ */
 let AREA = store.get('v2-area', '84');
@@ -2017,7 +2030,7 @@ function authHtml(seq, then) {
   const ab = r.ab || 0, row = (k, v, pill, note) => `<div class="arow"><span class="muted">${k}</span><span><span class="av">${v}</span> ${pill || ''}${note ? `<br><span class="muted" style="font-size:12px">${note}</span>` : ''}</span></div>`;
   const pl = (c, t) => `<span class="pill ${c}" style="font-size:11px;padding:0 7px">${t}</span>`, PN = { 1: ['good', '신고가 돌파', '전고점 넘음 = 상급지 신호'], 2: ['warn', '순조로운 회복', '전고점의 60% 넘게 회복'], 3: ['bad', '회복 지연', '사면 안 되는 단지'] }[ab & 3];
   const ok = window.HC_WEB && HC_WEB.ok;
-  if (ok && !AUM[seq] && !AUP[seq]) AUP[seq] = apiGet('/api/metrics?s=' + encodeURIComponent(seq)).then(j => { AUM[seq] = (j && j.d) || []; then && then(); }).catch(() => {});
+  if (ok && !AUM[seq] && !AUP[seq]) AUP[seq] = apiGet('/api/metrics?s=' + encodeURIComponent(seq)).then(j => { AUM[seq] = auD(seq, j); then && then(); }).catch(() => {});
   const m = (AUM[seq] || []).find(z => z.area_group === r.ag), ref = cxRef(seq), ym = (v) => v ? `${String(v).slice(2, 4)}.${String(v).slice(4)}` : '';
   let h = '';
   h += row('전고점 회복', m && m.peak_10k && m.trough_10k ? `<span class="nw">${eok(m.peak_10k).replace('억', '')} → ${eok(m.trough_10k).replace('억', '')} → <b>${eok(ref)}</b></span>` : (PN ? '' : '<span class="muted">자료 없음</span>'), PN ? `${m && m.peak_10k && m.trough_10k ? '<br>' : ''}${pl(PN[0], PN[1])}` : '', [m && m.peak_10k && m.trough_10k ? `고점 ${ym(m.peak_month)} · 저점 ${ym(m.trough_month)}` : '', PN ? PN[2] : ''].filter(Boolean).join('<br>'));
@@ -2755,7 +2768,7 @@ function openLight(seq) {
       <p class="src">${AREA}㎡대 분기 중앙가 · 속 빈 점 = 분양권·입주권으로 채움</p>`;   // 중개·1층 제외. 입주권은 추가분담금이 빠져 낮게 보일 수 있음
   }
   $('#detailInner').innerHTML = `<div class="dtop wrap"><button type="button" class="icon-btn" id="dBack" aria-label="뒤로">←</button><h1>${cxName(seq)}</h1><button type="button" class="icon-btn" id="dWatch" aria-pressed="${on}">${on ? '♥ 관심' : '♡ 관심'}</button></div>
-    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${rn(x.rc)} ${x.umd || ''}${x.hh ? ' · ' + Number(x.hh).toLocaleString() + '세대' : ''}${x.pre ? ' · ' + preNote(x) : x.by ? ' · ' + x.by + '년 준공' : ''}${x.kn && cxName(seq) !== x.n ? ' · 옛 이름 ' + x.n : ''}${wikiLink(seq) ? ' · ' + wikiLink(seq) : ''}</p>
+    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${rentTx(seq) ? rn(x.rc).replace(/^\S+ (?=\S)/, '') : rn(x.rc)} ${x.umd || ''}${x.hh ? ' · ' + hhTx(seq, x.hh) : ''}${x.pre ? ' · ' + preNote(x) : x.by ? ' · ' + x.by + (rentTx(seq) ? '년' : '년 준공') : ''}${x.kn && cxName(seq) !== x.n ? ' · 옛 이름 ' + x.n : ''}${wikiLink(seq) ? ' · ' + wikiLink(seq) : ''}</p>
     <div class="card">
       <div class="row" style="justify-content:space-between"><span class="muted">${lp ? (lp.n ? '최근 3개월 중간값' : '최근 거래가') : '거래 없음'}</span><span class="pill none">기준 시세 없음</span></div>
       <div class="big">${lp ? eok(lp.p) : '–'}</div>
@@ -2791,7 +2804,7 @@ function openCx(seq) {
   const st = a.station_name || inf[5], stm = a.station_m ?? inf[6];
   const mins = [['강남', a.h2_gbd_min ?? inf[9]], ['여의도', a.h2_ybd_min ?? inf[8]], ['사대문', a.h2_cbd_min ?? inf[7]]].filter(x => x[1] != null);
   $('#detailInner').innerHTML = `<div class="dtop wrap"><button type="button" class="icon-btn" id="dBack" aria-label="뒤로">←</button><h1>${name}</h1><button type="button" class="icon-btn" id="dWatch" aria-pressed="${on}">${on ? '♥ 관심' : '♡ 관심'}</button></div>
-    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${region} ${c ? g.umd_name || '' : r.umd}${(c && c.hh) || inf[16] ? ' · ' + Number((c && c.hh) || inf[16]).toLocaleString() + '세대' : ''}${inf[15] ? ' · ' + inf[15] + '년 준공' : ''}${wikiLink(seq) ? ' · ' + wikiLink(seq) : ''}</p>
+    <div class="wrap" style="display:grid;gap:14px"><p class="muted" style="margin-top:-4px">${rentTx(seq) ? region.replace(/^\S+ (?=\S)/, '') : region} ${c ? g.umd_name || '' : r.umd}${(c && c.hh) || inf[16] ? ' · ' + hhTx(seq, (c && c.hh) || inf[16]) : ''}${inf[15] ? ' · ' + inf[15] + (rentTx(seq) ? '년' : '년 준공') : ''}${wikiLink(seq) ? ' · ' + wikiLink(seq) : ''}</p>
     <div class="card">
       <div class="row" style="justify-content:space-between"><span class="muted">${c ? '84㎡' : r.ag + '㎡'} 기준 시세${!c && r.est ? ' (다른 평형으로 추정)' : ''}</span><span class="row">${grade ? `<span class="pill none">${grade}급지</span>` : ''}${phPill(phase)}</span></div>
       <div class="big">${eok(ref)}</div>
@@ -4552,7 +4565,7 @@ function pcDaily(V) {   // V = drawDaily 가 이미 계산한 값(단지·기준
   if (pdAskSeq !== seq + AREA) { pdAskSeq = seq + AREA; pdF = 'all'; PV.race = PV.devl = PV.zall = false; }
   { const on = watch.has(seq), h = $('#pdHeart'); h.textContent = on ? '♥ 관심' : '♡ 담기'; h.title = on ? '관심에서 빼기' : '관심에 담기'; h.setAttribute('aria-pressed', on); h.classList.toggle('ok', on); }
   $('#pdNm').textContent = cxName(seq); $('#pdNav').href = $('#askOpen').href; { const h = document.createElement('span'); $('#pdXl').replaceChildren(h); xlinks(seq, h); }
-  $('#pdSub').textContent = [inf[2] || sx.umd, hh ? `${Number(hh).toLocaleString()}세대` : '', sx.pre ? preNote(sx) : by ? `${YEAR - by}년차` : '', inf[5] && inf[6] != null ? `${inf[5]}역 ${Number(inf[6]).toLocaleString()}m` : '', shutGo(seq) ? `회사 셔틀 ${shutGo(seq).t}분` : '', inf[9] != null ? `강남 ${inf[9]}분` : '', r && !lite && Math.abs(r.ag - AREA) > 1 ? `${AREA}㎡가 없어 ${r.ag}㎡로 봄` : ''].filter(Boolean).join(' · ');
+  { const e = $('#pdSub'); let S = [inf[2] || sx.umd, hhTx(seq, hh), sx.pre ? preNote(sx) : by ? `${YEAR - by}년차` : '', inf[5] && inf[6] != null ? `${inf[5]}역 ${Number(inf[6]).toLocaleString()}m` : '', shutGo(seq) ? `셔틀 ${shutGo(seq).t}분` : '', inf[9] != null ? `강남 ${inf[9]}분` : '', r && !lite && Math.abs(r.ag - AREA) > 1 ? `${AREA}㎡가 없어 ${r.ag}㎡로 봄` : ''].filter(Boolean); const put = () => { e.textContent = S.join(' · '); }; put(); for (const k of [/^강남 /, /^\d+년차$/]) if (e.offsetHeight > 30) { S = S.filter(x => !k.test(x)); put(); } }   // 좁은 PC 에서 두 줄이 되면 강남·연차부터 뺌
   $('#pdSt').innerHTML = pKp([tmp ? ['임시 기준 시세', eok(tmp.v), `1년 ${tmp.n}건 🔧`] : lite ? ['최근 거래가', lp ? eok(lp.p) : '–', '기준 시세 없음'] : r && r.ask ? ['호가 중간', eok(ref), `호가 ${r.ask}개`] : [r && r.est && !V.c ? '추정 시세' : '기준 시세', eok(ref), r && r.est && !V.c ? '다른 평형으로 환산' : q ? `${q.days}일${q.n ? ` ${q.n}건` : ''}` : `${mainAg}㎡`],
     ['1년 변화', y1 == null ? '–' : sgn(y1), '', y1 == null ? '' : pCls(y1)], ['전세가율', P && P.jr != null ? P.jr.toFixed(0) + '%' : jo != null ? Math.round(jo) + '%' : '–', jo != null ? (jFew(r.jn, r.jw) ? '계약 적음' : `${r.ag}㎡`) : !P || P.jr == null ? '' : P.few ? '계약 적음' : `정상 ${P.band[0]}~${P.band[1]}`],
     ['매물 소진', !so ? '–' : so.m == null ? '거래 적음' : (so.m < 1 ? '' : '약 ') + soakM(so.m)]]);
@@ -4724,7 +4737,7 @@ function cvPick(P) {   // 저절로 = 기준 시세보다 가장 싼 세 곳(호
   const t = cvRank(P).filter(x => x.r.g != null && !x.est && x.r.g < 0).slice(0, 3).map(x => x.r.s); return t.length > 1 ? t : [...P].sort((a, b) => a.p - b.p).slice(0, 3).map(r => r.s); }
 const cvSet = (v) => { store.set('v2-cvauto', 0); store.set('v2-cmp3', v); };
 function cvLow(s, then) {   // 지난 하락 때(2021~22 고점 → 2022~23 저점). 단지 자료는 비밀 문구 화면에서만 받아 옴
-  if (window.HC_WEB && HC_WEB.ok && !AUM[s] && !AUP[s]) AUP[s] = apiGet('/api/metrics?s=' + encodeURIComponent(s)).then(j => { AUM[s] = (j && j.d) || []; then(); }).catch(() => {});
+  if (window.HC_WEB && HC_WEB.ok && !AUM[s] && !AUP[s]) AUP[s] = apiGet('/api/metrics?s=' + encodeURIComponent(s)).then(j => { AUM[s] = auD(s, j); then(); }).catch(() => {});
   const r = areaRow(s), m = r && (AUM[s] || []).find(z => z.area_group === r.ag); return m && m.peak_10k && m.trough_10k ? (m.trough_10k / m.peak_10k - 1) * 100 : null; }
 /* 같은 기간 동네 시세: 구 = 부동산원 주간 지수, 지수가 없는 신도시(위례) = 실거래 월간 흐름 */
 function cvArea(s, from) {
@@ -4749,7 +4762,7 @@ function cvCalc(then) {
       SHT.d ? row('회사(셔틀)', r => r.go && r.go.t, 1, v => v + '분', r => r.go ? `집에서 ${r.go.lv} 출발` : '') : row('강남까지', r => r.gn, 1, v => v + '분'),
       { ...row('가까운 역', r => r.sm, 1, m, r => r.st ? r.st + '역' : ''), ln: S.map(r => near2(r.s).all) },
       row('초등학교', r => (el(r.s) || [])[0], 1, m, r => { const e = el(r.s); return e && typeof e[1] === 'string' ? e[1].replace(/^서울|초등학교$/g, '') + '초' : ''; }),
-      row('단지 크기', r => r.hh, -1, v => Number(v).toLocaleString() + '세대', r => r.by ? (YEAR - r.by < 0 ? '입주 전' : `${r.by}년 입주`) : '')]],
+      row('단지 크기', r => r.hh, -1, v => Number(v).toLocaleString() + '세대', r => rentTx(r.s) || (r.by ? (YEAR - r.by < 0 ? '입주 전' : `${r.by}년 입주`) : ''))]],
     ['개발 호재', [...fx('새 지하철', rw, x => x.a, x => `${pKm(x.m)} · <span class="${x.c}">${x.w}</span>`, { tip: RL.map(x => x.map(z => `${dvNm(z.p)} ${pKm(z.best[1])} · ${devAt(z.p, sl)[0]}`).join('<br>')) }), ...fx('팔 때 상태', rw, x => x.w, () => '', { mo: 1 }),
       ...fx('재건축·재개발', zs, z => z[0].zone_nm, z => z[0].stage + (z.length > 1 ? ` 외 ${z.length - 1}곳` : '')), ...fx('새 공급 부담', nt3, x => x[0][0], x => `${x[0][2]}호 · ${x[0][3]}`)]],
     ['다시 팔 때', [
