@@ -39,6 +39,9 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     }
     const map = await p.evaluate(() => !document.getElementById('dMap').hasAttribute('hidden') || !document.getElementById('dNmap').hidden);
     if (!map) bad.push('상세 탭 지도가 안 보임');
+    // 임대 섞임(2026-12-29): 섞인 단지 전체가 실렸는지(세대수는 비공개 기록이라 여기선 글자만), 섞인 단지의 세대 글에 표시가 붙는지
+    const rt = await p.evaluate(() => [RMIX.size, hhTx([...RMIX][0], 1000), hhTx('99999-1', 1000)]);
+    if (rt[0] < 300 || !/\(임대/.test(rt[1]) || rt[2] !== '1,000세대') bad.push('임대 섞임 표시: ' + rt.join(' / '));
     // 휴대폰 시장 → 환금성(2026-12-27): 큰 동네 여섯 곳의 단지를 잠깐 담고 그림 셋이 그려지는지, 폭 360 에서 글이 한 줄인지, 동네를 누르면 바뀌는지
     await p.click('#tabbar button[data-t="home"]'); await p.setViewportSize({ width: 360, height: 900 });
     const lq = await p.evaluate(() => {
