@@ -8,7 +8,7 @@ import pytest
 
 from collector import sgis
 from collector.sources import molit as M
-from jobs import bldg, presale, right_deals
+from jobs import bldg, geo, presale, right_deals
 
 
 @pytest.mark.parametrize("err,cls", [
@@ -181,3 +181,36 @@ def test_bldg_outage_stops_cleanly_and_keeps_received(monkeypatch, capsys, job):
     assert getattr(bldg, job)(db, 10, date(2026, 12, 25), fetch) == 2
     assert "접속 불가로 중단" in capsys.readouterr().err
     assert "'a1'" in "\n".join(db.sql)
+
+
+def _geo(monkeypatch, geocode):
+    todo = [{"apt_seq": f"a{i}", "region_code": "11710", "umd_name": "가락동", "jibun": str(i), "road_addr": None, "bjd_code": "1171010700",
+             "kapt_road": None} for i in range(1, 6)]
+    monkeypatch.setattr(geo, "select", lambda db, q: todo if "LIMIT" in q else [{"n": 0}])
+    calls = []
+
+    class Sg:
+        def geocode(self, addr):
+            calls.append(addr)
+            return geocode(len(calls))
+    db = FakeDb()
+    return geo.run_geocode(db, Sg(), 10, False, date(2026, 12, 30)), calls, "\n".join(db.sql)
+
+
+def test_geo_stops_at_first_outage_and_keeps_received(monkeypatch, capsys):
+    """12-22·12-29: SGIS 가 응답하지 않는데 단지마다 3분씩 약 1시간을 기다렸다."""
+    def g(n):
+        if n == 1:
+            return {"x": "127.1", "y": "37.5", "leg_cd": "1171010700"}
+        raise sgis.SgisUnreachable("URLError")
+    rc, calls, sql = _geo(monkeypatch, g)
+    assert rc == 2 and len(calls) == 2                       # 실패로 끝나고, 첫 끊김에서 멈춤
+    assert "'a1'" in sql and "'a2'" not in sql and "'none'" not in sql   # 받은 것은 저장, 나머지는 비워 둬 다음 날 다시
+    assert "접속 불가" in capsys.readouterr().err
+
+
+def test_geo_bad_address_error_goes_on(monkeypatch):
+    def g(n):
+        raise sgis.SgisError("errCd=-200")
+    rc, calls, _ = _geo(monkeypatch, g)
+    assert rc == 1 and len(calls) == 5
