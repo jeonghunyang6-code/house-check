@@ -62,16 +62,23 @@ def run_complexes(db: Db, regions: list[str], months: list[str], today: date) ->
 
 
 def run_list(db: Db, regions: list[str], today: date) -> int:
-    rc = 0
-    for code in regions:
+    # 2026-12-30: 83곳 중 한 곳만 응답이 없어도 실패로 끝나, 다 받은 날에도 화면 다시 만들기를 건너뛰었다 → 안 된 곳은 맨 뒤에 한 번 더
+    rc, queue, again = 0, list(regions), set()
+    while queue:
+        code = queue.pop(0)
         try:
             items = fetch_list(code)
         except QuotaExceeded as e:
             print(f"  {code}: {stop_why(e)}로 중단: {e}", file=sys.stderr)
             return 2
         except ApiError as e:
-            print(f"  {code} {REGIONS[code]}: 실패 {e}", file=sys.stderr)
-            rc = 1
+            last = code in again
+            print(f"  {code} {REGIONS[code]}: 실패 {e}" + ("" if last else " → 맨 뒤에 한 번 더"), file=sys.stderr)
+            if last:
+                rc = 1
+            else:
+                again.add(code)
+                queue.append(code)
             continue
         if items:
             vals = ", ".join(f"({lit(i['kaptCode'])}, {lit(i['kaptName'])}, {lit(code)}, {lit(i.get('bjdCode'))}, {lit(today)})"
