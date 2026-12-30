@@ -11,6 +11,11 @@ on:
     # 마지막으로 끝난 실행이 실패일 때만 돌고, 아니면 스스로 취소(daily.yml 과 같은 방식)
     - cron: "41 8 * * *"    # 17:41 KST
   workflow_dispatch:
+    inputs:
+      retry:
+        description: "실패한 새벽 수집을 다시 받는 실행(매일 수집이 부름). 끝나면 화면도 다시 만든다"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,8 +88,8 @@ jobs:
             [ "$rc" -eq 2 ] && break   # 호출 한도 초과·연속 접속 실패 → 다음 날 이어서
           done
           exit $rc
-      - name: 화면에 반영 (저녁에 다시 받았을 때만)
-        if: ${{ success() && github.event_name == 'schedule' && github.event.schedule == '41 8 * * *' }}
+      - name: 화면에 반영 (다시 받았을 때만)
+        if: ${{ success() && (inputs.retry || (github.event_name == 'schedule' && github.event.schedule == '41 8 * * *')) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/site.yml/dispatches" -f ref="${{ github.ref_name }}"

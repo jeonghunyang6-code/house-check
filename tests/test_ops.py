@@ -80,3 +80,28 @@ def test_timed_out(monkeypatch):
     assert [(r["name"], r["step"]) for r in out] == [("rone", "실행 · 시간 초과")]
     lim = ops.limits()
     assert lim["rone"] == 120 and lim["site"] == 30 and lim["daily-snapshot"] == 120
+
+
+def test_retry_in_progress_waits_for_result(monkeypatch):
+    """2026-12-30: 새벽 수집은 매일 수집이 끝나며 다시 받는 중, 좌표는 두 번 실패 → 좌표 한 줄만 알리고, 저장 시각은 다시 받기 시작 직전(그 결과가 실패면 다음에 알림)."""
+    from jobs import notify as N
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_REF_NAME", "main")
+    bad = [{"id": 1, "name": "geo", "created_at": "2026-12-29T13:44:00Z"}, {"id": 2, "name": "geo", "created_at": "2026-12-30T00:42:00Z"},
+           {"id": 3, "name": "morning", "created_at": "2026-12-30T00:43:00Z"}]
+    going = [{"id": 4, "name": "morning", "created_at": "2026-12-30T02:39:00Z"}]
+
+    def opener(req, timeout=30):
+        u = req.full_url
+        rows = bad if "status=failure" in u else going if "status=in_progress" in u else []
+        return io.BytesIO(json.dumps({"jobs": []} if "/jobs" in u else {"workflow_runs": rows}).encode())
+    real = ops.failures
+    monkeypatch.setattr(ops, "failures", lambda since: real(since, opener))
+    monkeypatch.setattr(N, "select", lambda db, q: [{"v": "2026-12-29T03:55:00+00:00"}])
+    lines, at = N.ops_lines(None)
+    assert len(lines) == 2 and "1건" in lines[0] and "단지 좌표" in lines[1] and "2번" in lines[1]
+    assert at.startswith("2026-12-30T02:38:59")
+    going.clear()                                    # 다시 받는 중이 아니면 그대로 알림
+    lines, at = N.ops_lines(None)
+    assert len(lines) == 3 and "2건" in lines[0] and not at.startswith("2026-12-30T02:38")

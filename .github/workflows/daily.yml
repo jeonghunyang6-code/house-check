@@ -157,3 +157,21 @@ jobs:
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "VACUUM FULL complex_metrics" -c "VACUUM FULL complexes"
           if [ "$(TZ=Asia/Seoul date +%u)" = 7 ]; then psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "VACUUM FULL deals" -c "VACUUM FULL rents" -c "VACUUM FULL rent_events" -c "VACUUM FULL rent_monthly" -c "VACUUM FULL right_deals"; fi
+      - name: 실패한 새벽 수집·단지 좌표 다시 받기
+        # 2026-12-30: morning 이 공공데이터포털 끊김으로 실패하면 저녁까지, geo(SGIS)는 다음 날까지 기다렸다. 이 수집이 끝났으면 한 시간쯤 지난 뒤라 바로 다시 한 번.
+        # 돌고 있거나 기다리는 실행이 있으면 안 부른다. 이 단계가 실패해도 수집은 성공
+        if: ${{ success() && !inputs.dry_run && !inputs.months }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+        run: |
+          for w in morning geo; do
+            last=$(gh api "repos/$REPO/actions/workflows/$w.yml/runs?per_page=30&branch=$REF" \
+              --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | "\(.status) \(.conclusion)"')
+            echo "$w 마지막 실행: ${last:-없음}"
+            case "$last" in "completed failure"|"completed timed_out") ;; *) continue ;; esac
+            if [ $w = morning ]; then set -- -f "inputs[retry]=true"; else set --; fi
+            gh api -X POST "repos/$REPO/actions/workflows/$w.yml/dispatches" -f ref="$REF" "$@" && echo "$w 다시 받기 시작"
+          done

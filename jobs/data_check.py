@@ -23,8 +23,9 @@ from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
 from collector.presale import sgg_of
 from collector.regions import REGIONS
+from collector.volume import not_bulk
 
-SEEN = "data_seen"   # user_state: {at, rows, keys, price, zones, picked, open}
+SEEN = "data_seen"   # user_state: {at, rows, keys, ppm, zones, picked, open}
 TEMPLATE = Path(__file__).resolve().parents[1] / "tools" / "prototype" / "template_v2.html"
 
 DIST = ("6371000 * 2 * asin(least(1, sqrt(power(sin(radians(({a}.lat - {b}.lat)::float8 / 2)), 2) + cos(radians({a}.lat::float8)) * cos(radians({b}.lat::float8))"
@@ -67,8 +68,10 @@ ROWS = " UNION ALL ".join(f"SELECT '{k}' k, count(*) n FROM {q}" for k, q in {
     "ipju": "ipju_plan", "redev": "redev_zone", "kapt": "kapt_complexes", "rone": "rone_weekly", "kb": "kb_weekly", "region_monthly": "region_monthly",
     "macro": "macro_monthly", "right": "right_deals", "drive": "complex_drive", "gongsi": "complex_gongsi"}.items())
 
-PRICE = ("SELECT region_code r, percentile_cont(0.5) WITHIN GROUP (ORDER BY price_10k / area_m2) p FROM deals "
-         "WHERE contract_date > current_date - 180 AND NOT is_cancelled GROUP BY 1 HAVING count(*) >= 100")
+# 2026-12-30: 새로 지은 임대용 단지를 업체가 통째로 산 거래(하루에 한 단지 309건)로 한 구가 +27% 튄 것처럼 알림 → 화면 계산처럼 일괄 매매를 뺀다.
+# 기준값 이름을 price → ppm 으로 바꿔, 옛 방식으로 잰 값과 비교해 또 튄 것처럼 보이지 않게 한다(첫날은 비교 없이 새 기준만 저장)
+PRICE = (f"SELECT region_code r, percentile_cont(0.5) WITHIN GROUP (ORDER BY price_10k / area_m2) p FROM deals "
+         f"WHERE contract_date > current_date - 180 AND NOT is_cancelled AND {not_bulk()} GROUP BY 1 HAVING count(*) >= 100")
 
 # 최근 주가 한도보다 크게 움직인 지역. 🔧 역대 최대: 매매 2.95%, 전세 3.05%, 수급 26.6%
 JUMPS = ("WITH w AS (SELECT stat, cls_id, week_date, value, lag(value) OVER (PARTITION BY stat, cls_id ORDER BY week_date) p FROM rone_weekly WHERE week_date > current_date - 60), "
@@ -140,9 +143,9 @@ def check(db: Db, folder: str, old: dict, today: date) -> tuple[list[C.Problem],
     fr = select(db, " UNION ALL ".join(f"SELECT {lit(k)} k, {lit(n)} AS name, {q} last, {d} days" for k, n, q, d in FRESH))
     found = (C.places(select(db, PLACES) + by_address(db)) + C.zones(old.get("zones") or {}, zone, picked, old.get("picked") or {})
              + C.screen(old.get("keys") or {}, keys, TEMPLATE.read_text(encoding="utf-8")) + C.counts(old.get("rows") or {}, rows)
-             + C.prices(old.get("price") or {}, price, REGIONS) + C.index_jumps([{**r, "name": STAT.get(r["k"], r["k"])} for r in select(db, JUMPS)])
+             + C.prices(old.get("ppm") or {}, price, REGIONS) + C.index_jumps([{**r, "name": STAT.get(r["k"], r["k"])} for r in select(db, JUMPS)])
              + C.fresh(fr, today))
-    new = {"at": today.isoformat(), "rows": rows, "keys": keys, "price": price, "zones": {k: v[:6] for k, v in zone.items()},
+    new = {"at": today.isoformat(), "rows": rows, "keys": keys, "ppm": price, "zones": {k: v[:6] for k, v in zone.items()},
            "picked": {z: zone[z] for z in picked if z in zone}}
     return found, new
 

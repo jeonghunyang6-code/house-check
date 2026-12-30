@@ -234,8 +234,18 @@ def ops_lines(db: Db) -> tuple[list[str], str | None]:
         return [], None
     if runs is None:
         return [], None
+    # 2026-12-30: 다시 받는 중인 것은 빼고, 다음 알림이 그 결과부터 보게 저장 시각을 다시 받기 시작 직전으로 되돌린다. 같은 작업은 한 줄로
+    wait = [r["retry_at"] for r in runs if r.get("retry_at")]
+    if wait:
+        now = min(now, min(wait) - timedelta(seconds=1))
+    last, times = {}, {}
+    for r in runs:
+        if not r.get("retry_at"):
+            last[r["name"]] = r
+            times[r["name"]] = times.get(r["name"], 0) + 1
+    runs = list(last.values())
     lines = [f"{'⚠️' if r['important'] else '▫️'} {r['label']} 실패 · {r['at'].astimezone(KST):%m/%d %H:%M}" + (f" · {html.escape(r['step'])}" if r["step"] else "")
-             for r in runs]
+             + (f" · {times[r['name']]}번" if times[r["name"]] > 1 else "") for r in runs]
     return ([f"🛠️ <b>자동 작업 실패 {len(runs)}건</b>(Claude 에게 '실패 확인')", *lines] if lines else []), now.isoformat()
 
 

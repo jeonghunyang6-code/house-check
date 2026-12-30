@@ -109,6 +109,16 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
                 out.append({"name": name, "label": LABEL.get(name, name), "important": name in IMPORTANT, "step": step, "at": at, "url": run.get("html_url", "")})
     except OpsError:
         pass
+    # 2026-12-30: 이미 다시 받는 중이면 표시(retry_at) → 알림은 그 결과가 실패일 때만(jobs/notify.ops_lines)
+    try:
+        for st in ("in_progress", "queued") if out else ():
+            qp = urllib.parse.urlencode({"status": st, "branch": branch, "per_page": 50})
+            for run in _get(f"/repos/{repo}/actions/runs?{qp}", token, opener).get("workflow_runs", []):
+                for r in out:
+                    if r["name"] == run.get("name") and _t(run["created_at"]) > r["at"]:
+                        r["retry_at"] = min(r.get("retry_at") or _t(run["created_at"]), _t(run["created_at"]))
+    except OpsError:
+        pass   # 모르면 그대로 알린다
     return sorted(out, key=lambda r: r["at"])
 
 

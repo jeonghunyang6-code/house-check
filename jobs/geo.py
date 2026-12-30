@@ -27,10 +27,13 @@ from collector.archive import open_store
 from collector.db import Db, DbError, connect, lit, select
 from collector.infra import dist_m, nearest
 from collector.regions import REGIONS
-from collector.sgis import Sgis, SgisError, SgisUnreachable, accept, address_candidates
+from collector.sgis import Sgis, SgisError, SgisUnreachable, accept, address_candidates, moved_to, probe
 
 KST = ZoneInfo("Asia/Seoul")
 FAIL_STREAK = 20
+
+
+OUTAGE_PAUSES = (60, 300)   # 2026-12-30: SGIS 가 몇 분씩 끊겼다 되기를 반복(02:51 실패 → 02:53 정상, UTC) → 쉬고 같은 주소를 다시. 그래도 안 되면 멈춘다
 
 
 def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
@@ -48,13 +51,27 @@ def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
             db.query("BEGIN;\n" + "\n".join(batch) + "\nCOMMIT;")
             batch.clear()
 
+    pauses = list(OUTAGE_PAUSES)
+
+    def geocode(addr):
+        while True:
+            try:
+                return sg.geocode(addr)
+            except SgisUnreachable:
+                if not pauses:
+                    raise
+                flush()
+                wait = pauses.pop(0)
+                print(f"  SGIS 접속 불가 → {wait}초 쉬고 다시", file=sys.stderr, flush=True)
+                time.sleep(wait)
+
     shown = 0
     for c in todo:
         hit, method, seen = None, "none", []
         try:
             rn = REGIONS.get(c["region_code"], "")
             for m, addr in address_candidates(rn, c["umd_name"], c["jibun"], c["road_addr"], c["kapt_road"]):
-                h = sg.geocode(addr)
+                h = geocode(addr)
                 seen.append((addr, h))
                 if accept(h, c["bjd_code"], c["umd_name"], rn):
                     hit, method = h, m
@@ -66,6 +83,9 @@ def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
         except SgisUnreachable as e:   # 재시도 4번 끝에도 접속 못 함(약 3분) → 다음 단지도 같으니 멈추고 다음 날 다시(12-22·12-29 는 약 1시간씩 기다림)
             flush()
             print(f"  SGIS 접속 불가로 중단: {e} (좌표 {ok}개 받음, 나머지는 다음 실행에)", file=sys.stderr)
+            new = moved_to()
+            if new:
+                print(f"::error::SGIS 서버 주소가 {new} 로 바뀐 듯 → collector/sgis.py BASE 를 확인하고 고칠 것", flush=True)
             return 2
         except SgisError as e:
             err += 1
@@ -233,13 +253,19 @@ def run_lifezone(db: Db) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["geocode", "stations", "boundary", "lifezone"])
+    ap.add_argument("mode", choices=["geocode", "stations", "boundary", "lifezone", "check"])
     ap.add_argument("--archive", default=os.environ.get("HC_ARCHIVE"), help="boundary: 경계 원본을 둘 곳 (gh | dir:경로)")
     ap.add_argument("--limit", type=int, default=5000)
     ap.add_argument("--retry-none", action="store_true")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
     t0 = time.monotonic()
+    if a.mode == "check":   # 접속만 확인(DB·키 안 씀). 새 주소·옛 주소·공공데이터포털(견줄 곳)을 20초 간격으로 세 번
+        for i in range(3):
+            for h in ("sgisapi.mods.go.kr", "sgisapi.kostat.go.kr", "apis.data.go.kr"):
+                print(f"  {i + 1}회 {h}: {probe(h, 12)}", flush=True)
+            time.sleep(20 if i < 2 else 0)
+        return 0
     try:
         if a.mode == "boundary":
             rc = run_boundary(connect(a.db), Sgis(), a.archive)
