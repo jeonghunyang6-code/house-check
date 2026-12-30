@@ -1,0 +1,16 @@
+# 새로 생기는 역 위치 교차검증 (tools/station_check/check.py). 비밀 값 없음. projects.py 의 새 역을 넣거나 고친 뒤 손으로 돌린다
+name: station_check
+on:
+  push:
+    branches: [claude/station-check]
+    paths: [tools/station_check/**]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/station_check/check.py
