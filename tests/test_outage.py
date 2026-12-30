@@ -194,6 +194,7 @@ def _geo(monkeypatch, geocode):
             calls.append(addr)
             return geocode(len(calls))
     monkeypatch.setattr(geo, "moved_to", lambda: "new.example")
+    monkeypatch.setattr(geo.time, "sleep", lambda n: None)
     db = FakeDb()
     return geo.run_geocode(db, Sg(), 10, False, date(2026, 12, 30)), calls, "\n".join(db.sql)
 
@@ -205,10 +206,20 @@ def test_geo_stops_at_first_outage_and_keeps_received(monkeypatch, capsys):
             return {"x": "127.1", "y": "37.5", "leg_cd": "1171010700"}
         raise sgis.SgisUnreachable("URLError")
     rc, calls, sql = _geo(monkeypatch, g)
-    assert rc == 2 and len(calls) == 2                       # 실패로 끝나고, 첫 끊김에서 멈춤
+    assert rc == 2 and len(calls) == 2 + len(geo.OUTAGE_PAUSES)   # 같은 주소만 쉬며 다시 해 보고 실패로 끝남
     assert "'a1'" in sql and "'a2'" not in sql and "'none'" not in sql   # 받은 것은 저장, 나머지는 비워 둬 다음 날 다시
     cap = capsys.readouterr()
     assert "접속 불가" in cap.err and "new.example" in cap.out
+
+
+def test_geo_short_outage_recovers(monkeypatch):
+    """2026-12-30: 02:51 끊김 → 02:53 정상. 쉬었다 다시 하면 다섯 곳 다 받고 성공으로 끝난다."""
+    def g(n):
+        if n in (2, 3):
+            raise sgis.SgisUnreachable("URLError")
+        return {"x": "127.1", "y": "37.5", "leg_cd": "1171010700"}
+    rc, calls, sql = _geo(monkeypatch, g)
+    assert rc == 0 and len(calls) == 7 and all(f"'a{i}'" in sql for i in range(1, 6)) and "'none'" not in sql
 
 
 def test_sgis_moved_to():

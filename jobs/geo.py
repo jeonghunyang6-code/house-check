@@ -33,6 +33,9 @@ KST = ZoneInfo("Asia/Seoul")
 FAIL_STREAK = 20
 
 
+OUTAGE_PAUSES = (60, 300)   # 2026-12-30: SGIS 가 몇 분씩 끊겼다 되기를 반복(02:51 실패 → 02:53 정상, UTC) → 쉬고 같은 주소를 다시. 그래도 안 되면 멈춘다
+
+
 def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
     cond = "c.geo_at IS NULL" + (" OR c.geo_method = 'none'" if retry_none else "")
     todo = select(db, f"""SELECT c.apt_seq, c.region_code, c.umd_name, c.jibun, c.road_addr, c.bjd_code, k.road_addr AS kapt_road
@@ -48,13 +51,27 @@ def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
             db.query("BEGIN;\n" + "\n".join(batch) + "\nCOMMIT;")
             batch.clear()
 
+    pauses = list(OUTAGE_PAUSES)
+
+    def geocode(addr):
+        while True:
+            try:
+                return sg.geocode(addr)
+            except SgisUnreachable:
+                if not pauses:
+                    raise
+                flush()
+                wait = pauses.pop(0)
+                print(f"  SGIS 접속 불가 → {wait}초 쉬고 다시", file=sys.stderr, flush=True)
+                time.sleep(wait)
+
     shown = 0
     for c in todo:
         hit, method, seen = None, "none", []
         try:
             rn = REGIONS.get(c["region_code"], "")
             for m, addr in address_candidates(rn, c["umd_name"], c["jibun"], c["road_addr"], c["kapt_road"]):
-                h = sg.geocode(addr)
+                h = geocode(addr)
                 seen.append((addr, h))
                 if accept(h, c["bjd_code"], c["umd_name"], rn):
                     hit, method = h, m
