@@ -193,6 +193,7 @@ def _geo(monkeypatch, geocode):
         def geocode(self, addr):
             calls.append(addr)
             return geocode(len(calls))
+    monkeypatch.setattr(geo, "moved_to", lambda: "new.example")
     db = FakeDb()
     return geo.run_geocode(db, Sg(), 10, False, date(2026, 12, 30)), calls, "\n".join(db.sql)
 
@@ -206,7 +207,28 @@ def test_geo_stops_at_first_outage_and_keeps_received(monkeypatch, capsys):
     rc, calls, sql = _geo(monkeypatch, g)
     assert rc == 2 and len(calls) == 2                       # 실패로 끝나고, 첫 끊김에서 멈춤
     assert "'a1'" in sql and "'a2'" not in sql and "'none'" not in sql   # 받은 것은 저장, 나머지는 비워 둬 다음 날 다시
-    assert "접속 불가" in capsys.readouterr().err
+    cap = capsys.readouterr()
+    assert "접속 불가" in cap.err and "new.example" in cap.out
+
+
+def test_sgis_moved_to():
+    """2026-12-30: 옛 주소는 첫 화면만 새 주소로 넘겼다(302). 새 서버 이름을 알려 주고, 키는 보내지 않는다."""
+    seen = []
+
+    def op(code, loc=None):
+        def f(url, timeout):
+            seen.append(url)
+            raise urllib.error.HTTPError(url, code, "x", {"Location": loc} if loc else {}, io.BytesIO())
+        return f
+    old = "https://old.example/OpenAPI3"
+    assert sgis.moved_to(old, op(302, "https://new.example/")) == "new.example"
+    assert sgis.moved_to(old, op(302, "https://old.example/x")) is None and sgis.moved_to(old, op(302, "/x")) is None
+    assert sgis.moved_to(old, op(503)) is None
+    assert set(seen) == {"https://old.example/"}
+
+    def down(url, timeout):
+        raise TimeoutError()
+    assert sgis.moved_to(old, down) is None
 
 
 def test_geo_bad_address_error_goes_on(monkeypatch):

@@ -1,6 +1,6 @@
 """통계청 SGIS 오픈 API: 주소 → 좌표, 행정동 경계 (2026-10-14 GitHub 러너에서 실제 응답으로 확인).
 
-키: SGIS_CONSUMER_KEY, SGIS_CONSUMER_SECRET (출력 금지). 이 클라우드 세션은 sgisapi.kostat.go.kr 접속이 막혀 있어 Actions 에서 돈다.
+키: SGIS_CONSUMER_KEY, SGIS_CONSUMER_SECRET (출력 금지). 이 클라우드 세션은 sgisapi.mods.go.kr 접속이 막혀 있어 Actions 에서 돈다.
 - 인증    GET /OpenAPI3/auth/authentication.json?consumer_key=&consumer_secret= → result.accessToken
 - 좌표    GET /OpenAPI3/addr/geocodewgs84.json?accessToken=&address=&resultcount=1
           → result.resultdata[0]: x(경도), y(위도), adm_cd(SGIS 행정동 8자리), adm_nm, leg_cd(법정동 10자리, 예 1171010700), leg_nm
@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = "https://sgisapi.kostat.go.kr/OpenAPI3"
+BASE = "https://sgisapi.mods.go.kr/OpenAPI3"   # 2026-12-30: 통계청 → 국가데이터처. 옛 주소(sgisapi.kostat.go.kr)는 첫 화면만 새 주소로 넘기고 API 는 응답이 없다
 
 
 class SgisError(Exception):
@@ -29,6 +29,25 @@ class SgisError(Exception):
 
 class SgisUnreachable(SgisError):
     """서버에 아예 접속이 안 됨(시간 초과·끊김). 주소 탓이 아니므로 '못 찾음'으로 적으면 안 된다(2026-12-21)."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def moved_to(base: str = BASE, opener=None) -> str | None:
+    """접속이 안 될 때 첫 화면이 다른 서버로 넘기는지(= 주소가 바뀐 것) 확인해 새 서버 이름만 돌려준다. 키는 보내지 않고, 새 주소를 저절로 따라가지도 않는다.
+    2026-12-30: 주소 변경을 '서버 응답 없음'으로만 알아 며칠 실패했다."""
+    host = urllib.parse.urlsplit(base).netloc
+    try:
+        (opener or urllib.request.build_opener(_NoRedirect).open)(f"https://{host}/", timeout=20).close()
+    except urllib.error.HTTPError as e:
+        new = urllib.parse.urlsplit(e.headers.get("Location") or "").netloc if 300 <= e.code < 400 else ""
+        return new if new and new != host else None
+    except OSError:
+        pass
+    return None
 
 
 class Sgis:
