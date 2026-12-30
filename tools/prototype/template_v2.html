@@ -2150,7 +2150,7 @@ document.addEventListener('toggle', (e) => { const d = e.target; if (!d.classLis
   const o = store.get('v2-dfold', {}); o[d.dataset.f] = d.open; store.set('v2-dfold', o); if (d.open && d.dataset.f === 'map') { try { nmapFit(); } catch (_) {} } }, true);
 setTimeout(() => { const o = store.get('v2-dfold', {}); document.querySelectorAll('.dfold').forEach(d => { d.open = !!o[d.dataset.f] || !!d.closest('.pcv'); }); });
 /* ⑫ 두 단지 비교(2026-12-11 사용자): 지금 상세 단지 vs 관심 단지 하나. 화면에 이미 있는 숫자만(기준 시세·최저 호가·예산 대비·1년·전세가율·역·강남·세대·연차) */
-function lowAsk(seq, ag0) { const r = areaRow(seq), ag = ag0 || (r ? r.ag : +AREA), A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(), last = ds[ds.length - 1];
+function lowAsk(seq) { const r = areaRow(seq), ag = r ? r.ag : +AREA, A = store.get('v2-naver', {})[seq] || {}, ds = Object.keys(A).sort(), last = ds[ds.length - 1];
   const v = last ? (A[last] || []).filter(x => x.t === '매매' && x.ex != null && Math.abs(Math.floor(x.ex) - ag) <= 1).map(x => x.p) : []; return v.length ? Math.min(...v) : null; }
 function cmpHtml(a, b) {
   const col = (seq) => { const c = useFull(seq) ? CXS[seq] : null, inf = infoOf(seq), ref = cxRef(seq), lo = lowAsk(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq), L = sigList(seq) || [];
@@ -4548,12 +4548,12 @@ const PWC = {
   dt: ['실거래', 66, 58, r => r.d && r.d.t, 1, r => r.d.few ? '<span class="q" data-t="최근 반년 거래가 3건이 안 돼요">적음</span>' : r.d.t == null ? pNo : r.d.t < 0 ? sgn(r.d.t) : `<span class="q">${sgn(r.d.t)}</span>`], dp: ['지난 하락장', 88, 82, r => r.d && r.d.o, 1, r => r.d.o == null ? pNo : sgn(r.d.o, 0)],
   dv: ['볼 값', 66, 58, r => r.d && r.d.val, 1, r => r.d.val ? eok(r.d.val) : pNo], dl: ['남은 폭', 72, 64, r => r.d && r.d.l == null ? null : -r.d.l, 1, r => pwLeft(r.d, 1)] };
 /* '하락'(2026-12-30 사용자): 이번 고점에서 호가·실거래가 얼마나 내려왔고 볼 값까지 얼마 남았나. 고점·지난 하락장은 web/api/deals.js cycle(비밀 문구 화면만), 볼 값은 user_state buy_vals(읽기만)
-   볼 값을 옆 평형(±10㎡)으로만 정한 단지는 그 평형으로 보여 줌(이름 옆에 평형) */
+   평형은 다른 칸과 똑같이 고른 평형(2026-12-30 사용자 '관심 단지는 전부 59'). 볼 값도 같은 평형(±3㎡)만 */
 const dnOk = () => !!(window.HC_WEB && HC_WEB.ok);
 function pwDn(r) {
-  const s = r.s, a0 = r.r ? r.r.ag : +AREA, B = ((store.get('buy_vals', {}) || {}).l || []).filter(x => x[0] === s), b = B.find(x => Math.abs(x[1] - a0) <= 3) || B.find(x => Math.abs(x[1] - a0) <= 10), ag = b && Math.abs(b[1] - a0) > 3 ? b[1] : a0;
-  dealsY(s, () => { if (pwCol === 'd') pcWatch(); }); const C = DCY[s] || {}, k = Object.keys(C).map(Number).filter(z => Math.abs(z - ag) <= 3).sort((x, y) => Math.abs(x - ag) - Math.abs(y - ag))[0], c = C[k] || [], ask = ag === a0 ? r.low : lowAsk(s, ag), pc = (x, y) => x && y ? (x / y - 1) * 100 : null;
-  return { ag, oth: Math.abs(ag - AREA) > 1 ? ag : 0, ask, val: b ? b[2] : null, pk: c[0], pm: c[1], now: c[2], few: !!DCY[s] && !(c[0] && c[3] >= 3), t: c[3] >= 3 ? pc(c[2], c[0]) : null, a: pc(ask, c[0]), o: c[4] == null ? null : c[4], v: b ? pc(b[2], c[0]) : null, l: b && ask ? pc(b[2], ask) : null };
+  const s = r.s, ag = r.r ? r.r.ag : +AREA, B = ((store.get('buy_vals', {}) || {}).l || []).filter(x => x[0] === s), b = B.find(x => Math.abs(x[1] - ag) <= 3);
+  dealsY(s, () => { if (pwCol === 'd') pcWatch(); }); const C = DCY[s] || {}, k = Object.keys(C).map(Number).filter(z => Math.abs(z - ag) <= 3).sort((x, y) => Math.abs(x - ag) - Math.abs(y - ag))[0], c = C[k] || [], ask = r.low, pc = (x, y) => x && y ? (x / y - 1) * 100 : null;
+  return { ag, oth: r.oth, ask, val: b ? b[2] : null, pk: c[0], pm: c[1], now: c[2], few: !!DCY[s] && !(c[0] && c[3] >= 3), t: c[3] >= 3 ? pc(c[2], c[0]) : null, a: pc(ask, c[0]), o: c[4] == null ? null : c[4], v: b ? pc(b[2], c[0]) : null, l: b && ask ? pc(b[2], ask) : null };
 }
 const pwLeft = (d, b) => d.l == null ? (b ? pNo : '') : d.l >= 0 ? `<${b ? 'b' : 'span'} class="ok">닿음</${b ? 'b' : 'span'}>` : d.l > -5 ? `<${b ? 'b' : 'span'} class="ok">${b ? '' : '남은 '}${sgn(d.l, b ? 1 : 0)}</${b ? 'b' : 'span'}>` : `${b ? '' : '남은 '}${sgn(d.l, b ? 1 : 0)}`;
 /* 고점 = 오른쪽 세로줄. 회색 = 지난 하락장 깊이, 파랑 = 지금 호가까지, 검은 줄 = 실거래, 초록 줄 = 볼 값 */
