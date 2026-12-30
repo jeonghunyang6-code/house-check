@@ -89,6 +89,10 @@ if "--web" in sys.argv:
               " return window.__DP2; }).then(function (late) { Object.assign(window.__D, late); run('hc-b'); document.body.classList.add('hc-b'); }).catch(fail); })();</script>\n")
     page = ('<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="robots" content="noindex, nofollow">\n'
+            # 2026-12-30 홈 화면 아이콘: 앱처럼 열기(web/manifest.webmanifest). 아이폰은 apple-touch-icon 을 씀
+            '<link rel="manifest" href="/manifest.webmanifest">\n<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">\n<link rel="apple-touch-icon" href="/icon-180.png">\n'
+            '<meta name="apple-mobile-web-app-title" content="집 고르기">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n'
+            '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">\n<meta name="theme-color" content="#0f1520" media="(prefers-color-scheme: dark)">\n'
             # 2026-10-26 속도: 데이터 받기를 <head> 맨 앞에서 시작(글꼴 CSS·본문 HTML 을 기다리지 않게) → 약 0.4초
             + "<script>window.__DP = fetch('data.json?v=" + ver + "').then(function (r) { return r.json(); });"
             + " window.__DP2 = fetch('data2.json?v=" + ver2 + "').then(function (r) { return r.json(); });"
