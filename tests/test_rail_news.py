@@ -38,6 +38,20 @@ def test_every_live_project_is_watched_once():
     ("“도시정비 사업 가속도…강북횡단선 임기 내 착공”", "강북횡단선", None),
     ("동북선 경전철 2027년 개통…상계~왕십리 환승 없이 25분", "동북선", None),       # 목표를 되풀이한 기사
     ("위례신사선 예타 통과 수혜 아파트 분양", "위례신사선", None),
+    # 역 위치·정차·경유(2026-12-30 '알림만 보강'). 위 다섯은 앞으로 나올 꼴, 아래는 실제 기사
+    ("GTX-D 강동구 정차역 천호역 확정", "GTX-D", "역 위치"),
+    ("GTX-D 강동 정차역, 고덕역으로 결정", "GTX-D", "역 위치"),
+    ("GTX-D 황산사거리 경유 확정", "GTX-D", "역 위치"),
+    ("GTX-D 고덕역 제외…천호역 낙점", "GTX-D", "역 위치"),
+    ("위례신사선 하남 연장 감일역 신설 확정", "위례신사선 하남 연장", "역 위치"),
+    ("GTX-B노선 연수구 구도심 추가역 공식 확정", "GTX-B", "역 위치"),
+    ("인천 청학사거리 GTX-B역 신설 확정…2694억원 투입해 2034년 개통 추진", "GTX-B", "역 위치"),
+    ("GTX-B 갈매역 정차, 경제성 0.83→1.01 반전…신동화 구리시장, 정부 결단...", "GTX-B", None),
+    ("GTX-B 실시계획 승인 임박, 승인 시 추가역 '청학역'", "GTX-B", None),
+    ("‘철근 누락’ GTX 삼성역 보강방안 결정…내년 5월 무정차 통과", "GTX-A 삼성역", None),
+    ("GTX-A 삼성역 무정차 확정", "GTX-A 삼성역", None),
+    ("GTX-D 노선 미확정에 주민 혼란", "GTX-D", None),
+    ("남양주 광역철도 5개·도로 1개 노선 확정…송파하남선 연장 추가검토", "3호선 하남 연장(송파하남선)", None),
 ])
 def test_titles(title, key, step):
     x = R.line_of(title)
@@ -52,6 +66,7 @@ def test_candidates_need_three_presses_except_failed_bids():
     assert R.candidates(two + [art("c", t, date(2026, 12, 20))], T0) == []                       # 사흘 밖
     assert [c.id for c in R.candidates(two + [art("c", t)], T0)] == ["3호선 하남 연장(송파하남선)|착공"]
     assert len(R.candidates([art(p, "송파하남선 1공구 또 유찰") for p in "ab"], T0)) == 1
+    assert [c.id for c in R.candidates([art("a", "GTX-D 정차역 천호역 확정"), art("b", "GTX-D 천호역 정차 확정")], T0)] == ["GTX-D|역 위치"]
 
 
 def test_fresh_is_quiet_while_news_continues():
