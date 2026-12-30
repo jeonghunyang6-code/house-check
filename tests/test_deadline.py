@@ -210,3 +210,14 @@ def test_press_failure_keeps_old_rule(monkeypatch):
     def bad(*a): raise PR.PressError("HTTP 403")
     monkeypatch.setattr(J.PR, "fetch", bad)
     assert J.press_items(T0) is None
+
+
+def test_dsr_income_waits_for_final_rule():
+    w = D.watch_of("DSR 소득 산정 변경")
+    def due(): return D.Due(date(2027, 1, 25), "대출", "DSR 소득 산정 변경 시행 예정", w)
+    ok = "금감원이 세칙을 확정해 DSR 소득 산정 기준이 1월 25일부터 시행된다."
+    after, before = date(2027, 1, 12), date(2026, 12, 30)
+    assert not D.collect(due(), [art(p, "DSR 소득 산정 시행", ok, before) for p in "abc"], after).press                    # 예고 때 기사
+    assert not D.collect(due(), [art("a", "새해 달라지는 대출", "DSR 소득 산정은 1월부터 평균으로 바뀌어 시행된다.", after),
+                                 art("b", "DSR 소득 산정 예고", "사전예고한 DSR 소득 산정 개정안을 1월 25일 시행한다.", after)], after).press
+    assert D.collect(due(), [art(p, "DSR 소득 산정 시행", ok, after) for p in "abc"], after).found
