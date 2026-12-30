@@ -86,6 +86,7 @@ def test_daily_head_counts_quick_sales(monkeypatch):
     monkeypatch.setattr(N, "site", lambda db: "")
     monkeypatch.setattr(N, "my_area", lambda db: 84)
     monkeypatch.setattr(N, "apt_new", lambda db: ([], []))
+    monkeypatch.setattr(N.buyval, "daily", lambda *a: [])
     assert N.daily(None).split("\n")[0] == "🔔 <b>관심 단지 84㎡ 새 거래 2건</b> · 🔻<b>급매 1건</b>"
     monkeypatch.setattr(N, "deals", lambda db, seqs, days: rows[1:])
     assert N.daily(None).split("\n")[0] == "🔔 <b>관심 단지 84㎡ 새 거래 1건</b>"
@@ -205,6 +206,7 @@ def test_daily_apt_only_and_mark_after_send(monkeypatch):
                  "apt_new": lambda db: ([_apt()], ["1", "9"]), "connect": lambda b: _Db(), "mark_redev": lambda db: None,
                  "apt_regions": lambda db: []}.items():
         monkeypatch.setattr(N, k, v)
+    monkeypatch.setattr(N.buyval, "daily", lambda *a: [])
     marked = []
     monkeypatch.setattr(N, "mark_apt", lambda db, hs: marked.append(list(hs)))
     assert N.daily(None).startswith("🏢 <b>새 청약 공고 1건</b>")
@@ -277,7 +279,7 @@ def test_quiet_carry_over(monkeypatch):
     # main: 막히면 남기고, 보내면 지움 — 막힌 날부터 기간이 넓어짐
     st.clear()
     days = []
-    for k, v in {"daily": lambda d, o, a, n: days.append(n) or "x", "connect": lambda b: db}.items():
+    for k, v in {"daily": lambda d, o, a, n, b: days.append(n) or "x", "connect": lambda b: db}.items():
         monkeypatch.setattr(N, k, v)
     monkeypatch.setattr(N.T, "send", lambda d, t, force=False: "quiet")
     assert N.main(["daily"]) == 0 and N.DAILY_PENDING in st

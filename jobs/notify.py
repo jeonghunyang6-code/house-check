@@ -24,6 +24,7 @@ import sys
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from collector import buyval
 from collector import telegram as T
 from collector.db import Db, DbError, connect, lit, select
 from collector.promises import PROMISES, overdue as promise_overdue
@@ -265,7 +266,7 @@ def apt_only(db: Db, apt_out: list) -> str | None:
     return "\n".join(apt_lines(ap, watch(db), my_area(db), datetime.now(KST).date(), apt_regions(db)) + ([f"\n{url}"] if url else []))
 
 
-def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None, days: int = 1) -> str | None:
+def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None, days: int = 1, buy_out: list | None = None) -> str | None:
     seqs = watch(db)
     rows, mb, rd = deals(db, seqs, days), db_mb(db), redev_changes(db, seqs)
     ap, ap_hs = apt_new(db)
@@ -276,7 +277,8 @@ def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None, days
     if ops_out is not None:
         ops_out.append(at)
     warn += op
-    if not rows and not warn and not rd and not ap:
+    buy = buyval.daily(db, days, eok, buy_out)   # 2026-12-30 사용자: 볼 값에 닿은 거래·호가를 맨 위에
+    if not rows and not warn and not rd and not ap and not buy:
         return None
     url = site(db)
     # 2026-11-12 사용자: 사이트에서 고른 평형(59㎡) 거래만 한 줄씩, 다른 평형은 맨 아래 한 줄 요약(신고가·급매 표시는 남김)
@@ -297,7 +299,7 @@ def daily(db: Db, ops_out: list | None = None, apt_out: list | None = None, days
             f"{html.escape(r['prev'])} → <b>{html.escape(r['stage'])}</b> · {html.escape(r['near_name'] or '')} 근처" for r in rd]
     if ap:
         head += ([""] if head else []) + apt_lines(ap, seqs, ag, datetime.now(KST).date(), apt_regions(db))
-    return "\n".join(warn + head + ([f"\n{url}"] if url and (rows or rd or ap) else []))
+    return "\n".join(warn + buy + head + ([f"\n{url}"] if url and (rows or rd or ap or buy) else []))
 
 
 def my_area(db: Db) -> int:
@@ -619,6 +621,7 @@ def weekly(db: Db, save: bool = True) -> str:
             parts.append(f"{'📈' if ch > 0 else '📉' if ch < 0 else '➖'} {names[c]} {ch:+.2f}%")
     if parts:
         out.append("  ".join(parts) + f"\n<i>부동산원 {wk[-1]['d'][5:].replace('-', '/')} 주</i>")
+    out += buyval.weekly(db, eok)
     seqs = watch(db)
     ag = my_area(db)
     # 2026-11-17 사용자: 주간 요약 거래 줄도 사이트에서 고른 평형만(매일 알림과 같게), 다른 평형은 맨 끝 한 줄
@@ -732,8 +735,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  못 보낸 알림 확인 실패: {e}", file=sys.stderr)
         ops_at: list = []
         apt_hs: list = []
+        buy_keep: list = []
         today = datetime.now(KST).date()
-        text = {"daily": lambda d: daily(d, ops_at, apt_hs, daily_days(d, today)), "weekly": lambda d: weekly(d, save=not a.dry),
+        text = {"daily": lambda d: daily(d, ops_at, apt_hs, daily_days(d, today), buy_keep), "weekly": lambda d: weekly(d, save=not a.dry),
                 "weekly_due": lambda d: weekly(d, save=not a.dry) if weekly_due(d, today) else None, "test": lambda _db: "house-check 알림 연결 확인 ✅", "flowask": flow_ask,
                 "apt": lambda d: apt_only(d, apt_hs)}[a.mode](db)
         if not text:
@@ -744,6 +748,7 @@ def main(argv: list[str] | None = None) -> int:
                 db.query(f"DELETE FROM user_state WHERE k = {lit(DAILY_PENDING)};")   # 막힌 날부터 봤는데 알릴 게 없음
                 mark_redev(db)   # 관심 단지 근처 변화가 없으면 먼 구역 변화도 '알림 끝'
                 mark_ops(db, ops_at[0] if ops_at else None)
+                buyval.mark(db, buy_keep)
                 mark_apt(db, apt_hs)   # 알릴 공고가 없을 때만 여기 옴 — 임대·접수 끝난 것 '알림 끝'
             return 0
         if a.dry:
@@ -766,6 +771,7 @@ def main(argv: list[str] | None = None) -> int:
         if got == "sent" and a.mode == "daily":
             mark_ops(db, ops_at[0] if ops_at else None)
             mark_apt(db, apt_hs)   # 보낸 뒤에만(조용한 시간에 막히면 다음 날 다시)
+            buyval.mark(db, buy_keep)
             mark_redev(db)   # 보낸 뒤에만. 관심 단지에서 먼 구역의 변화도 같이 '알림 끝'(밀리지 않게)
     except (DbError, T.TelegramError) as e:
         print(f"[notify] 실패: {e}", file=sys.stderr)
