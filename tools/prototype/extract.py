@@ -319,6 +319,12 @@ for r in select(db, """SELECT apt_seq s, area_group ag, count(*) n FROM deals
   WHERE NOT is_cancelled AND deal_type = '중개' AND contract_date > current_date - 365 AND area_group BETWEEN 48 AND 101 GROUP BY 1, 2 ORDER BY 1, 2"""):
     _y1.setdefault(r['s'], {})[r['ag']] = r['n']
 out['v2_y1'] = _y1
+# 1년 변화(2026-12-30): 화면이 끝난 분기끼리 비교해 최근 하락이 빠지던 것 → 단지 지표 chg_12m 그대로. 단지 → {면적군: %}. 모든 단지를 넣는다
+_c1: dict = {}
+for r in select(db, """SELECT apt_seq s, area_group ag, chg_12m c FROM complex_metrics
+  WHERE chg_12m IS NOT NULL AND area_group BETWEEN 48 AND 101 ORDER BY 1, 2"""):
+    _c1.setdefault(r['s'], {})[r['ag']] = round(float(r['c']), 1)
+out['v2_c1'] = _c1
 # 동네 환금성(2026-12-27, 시장 → 환금성): 최근 1년에 100집 중 팔린 집. 계산 collector/sellpace.py. 관심 단지가 드러나지 않게 수도권 모든 동네·단지를 넣는다
 def _lq():
     from datetime import date as _d
