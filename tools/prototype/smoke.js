@@ -16,7 +16,7 @@ const srv = http.createServer((q, r) => {
 });
 
 // 탭마다 '비어 있으면 안 되는' 칸
-const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#cList']], ['watch', ['#wList']], ['daily', ['#dHead', '#dDeals']], ['plan', ['#fundKpis']]];
+const TABS = [['home', ['#phH', '#phSt', '#phCh', '#phSig', '#phReg', '#slMkMap']], ['find', ['#pfH', '#pfSt', '#pfFoc', '#pfLst']], ['watch', ['#pwH', '#pwTab', '#pwNew']], ['daily', ['#pdNm', '#pdSt', '#pdAskP']], ['plan', ['#ppH', '#ppTab', '#fundKpis']]];
 
 (async () => {
   await new Promise(ok => srv.listen(0, ok));
@@ -31,12 +31,13 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     await p.waitForFunction(() => document.body.classList.contains('hc-b') || document.body.classList.contains('hc-fail'), null, { timeout: 60000 });
     if (await p.evaluate(() => document.body.classList.contains('hc-fail'))) bad.push('데이터를 불러오지 못함');
     for (const [t, sels] of TABS) {
-      await p.click(`#tabbar button[data-t="${t}"]`); await p.waitForTimeout(t === 'daily' ? 1500 : 400);
+      if (t === 'daily') { await p.click('#pwTab .nm'); await p.waitForTimeout(1500); } else { await p.click(`#tabbar button[data-t="${t}"]`); await p.waitForTimeout(400); }   // 단지는 관심 목록에서 이름을 눌러 엶
       for (const s of sels) {
-        const n = await p.evaluate(sel => { const e = document.querySelector(sel); return e ? e.textContent.trim().length : -1; }, s);
+        const n = await p.evaluate(sel => { const e = document.querySelector(sel); return !e ? -1 : sel !== '#fundKpis' && !e.offsetParent ? 0 : e.textContent.trim().length; }, s);
         if (n <= 0) bad.push(`${t} 탭 ${s} ${n < 0 ? '없음' : '비어 있음'}`);
       }
     }
+    await p.evaluate(() => { go('daily'); document.querySelector('#pdTabs [data-v="loc"]').click(); }); await p.waitForTimeout(400);
     const map = await p.evaluate(() => !document.getElementById('dMap').hasAttribute('hidden') || !document.getElementById('dNmap').hidden);
     if (!map) bad.push('상세 탭 지도가 안 보임');
     // 임대 섞임(2026-12-29): 섞인 단지 전체가 실렸는지(세대수는 비공개 기록이라 여기선 글자만), 섞인 단지의 세대 글에 표시가 붙는지
@@ -47,16 +48,16 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     const lq = await p.evaluate(() => {
       const Q = D.v2_lq; if (!Q || Object.keys(Q.z || {}).length < 100) return ['동네 자료가 너무 적음']; const out = [], had = new Set(watch), box = document.getElementById('lqM');
       Object.keys(Q.z).sort((a, b) => Q.z[b][1] - Q.z[a][1]).slice(0, 6).forEach(z => watch.add(Object.keys(Q.c).find(s => Q.c[s][2] === z)));
-      document.querySelector('#mSeg [data-v="l"]').click();
+      document.querySelector('#phTabs [data-v="l"]').click();
       if (box.querySelectorAll('svg').length !== 3 || !box.querySelector('.lqr')) out.push('그림이 덜 그려짐');
       const z = box.querySelectorAll('[data-z]'), t = box.querySelectorAll('h2')[1]; if (z.length < 6) out.push(`동네 ${z.length}곳`); else { const b = t.textContent; z[z.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); if (box.querySelectorAll('h2')[1].textContent === b) out.push('동네를 눌러도 안 바뀜'); }
       box.querySelectorAll('p, h2').forEach(e => { if (e.offsetHeight > 27) out.push('두 줄: ' + e.textContent.slice(0, 20)); }); if (/NaN|undefined/.test(box.innerHTML)) out.push('빈 숫자');
-      [...watch].forEach(s => { if (!had.has(s)) watch.delete(s); }); document.querySelector('#mSeg [data-v="p"]').click(); return out;
+      [...watch].forEach(s => { if (!had.has(s)) watch.delete(s); }); document.querySelector('#phTabs [data-v="p"]').click(); return out;
     });
     const ln = lq.filter(x => x.startsWith('두 줄')); if (ln.length) console.log('휴대폰 환금성 줄바꿈(막지 않음): ' + ln.join(' / '));   // 점검 컴퓨터 글꼴이 더 넓을 수 있음
     bad.push(...lq.filter(x => !ln.includes(x)).map(x => '휴대폰 환금성: ' + x)); await p.setViewportSize({ width: 400, height: 900 });
     // 휴대폰 글 줄바꿈(2026-12-27): 따로 띄운 360px 화면에서 진짜 글꼴로 셈. 막지 않고 알리기만
-    try { const f = await b.newPage({ viewport: { width: 360, height: 900 } }); await f.goto(url); await f.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await f.evaluate(() => document.fonts.ready);
+    try { const f = await b.newPage({ viewport: { width: 360, height: 900 } }); await f.goto(url); await f.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await f.evaluate(() => document.fonts.ready); await f.waitForTimeout(400);
       const w = await require('./wrap_check.js').phone(f); console.log(`휴대폰(360) 글 줄바꿈 ${w.length}칸${w.length ? ': ' + w.join(', ') : ''}`); await f.close(); } catch (e) { console.log('휴대폰 줄바꿈 점검 못 함: ' + String(e).slice(0, 120)); }
     // PC 화면(1440px): 지어낸 호가를(59㎡ 는 많이 = 매물 언덕, 84㎡ 는 적게 = 점) 넣고 다시 열어, 두 화면 숫자가 같은지 견줌(tools/prototype/pc_check.js)
     await p.evaluate(() => { const s = document.querySelector('#dSel').value, d = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), mk = (x) => [58, 59.9, 84.9, 84.8].flatMap((ex, i) => [...Array(i < 2 ? 12 : 4).keys()].map(k => ({ p: 100000 + i * 20000 + k * 5000 - x, t: k % 4 === 3 ? '전세' : '매매', ex, fl: String(3 + k % 4 * 5), tot: 20, dir: '남향', dong: String(101 + k), conf: '' })));
@@ -76,7 +77,7 @@ const TABS = [['home', ['#hAsof', '#sigs', '#wkRank']], ['find', ['#cCount', '#c
     for (const pc of [true, false]) {
       const f = await b.newPage({ viewport: { width: pc ? 1440 : 390, height: 900 } }), tag = pc ? 'PC' : '휴대폰', bx = pc ? '#pwCv' : '#cvM'; f.on('pageerror', e => bad.push(`화면 오류(비교 ${tag}): ` + String(e).slice(0, 300)));
       await f.goto(url); await f.waitForFunction(() => document.body.classList.contains('hc-b'), null, { timeout: 60000 }); await f.click('#tabbar button[data-t="watch"]');
-      await f.evaluate(() => { watch.clear(); Object.keys(E6.s).filter(s => INFO[s] && cxRef(s)).slice(0, 4).forEach(s => watch.add(s)); drawWatch(); }); await f.click(pc ? '#pcW [data-a="side"]' : '#cvSeg [data-v="c"]'); await f.waitForTimeout(300);
+      await f.evaluate(() => { watch.clear(); Object.keys(E6.s).filter(s => INFO[s] && cxRef(s)).slice(0, 4).forEach(s => watch.add(s)); drawWatch(); }); await f.click('#pcW .tb [data-a="side"]'); await f.waitForTimeout(300);
       const see = () => f.evaluate(q => { const B = document.querySelector(q); return { rows: B.querySelectorAll('.cvr, .cvx tbody tr:not(.gr)').length, line: B.querySelectorAll('svg path').length, sel: [...B.querySelectorAll('select[data-cv]')].map(x => x.value).filter(Boolean), nan: /NaN|undefined/.test(B.innerHTML), over: document.documentElement.scrollWidth > innerWidth }; }, bx);
       const a = await see(); if (a.rows < 9 || a.sel.length !== 3 || !a.line || a.nan || a.over) bad.push(`나란히 비교(${tag})가 덜 그려짐: 줄 ${a.rows} · 단지 ${a.sel.length} · 선 ${a.line}${a.nan ? ' · 빈 숫자' : ''}${a.over ? ' · 가로 넘침' : ''}`);
       else {   // 이름을 눌러 다른 단지로 바꾸고, 하나를 빼도 됨.
