@@ -136,21 +136,6 @@ out['rone_series'] = select(db, """SELECT stat, cls_id, week_date::text d, value
 out['signals'] = select(db, "SELECT key, asof::text asof, value, state, detail FROM market_signals")
 out['macro'] = select(db, """SELECT series, period, value FROM macro_monthly
  WHERE period >= to_char(now() - interval '26 months', 'YYYYMM') ORDER BY series, period""")
-out['auction'] = select(db, """SELECT period_month, area_code, sale_ratio, source_url FROM auction_stats
- WHERE source = 'ggi_news' AND use_type = '아파트' ORDER BY period_month""")
-# F3. 시군구 미분양(unsold_sgg) + 최근 24개월 민영 공고 분양가 ÷ 주변 시세(presale) + 앞으로 24개월 입주 예정(ipju_plan)
-out['unsold'] = select(db, """
-WITH lp AS (SELECT max(period) p FROM unsold_sgg),
-u AS (SELECT sido, name, region_codes, unsold, unsold_done FROM unsold_sgg, lp WHERE period = lp.p),
-u0 AS (SELECT sido, name, unsold AS u0 FROM unsold_sgg, lp WHERE period = to_char(to_date(lp.p, 'YYYYMM') - INTERVAL '12 months', 'YYYYMM')),
-pr AS (SELECT u.sido, u.name, count(*) AS n, percentile_cont(0.5) WITHIN GROUP (ORDER BY ps.price_ratio) AS r,
-         percentile_cont(0.5) WITHIN GROUP (ORDER BY ps.price_ratio_new) AS rn
-       FROM u JOIN presale ps ON ps.region_code = ANY (string_to_array(u.region_codes, ',')) WHERE ps.price_ratio IS NOT NULL GROUP BY 1, 2),
-ip AS (SELECT u.sido, u.name, sum(i.households) AS hh FROM u JOIN ipju_plan i ON i.region_code = ANY (string_to_array(u.region_codes, ','))
-       WHERE i.move_in_ym BETWEEN to_char(now(), 'YYYYMM') AND to_char(now() + INTERVAL '23 months', 'YYYYMM') GROUP BY 1, 2)
-SELECT (SELECT p FROM lp) AS period, u.sido, u.name, u.unsold, u0.u0, u.unsold_done, pr.n, pr.r, pr.rn, ip.hh
-FROM u LEFT JOIN u0 USING (sido, name) LEFT JOIN pr USING (sido, name) LEFT JOIN ip USING (sido, name)
-WHERE u.region_codes IS NOT NULL ORDER BY u.unsold DESC""")
 # H4 역 단위: 철도 사업 역(기존 좌표가 있는 역) 700m 안 단지 (📖 역세권 p.220)
 PS = """(SELECT p.name, p.status, s.name AS st, s.lat, s.lng FROM transit_projects p
   CROSS JOIN unnest(string_to_array(p.stations, ',')) u(n) JOIN station s ON s.name = u.n)"""
@@ -162,7 +147,7 @@ out['cand_proj'] = select(db, f"""SELECT DISTINCT c.apt_seq FROM complexes c JOI
 out['price_bands'] = __import__('jobs.market', fromlist=['price_bands']).price_bands(db)
 # 지역 월별 (region_monthly, jobs/region_stats.py): 소비심리 2년, 전세가율 서울·수도권 2년 + 시군구 최신, 예시 단지 시군구 인구(12월)
 out['region_monthly'] = select(db, f"""SELECT series, region, period, value FROM region_monthly
- WHERE (series IN ('sentiment', 'jeonse_ratio') AND region IN ('11', '28', '41', 'SUDO', 'KR') AND period >= to_char(now() - interval '26 months', 'YYYYMM'))
+ WHERE (series = 'jeonse_ratio' AND region IN ('11', '28', '41', 'SUDO', 'KR') AND period >= to_char(now() - interval '26 months', 'YYYYMM'))
     OR (series = 'jeonse_ratio' AND period = (SELECT max(period) FROM region_monthly WHERE series = 'jeonse_ratio'))
     OR (series LIKE 'pop_%' AND period LIKE '%12' AND region IN (SELECT DISTINCT split_part(s, '-', 1) FROM unnest(ARRAY[{sl}]) s))
  ORDER BY series, region, period""")

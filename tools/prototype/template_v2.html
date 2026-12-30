@@ -154,7 +154,7 @@ svg.chart:not(.map) text { fill: var(--ink-3); font-size: 10px; font-family: var
 .per tr.tot td { font-weight: 700; }
 .per .ck { text-align: center; }
 #rentP .per td:first-child { white-space: normal; word-break: keep-all; }
-#pWhenTab, #pCondTab, #pTaxBody, #waitTab, #pWhenTab .per { min-width: 0; } @media (max-width: 400px) { #pLoan { font-size: 18px; white-space: nowrap; } #pWhenTab .per { font-size: 12px; } #pWhenTab .per td:first-child { max-width: 82px; overflow: hidden; text-overflow: ellipsis; } }   /* 360px 에서 오른쪽 칸이 잘림 */
+#pWhenTab, #pCondTab, #pTaxBody, #pWhenTab .per { min-width: 0; } @media (max-width: 400px) { #pLoan { font-size: 18px; white-space: nowrap; } #pWhenTab .per { font-size: 12px; } #pWhenTab .per td:first-child { max-width: 82px; overflow: hidden; text-overflow: ellipsis; } }   /* 360px 에서 오른쪽 칸이 잘림 */
 .per tr.gap td { border-bottom: 2px solid var(--line); }
 .policy { border-color: var(--accent); background: linear-gradient(0deg, var(--surface), var(--surface)) padding-box; }
 .policy .tag { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
@@ -223,6 +223,8 @@ details.card { border-top: 1px solid var(--line); padding-top: 16px; }   /* 계�
 #pDates input { min-width: 0; width: 100%; box-sizing: border-box; }
 .dfold > summary .fs { display: grid; gap: 2px; min-width: 0; } .dfold > summary b { font-size: 16px; } .dfold > summary small { font-weight: 400; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dfold[open] > summary::after { content: "접기"; }
+.gr { display: flex; align-items: center; gap: 5px; min-width: 0; } .gr > :last-child { min-width: 0; flex: 1; } .gst { flex: none; border: 0; background: none; padding: 0; width: 18px; height: 34px; font-size: 16px; line-height: 1; color: var(--ink-3); cursor: pointer; position: relative; } .gst::after { content: ""; position: absolute; inset: 0 -8px; } .gst.on { color: var(--accent); } .g2 .gst { width: 15px; height: 18px; font-size: 14px; margin-right: 3px; vertical-align: -1px; } .g2 .gst::after { inset: -14px -10px -8px; }
+
 .dprice { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; } .dprice[hidden] { display: none; } .dprice h2 { font-size: 15px; margin: 0; }
 .cmp { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; table-layout: fixed; } .cmp th, .cmp td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--ink-3); font-weight: 500; width: 27%; } .cmp thead th { font-size: 12px; color: var(--ink); font-weight: 700; }
@@ -700,7 +702,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
         <details data-k="phase"><summary></summary><div class="pop"><div id="slFp"></div></div></details>
         <button type="button" data-a="frec" id="pfRec" title="작가: 사면 안 되는 단지">회복 지연·반등 없음 빼기</button><button type="button" class="x" data-a="freset">처음으로</button></div>
       <section class="foc" id="pfFoc"></section>
-      <div class="ft"><p class="m">시세가 예산의 80~100%인 곳만 모았어요. 작가 기준 = 전세가율·거래량·하락기 거래·역전세 중 맞는 수.</p><div id="slRule"></div></div>
+      <div class="ft"><p class="m">시세가 예산의 80~100%인 곳만 모았어요.<span id="pfOkN"> 작가 기준 = 전세가율·거래량·하락기 거래·역전세 중 맞는 수.</span></p><div id="slRule"></div></div>
     </div>
     <div class="top wrap"><h1>얼마짜리를, 어디서</h1><span class="steps"><b>1 예산</b> → 2 후보</span></div>
     <div class="tab wrap">
@@ -888,7 +890,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
           <div class="kpi"><span class="k">지금 살 수 있는 집값</span><span class="v" id="pMax" style="color:var(--good)">–</span><span class="d">돈 + 대출 − 비용</span></div>
           <div class="kpi"><span class="k">한 달 저축 (만원)</span><input id="pSave" inputmode="numeric" value="250" style="font:inherit;font-size:20px;font-weight:700;width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--surface);color:var(--ink)"><span class="d">모든 기기에 저장</span></div></div>
         <div id="pWhenTab"></div>
-        <details class="more-f"><summary>계산 기준</summary><p class="src">필요 현금 = 집값 − 대출 + 부대비용<br>집값 = 최저 호가, 없으면 기준 시세<br>주담대 = 한도·LTV·DSR 중 작은 값<br>오르면 = 1년 흐름대로 집값이 오를 때<br>내 돈·대출은 찾기 탭 '내 예산'</p></details>
+        <details class="more-f"><summary>계산 기준</summary><p class="src">필요 현금 = 집값 − 대출 + 부대비용<br>집값 = 최저 호가, 없으면 기준 시세<br>주담대 = 한도·LTV·DSR 중 작은 값<br>★ = 목표 단지, 누르면 켜고 꺼짐<br>부족 아래 % = 호가가 살 수 있는 집값까지 내려야 하는 폭<br>내 돈·대출은 찾기 탭 '내 예산'</p></details>
       </div>
       <div class="card" id="pCond">
         <h2>살 때가 됐나 <small id="pCondSub">매수 조건표</small></h2>
@@ -898,11 +900,6 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
       <details class="card dfold" data-f="tax" id="pTax"><summary><span class="fs"><b>해마다 내는 세금</b><small id="pTaxSub">1주택 실거주</small></span></summary>
         <div id="pTaxBody"></div>
         <p class="src" id="pTaxSrc"></p>
-      </details>
-      <details class="card dfold" data-f="wait"><summary><span class="fs"><b>기다림 비용</b><small>1년 흐름 그대로면</small></span></summary>
-        <div class="seg" id="waitSeg"><button type="button" data-v="6" aria-pressed="false">6개월</button><button type="button" data-v="12" aria-pressed="true">1년</button><button type="button" data-v="18" aria-pressed="false">1년 반</button><button type="button" data-v="24" aria-pressed="false">2년</button></div>
-        <div id="waitTab"></div>
-        <p class="src" id="waitSrc"></p>
       </details>
       <details class="card dfold" data-f="resp" id="pResp"><summary><span class="fs"><b>내 대응 원칙</b><small>사기 전에 적어 두기</small></span></summary>
         <form class="form" id="respForm" autocomplete="off" style="grid-template-columns:1fr">
@@ -1201,7 +1198,6 @@ $('#mkReg').addEventListener('click', (e) => { const b = e.target.closest('butto
 let SIG_OPEN = null, SIGX = null;   // SIGX = 판정 결과(PC 그리기가 같은 값을 씀)
 function signals() {
   const v = (k) => S[k] && S[k].value != null ? +S[k].value : null;
-  const wy = (a) => { const o = ((D.weekly || {}).agg || {})[a]; return o && o.yt != null ? +o.yt : null; };   // ② 1년 = 주간 지수(기간별 변동·강동구 줄과 같은 기준)
   const st = (k) => (S[k] || {}).state;
   const last = (k) => { const x = (D.macro || {})[k] || []; return x.length ? x[x.length - 1][1] : null; };
   const pc = (x, d = 1) => x == null ? '–' : (x > 0 ? '+' : '') + x.toFixed(d) + '%';
@@ -1209,7 +1205,6 @@ function signals() {
   const met = v('b4_class') || 0, rate = v('g3_mortgage_rate'), low = v('b5_low_highs'), spread = v('b5_spread');
   const rateC = rate == null ? 'ref' : rate >= 7 ? 'bad' : rate >= 5 ? 'warn' : rate >= 3 ? 'good' : 'good';
   const hotC = st('b5_low_highs') === '과열' ? 'bad' : st('b5_low_highs') === '주의' ? 'warn' : 'good';
-  const yes = (k) => st(k) === '충족' ? 'bad' : st(k) ? 'good' : 'ref';
   /* 전환 신호(2026-12-18 사용자: '상승장에서 하락 시작, 하락장에서 반등을 잡을 수 있나'). 국면에 따라 한 칸만 보임.
      상승·보합 → '하락 전환': 서울 4주 변동 3주 연속 마이너스 🔧 · 매매수급지수 100 아래 🔧 · 급매 비중 증가(📖 p.245~247)
      하락장·일시 조정 → '반등 전환': 상급지(강남3구 🔧) 4주 플러스(▶ U_ZpiuyXNdY 5:15 반등은 고가부터) · 서울 4주 3주 연속 플러스 🔧 · 급매 비중 감소(📖 p.245~247) + 대세 하락(B4)
@@ -1262,7 +1257,6 @@ function signals() {
   const r1y = mrL && mrP ? mrL[1] - mrP[1] : null, trig = r1y != null && r1y >= 0.5;
   const trOn = TR[1].filter(r => r[2]).length;
   // 2026-12-18 시안 J: 신호마다 따로 상자(위 큰 그래프 상자와 같은 모양) — [제목, pill, 큰 숫자, 설명, 색, 줄들, 아래 설명]
-  const W2 = (c) => ({ good: '안정', warn: '주의', bad: '경고' })[c];
   /* 하락 경고 = 3개 다 켜짐 또는 2개 + 금리 트리거(백테스트 34/46 맞음·고점 28/29, 지금 규칙 40/193). 1~2개는 주의 🔧 */
   const dWarn = trOn >= 3 || (trOn >= 2 && trig);
   const trC = falling ? (trOn >= 2 ? 'acc' : trOn ? 'warn' : 'none') : dWarn ? 'bad' : trOn ? 'warn' : 'good';
@@ -2134,7 +2128,15 @@ function priceHtml(seq) {
 /* 계획 탭(2026-11-21 사용자 '진행'): ① 언제 살 수 있나 — 찾기 탭 예산(가진 돈·대출 종류·지역)과 한 달 저축(v2-plan, 서버 저장)으로
    관심 단지마다 필요 현금(기준 시세 − 주담대 + 부대비용)에 닿는 달. 저축만 / 지난 1년 변화율이 이어진다면(기다림 비용과 같은 가정, 예측 아님) */
 const nS = (s) => { const t = cxName(s).replace(/\s*아파트$/, '').replace(/\(.*\)$/, '').replace(/^미사강변\s*/, '').replace(/S-클래스$/, ''), k = t.replace(/^e편한세상\s*/, ''); return escA(k.length > 4 ? k : t); };   // 휴대폰 표의 짧은 이름(2026-12-30: 끝이 잘리던 것)
-let WHEN = [], COND = [];   // 단지별 필요 현금·매수 조건(PC 공용)
+let WHEN = [], COND = [];
+/* 목표 단지(2026-12-30): 계획의 첫 단지. v2-plan.goal(서버 저장)에만 있고 코드·공개 자료엔 없음. 안 고르면 예전처럼 살 수 있는 곳부터 */
+const goals = () => ((store.get('v2-plan', {}) || {}).goal || []).filter(s => watch.has(s)), isGoal = (s) => goals().includes(s);
+const setGoal = (s) => { const p = store.get('v2-plan', {}) || {}, g = p.goal || []; store.set('v2-plan', { ...p, goal: g.includes(s) ? g.filter(x => x !== s) : [...g, s] }); drawWhen(); };
+/* 호가가 내 상한(살 수 있는 집값)까지 내려와야 하는 폭(%), 이미 안이면 null */
+const dnPct = (p) => budget.price && p > budget.price ? Math.min(-1, Math.round((budget.price / p - 1) * 100)) : null;
+const capT = () => budget.price ? eok(budget.price).replace(/\.0+억$/, '억') : '예산';
+const star = (s) => `<button type="button" class="gst${isGoal(s) ? ' on' : ''}" data-goal="${escA(s)}" aria-pressed="${isGoal(s)}" aria-label="${escA(cxName(s))} 목표 단지">${isGoal(s) ? '★' : '☆'}</button>`;
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-goal]'); if (b) { e.stopPropagation(); setGoal(b.dataset.goal); } });   // 단지별 필요 현금·매수 조건(PC 공용)
 function drawWhen() {
   const num = (id) => +String($('#' + id).value).replace(/,/g, '') || 0;
   const seed = num('b_seed'), inc = num('b_income'), first = $('#b_type').value === 'first', reg = $('#b_reg').value === '1';
@@ -2150,10 +2152,10 @@ function drawWhen() {
   $('#pLoanNote').innerHTML = dsrCut ? `<span class="up">DSR에 막힘</span>${want === Infinity ? '' : '<br>희망 ' + man(want)}` : `${first ? '생애최초' : reg ? '규제지역' : '비규제'} ${rate}% ${yrs}년${other ? `<br>그 밖 ${num('b_orate')}% ${Math.max(1, num('b_oyears'))}년` : ''}`;
   $('#pMax').textContent = budget.price ? eok(budget.price).replace(/\.0+억$/, '억') : '–';
   // 2026-12-12 사용자: '지금 살 수 있어요'를 최저 호가로(실제로 살 수 있는 값). 호가를 저장 안 한 단지는 기준 시세 그대로, 표에 '호가'/'시세'로 구분
-  const rows = [...watch].map(s => { const lo = lowAsk(s), ref = lo || cxRef(s); if (!ref) return null; const c = useFull(s) ? CXS[s] : null, ch = c && c.phase ? +c.phase.chg_12m : q1y(s);
-    const when = (g) => { for (let m = 0; m <= 72; m++) { const p = ref * Math.pow(1 + g / 100, m / 12); if (seed + save * m >= need(p)) return m; } return null; };
+  const rows = [...watch].map(s => { const lo = lowAsk(s), ref = lo || cxRef(s); if (!ref) return null;
+    const when = () => { for (let m = 0; m <= 72; m++) if (seed + save * m >= need(ref)) return m; return null; };
     const sh = inc ? pay(ref) / inc * 100 : null;
-    return { s, nm: cxName(s).replace(/아파트$/, ''), ref, ask: !!lo, need: need(ref), loan: loan(ref), cost: Calc.costs(ref), mp: pay(ref), sh, m0: when(0), m1: ch != null && isFinite(ch) ? when(ch) : undefined, ch }; }).filter(Boolean).sort((a, b) => a.need - b.need);
+    return { s, nm: cxName(s).replace(/아파트$/, ''), ref, ask: !!lo, need: need(ref), loan: loan(ref), cost: Calc.costs(ref), mp: pay(ref), sh, m0: when(), goal: isGoal(s), dn: dnPct(ref) }; }).filter(Boolean).sort((a, b) => b.goal - a.goal || a.need - b.need);
   WHEN = rows;
   const fm = (m) => m === undefined ? '<span class="muted">–</span>' : m == null ? '6년+' : m === 0 ? '<b style="color:var(--good)">지금</b>'
     : `${m}개월`;
@@ -2163,15 +2165,15 @@ function drawWhen() {
   const lk = (r) => Math.round(r.loan) + '/' + Math.round(r.mp), cn = {}; rows.forEach(r => { cn[lk(r)] = (cn[lk(r)] || 0) + 1; });
   const lm = rows.length ? rows.find(r => lk(r) === Object.keys(cn).sort((a, b) => cn[b] - cn[a])[0]) : null;
   const loanLine = lm ? `<p class="muted" style="margin:4px 0 0;font-size:12px"><span class="nw">대출 최대 ${eok(lm.loan + other)}</span> · <span class="nw">월 ${man(lm.mp)}${lm.sh != null ? ` (<b style="color:var(--${shc(lm.sh) || 'ink-3'})">월급 ${Math.round(lm.sh)}%</b>)` : ''}</span></p>` : '';
-  const th = '<tr><th>관심 단지</th><th>필요 현금</th><th>부족</th><th>저축하면</th></tr>', K = Math.max(5, rows.filter(r => r.m0 === 0).length + 3);   // 가까운 5곳(지금 살 수 있는 곳이 많으면 그 + 3)만, 나머지 접기(2026-12-07)
-  const trs = rows.map(r => {
-    const ok = r.m0 === 0, sep = !ok && !line && rows.some(x => x.m0 === 0) ? (line = true, `<tr><td colspan="4" style="text-align:center;font-size:12px;color:var(--good);border-bottom:2px solid var(--good);padding:12px 0 6px">▲ 지금 가진 돈으로 살 수 있어요</td></tr><tr><td colspan="4" style="height:14px;padding:0;border:0"></td></tr>`) : '';
-    return sep + `<tr${ok ? ' style="background:color-mix(in srgb, var(--good) 7%, transparent)"' : ''}><td><span class="ln">${nS(r.s)}</span><span class="muted" style="font-size:12px">${r.ask ? '호가 ' : '시세 '}${eok(r.ref)}${lk(r) !== lk(lm) ? ` · 대출 ${+((r.loan + other) / 1e4).toFixed(1)}억` : ''}</span></td>`
-      + `<td><b>${e2(r.need)}</b></td><td>${ok ? '<span class="muted">–</span>' : e2(r.need - seed)}</td>`
-      + `<td>${fm(r.m0)}${r.m1 !== undefined && r.m1 !== r.m0 ? `<br><span class="muted" style="font-size:12px">오르면 ${r.m1 == null ? '6년+' : r.m1 === 0 ? '지금' : r.m1 + '개월'}</span>` : ''}</td></tr>`; });
+  const th = '<tr><th>관심 단지</th><th>필요 현금</th><th>부족</th><th>저축하면</th></tr>', K = Math.max(5, rows.filter(r => r.goal || r.m0 === 0).length + 3);   // 가까운 5곳(지금 살 수 있는 곳이 많으면 그 + 3)만, 나머지 접기(2026-12-07)
+  const gr = rows.filter(r => r.goal), rest = rows.filter(r => !r.goal), trs = [...gr, ...rest].map(r => {
+    const ok = r.m0 === 0, sep = !r.goal && !ok && !line && rest.some(x => x.m0 === 0) ? (line = true, `<tr><td colspan="4" style="text-align:center;font-size:12px;color:var(--good);border-bottom:2px solid var(--good);padding:12px 0 6px">▲ 지금 가진 돈으로 살 수 있어요</td></tr><tr><td colspan="4" style="height:14px;padding:0;border:0"></td></tr>`) : '';
+    return sep + `<tr${ok ? ' style="background:color-mix(in srgb, var(--good) 7%, transparent)"' : ''}><td><span class="ln">${nS(r.s)}</span><span class="muted g2" style="font-size:12px">${star(r.s)}${r.ask ? '호가 ' : '시세 '}${eok(r.ref)}</span></td>`
+      + `<td><b>${e2(r.need)}</b>${lk(r) !== lk(lm) ? `<br><span class="muted" style="font-size:12px">대출 ${+((r.loan + other) / 1e4).toFixed(1)}억</span>` : ''}</td><td>${ok ? '<span class="muted">–</span>' : e2(r.need - seed) + (r.dn == null ? '' : `<br><b class="dn" style="font-size:12px">${sgn(r.dn, 0)}</b>`)}</td>`
+      + `<td>${fm(r.m0)}</td></tr>`; });
   // 결론 한 줄(2026-12-07): 지금 살 수 있는 곳이 있으면 그 수, 없으면 가장 가까운 곳과 부족한 돈
-  const now0 = rows.filter(r => r.m0 === 0), r0 = rows[0];
-  const head = !rows.length ? '' : now0.length ? `<p style="margin:12px 0 0;font-size:14px">지금 가진 돈으로 <b style="color:var(--good)">${now0.length}곳</b> 살 수 있어요</p>`
+  const now0 = rows.filter(r => r.m0 === 0), r0 = [...rows].sort((a, b) => a.need - b.need)[0], gb = [...gr].sort((a, b) => a.need - b.need)[0];
+  const head = !rows.length ? '' : gb ? `<p style="margin:12px 0 0;font-size:14px">목표 <b>${nS(gb.s)}</b> · ${gb.m0 === 0 ? '<b style="color:var(--good)">지금 살 수 있어요</b>' : gb.dn == null ? `<b>${e2(gb.need - seed)}</b> 모자라요` : `<b class="dn">${Math.abs(gb.dn)}% 더</b> 내리면 살 수 있어요`}</p>` : now0.length ? `<p style="margin:12px 0 0;font-size:14px">지금 가진 돈으로 <b style="color:var(--good)">${now0.length}곳</b> 살 수 있어요</p>`
     : `<p style="margin:12px 0 0;font-size:14px">가장 가까운 곳 <b>${escA(r0.nm.replace(/^미사강변\s*/, ''))}</b> · <b class="up">${eokT(r0.need - seed)} 부족</b>${r0.m0 ? ` · 저축 ${r0.m0}개월` : ''}</p>`;
   $('#pWhenTab').innerHTML = rows.length ? `${head}${loanLine}<table class="per" style="margin-top:8px;width:100%">${th}${trs.slice(0, K).join('')}</table>`
     + (rows.length > K ? `<details class="more-f"><summary>나머지 ${rows.length - K}곳</summary><table class="per">${th}${trs.slice(K).join('')}</table></details>` : '')
@@ -2200,14 +2202,14 @@ function drawCond() {
       ['금리', !!mr && mr[1] <= 5, mr ? `주담대 평균 ${(+mr[1]).toFixed(2)}% (5% 이하)` : '자료 없음'],
       ['상환', sh != null && sh <= 50, sh == null ? '소득 없음' : `대출 ${eok(ln + other)} → 월 ${man(mp)} · 세후 ${Math.round(sh)}%`]];
     return { s, nm: cxName(s).replace(/아파트$/, ''), C, n: C.filter(c => c[1]).length };
-  }).filter(Boolean).sort((a, b) => b.n - a.n);
+  }).filter(Boolean).sort((a, b) => isGoal(b.s) - isGoal(a.s) || (isGoal(a.s) ? (lowAsk(a.s) || cxRef(a.s)) - (lowAsk(b.s) || cxRef(b.s)) : b.n - a.n));
   COND = rows; pcPlan();
   if (!rows.length) { $('#pCondTab').innerHTML = '<p class="muted">관심 단지(♡)에 기준 시세가 있어야 계산해요.</p>'; return; }
   const sel = rows.find(r => r.s === condSel) || rows[0], go3 = rows.filter(r => r.n >= 3).length;
   const short = (r) => `<span class="ln">${nS(r.s)}</span>`, CX = rows[0].C.map((_, i) => i).filter(i => i !== 3 || rows.some(r => r.C[3][1] !== rows[0].C[3][1]));   // 금리는 모든 단지가 같으면 표에서 뺌(PC와 같음, 아래 목록엔 있음)
   const tr = (r) => `<tr data-cond="${escA(r.s)}" style="cursor:pointer${r === sel ? ';background:color-mix(in srgb, var(--acc) 7%, transparent)' : ''}"><td>${short(r)}</td>${CX.map(i => r.C[i]).map(c => `<td class="ck">${c[1] ? '<b style="color:var(--good)">✓</b>' : '<span class="muted">–</span>'}</td>`).join('')}<td><b${r.n >= 3 ? ' style="color:var(--good)"' : ''}>${r.n}/5</b></td></tr>`;
   const th = `<tr><th>관심 단지</th>${CX.map(i => rows[0].C[i]).map(c => `<th class="ck nw">${c[0]}</th>`).join('')}<th class="nw">충족</th></tr>`, K = 5;
-  $('#pCondTab').innerHTML = `<p style="margin:10px 0 0;font-size:14px">${go3 ? `<b style="color:var(--good)">${go3}곳</b>이 조건 3개 이상 — 움직일 때` : `3개 이상 맞는 곳 없음 · 가장 가까운 곳 <b>${nS(rows[0].s)}</b> ${rows[0].n}/5`}</p>`
+  $('#pCondTab').innerHTML = `<p style="margin:10px 0 0;font-size:14px">${go3 ? `조건 3개 이상 맞는 곳 <b style="color:var(--good)">${go3}곳</b>` : `3개 이상 맞는 곳 없음 · 가장 많은 곳 ${Math.max(...rows.map(r => r.n))}/5`}</p>`
         + `<table class="per" style="width:100%;margin-top:10px">${th}${rows.slice(0, K).map(tr).join('')}</table>`
     + (rows.length > K ? `<details class="more-f"${rows.indexOf(sel) >= K ? ' open' : ''}><summary>나머지 ${rows.length - K}곳</summary><table class="per" style="width:100%">${th}${rows.slice(K).map(tr).join('')}</table></details>` : '')
     + `<h3 style="margin:16px 0 0;font-size:14px">${escA(sel.nm)} <span class="muted" style="font-weight:400">· 단지 누르면 바뀜</span></h3>`
@@ -2378,22 +2380,6 @@ let STEPN = [];   // 단계 이름(PC 공용)
   $('#pStepList').addEventListener('change', () => { const v = $$('#pStepList input:checked').map(x => +x.dataset.i); done.length = 0; done.push(...v); store.set('v2-steps', v); });
 })();
 /* ⑤ 기다림 비용(2026-11-17 사용자): 관심 단지 고른 평형, 지난 1년 변화율이 그대로 이어진다고 '가정'하면 그때 가격 차이. 예측 아님(M1) */
-const waitM = () => +(document.querySelector('#waitSeg [aria-pressed="true"]') || { dataset: { v: 12 } }).dataset.v;
-const waitRows = (m) => [...watch].map(seq => { const c = useFull(seq) ? CXS[seq] : null, r = main(seq), ref = cxRef(seq), ch = c && c.phase ? +c.phase.chg_12m : q1y(seq);
-    return ref && ch != null && isFinite(ch) ? { s: seq, nm: cxName(seq).replace(/\s*아파트$/, '').replace(/\(.*\)$/, ''), ref, ch, fut: ref * Math.pow(1 + ch / 100, m / 12) } : null; }).filter(Boolean).sort((a, b) => (b.fut - b.ref) - (a.fut - a.ref));
-function drawWait() {
-  const m = waitM(), rows = waitRows(m); pcPlan();
-  if (!rows.length) { $('#waitTab').innerHTML = '<p class="muted">관심 단지(♡)의 1년 변화가 있어야 계산해요.</p>'; return; }
-  // 2026-12-08 360px 넘침: 5칸 → 4칸. '1년 변화'는 단지 이름 아래 둘째 줄, 이름은 줄바꿈 허용
-  const head = `<tr><th>단지 · 1년</th><th>지금</th><th class="nw">${m}개월 뒤</th><th>차이</th></tr>`;
-  const tr = (x) => `<tr><td><span class="ln">${nS(x.s)}</span><span class="${x.ch > 0 ? 'up' : 'dn'}" style="font-size:var(--fs-note)">${sgn(x.ch, 1)}</span></td><td>${eok(x.ref)}</td><td>${eok(x.fut)}</td><td><b>${(x.fut - x.ref >= 0 ? '+' : '') + man(x.fut - x.ref)}</b><br><span class="muted" style="font-size:var(--fs-note)">월 ${man((x.fut - x.ref) / m)}</span></td></tr>`;
-  $('#waitTab').innerHTML = `<table class="per">${head}${rows.slice(0, 5).map(tr).join('')}</table>`
-    + (rows.length > 5 ? `<details class="more-f" style="margin-top:4px"><summary>나머지 ${rows.length - 5}곳</summary><table class="per">${head}${rows.slice(5).map(tr).join('')}</table></details>` : '');
-  $('#waitSrc').innerHTML = `<b>가정이에요</b> · 지난 1년 흐름이 ${m}개월 더 가면`;   // 작가 F7: 하락장은 오지만 언제·얼마나일지 모르고, 기다려도 원하는 가격까지 안 내려올 수 있음
-}
-document.getElementById('waitSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('#waitSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWait(); });
-watchChanged.push(drawWait);
 /* ⑨ 오늘 볼 것(2026-11-17 사용자): 관심 단지 새 실거래 · 주의/경고로 켜진 신호 · 60일 안 정책 일정, 최대 3줄 */
 function drawToday() {
   const items = [];
@@ -3741,9 +3727,11 @@ function drawMove() {
   mySel.innerHTML = seqs.map(s => `<option value="${s}">${cxName(s)} · ${eok(pxOf(s))}${pxTag(s)}</option>`).join('');
   mySel.value = seqs.includes(cur) ? cur : seqs.includes(myDef) ? myDef : seqs[0] || '';
   const my = mySel.value, MTR = moveTargets(my), auto = MTR.list;
-  const opts = [...seqs.filter(s => s !== my).map(s => [s, cxName(s)]), ...auto.filter(t => !watch.has(t[1])).map(t => [t[1], cxName(t[1]) + (t[7] ? ' (추천·작가)' : ' (추천)')])];
+  // 추천(1.5배+)이 없으면 처음 값은 내 집보다 비싼 곳(1.2배+) — 싼 집으로 갈아타는 그림이 먼저 나오지 않게(2026-12-30)
+  const up = my && !auto.length ? moveFrom(my, AREA, TA(), 1, 1.2).list[0] : null;
+  const opts = [...seqs.filter(s => s !== my).map(s => [s, cxName(s)]), ...auto.filter(t => !watch.has(t[1])).map(t => [t[1], cxName(t[1]) + (t[7] ? ' (추천·작가)' : ' (추천)')]), ...(up && !watch.has(up[1]) ? [[up[1], cxName(up[1])]] : [])];
   tgSel.innerHTML = opts.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
-  if (!opts.find(o => o[0] === myTarget)) myTarget = auto[0] ? auto[0][1] : opts[0] ? opts[0][0] : null;
+  if (!opts.find(o => o[0] === myTarget)) myTarget = auto[0] ? auto[0][1] : up ? up[1] : opts[0] ? opts[0][0] : null;
   tgSel.value = myTarget || '';
   if (!my || !myTarget) { $('#moveMain').innerHTML = '<p class="muted">관심 단지를 두 곳 이상 담아 주세요.</p>'; $('#moveAuto').innerHTML = ''; drawFund(); return; }
   const C = pxOf(my), cross = TA() !== AREA, T = pxAt(myTarget, TA()) || (auto.find(t => t[1] === myTarget) ? C * auto.find(t => t[1] === myTarget)[2] : null), ratio = T && C ? T / C : null;
@@ -4086,7 +4074,6 @@ function drawFlowTab() {
   document.querySelectorAll('#flMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
   $('#flTop').onclick = (e) => { const c = e.target.closest('.flCard'); if (!c) return; dSeq = c.dataset.s; go('daily'); drawDaily(); scrollTo(0, 0); };   // 2026-11-30 사용자: 대장 호가는 카드 눌러 상세 탭에서
   $('#flMode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-flmode', b.dataset.v); drawFlowTab(); };
-  const guTd = (sp) => sp === null ? '' : sp ? `<td rowspan="${sp[1]}" style="text-align:left;vertical-align:top;font-weight:700;font-size:12px;padding-right:4px;border-right:1px solid var(--line);width:30px">${sp[0]}</td>` : '<td></td>';
   const hd = '<span style="display:block;text-align:left;padding-left:6px">동네</span>';
   const p1 = (v) => sgn(v, Math.abs(v) < 1 ? 1 : 0), mt = (t) => `<span class="muted" style="font-weight:400;font-size:12px">${t}</span>`;
   const colOf = (c) => c > 1 ? 'var(--up2)' : c < -1 ? 'var(--dn2)' : 'var(--ink-3)', clsOf = (c) => c > 1 ? 'up' : c < -1 ? 'dn' : '';
@@ -4814,7 +4801,7 @@ function pcFindDraw() {
     const ys = []; for (let z = Math.ceil(y0 / 10) * 10 || 10; z < y1; z += 10) ys.push(z); const col = (p) => watch.has(p.r.seq) ? '--bad' : front.includes(p) ? '--accent' : '--c1', rk = (p) => watch.has(p.r.seq) ? 2 : front.includes(p) ? 1 : 0;
     g = `<svg width="${cw}" height="${H}" style="display:block" role="img" aria-label="시세와 ${yn}까지 시간"><rect x="44" y="0" width="${cw - 44}" height="${H - 32}" rx="10" fill="var(--surface)"/>${ys.map(z => `<line x1="44" x2="${cw}" y1="${pF(Y(z))}" y2="${pF(Y(z))}" stroke="var(--line)"/><text x="0" y="${pF(Y(z) + 4)}">${z}분</text>`).join('')}${pTicks(x0, x1, Math.max(3, Math.floor(cw / 80))).map(z => `<text x="${pF(X(z))}" y="${H - 10}" text-anchor="middle">${+(z / 1e4).toFixed(2)}억</text>`).join('')}${[...pts].sort((a, b) => rk(a) - rk(b)).map(p => `<circle data-s="${p.r.seq}" cx="${pF(X(p.x))}" cy="${pF(Y(p.y))}" r="${pF(3.4 + Math.sqrt(p.h) / 11)}" fill="var(${col(p)})" opacity="${rk(p) ? .95 : .28}" stroke="var(--surface)" style="cursor:pointer" data-t="<b>${escA(p.r.name)}</b> ${p.r.umd || ''}<br>${eok(p.x)} · ${sh ? '회사 셔틀' : '강남'} ${p.y}분 · ${p.r.hh ? p.r.hh.toLocaleString() + '세대' : ''}"/>`).join('')}${lab}</svg>`;
   }
-  const S = L.slice(0, pfShown), sg = (r) => { const h = (sigList(r.seq) || []).filter(x => x[1] !== 'none'); return h.length ? `${h.filter(x => x[1] === 'good').length}/${h.length}` : pNo; }, th = ['급지', '연식', '세대수', '가까운 역', sh ? '셔틀' : '강남', ...(big ? ['작가 기준'] : []), '시세'];
+  const S = L.slice(0, pfShown), sg = (r) => { const h = (sigList(r.seq) || []).filter(x => x[1] !== 'none'); return h.length ? `${h.filter(x => x[1] === 'good').length}/${h.length}` : pNo; }, th = ['급지', '연식', '세대수', '가까운 역', sh ? '셔틀' : '강남', ...(big ? ['작가 기준'] : []), '시세']; $('#pfOkN').hidden = !big;
   const tb = `<table class="ft1" id="pfTab"><thead><tr><th>단지</th>${th.map(t => `<th${t === '가까운 역' ? ' style="padding-right:67px"' : ''}>${t}</th>`).join('')}<th></th></tr></thead><tbody>${S.map(r => { const i = I(r.seq), on = watch.has(r.seq), go = sh ? shutGo(r.seq) : null, N = near2(r.seq); return `<tr><td class="el"><button type="button" class="nm" data-s="${r.seq}">${escA(r.name)}</button> <small class="m">${snm(r.rc)}${big ? ' ' + (r.umd || '') : ''}</small></td><td>${r.grade ? r.grade + '급지' : pNo}</td><td>${r.by ? YEAR - r.by + '년' : pNo}</td><td>${r.hh ? r.hh.toLocaleString() : pNo}</td><td>${i[6] != null ? `<span class="stl">${i[5]} ${Number(i[6]).toLocaleString()}m<span>${lnB(N.all, N.all.some(z => z.length > 1) ? 2 : 3)}</span></span>` : pNo}</td><td>${sh ? (go ? `<span data-t="집에서 <b>${go.lv}</b> 출발, 회사 ${go.ar} 도착<br>걷기 ${go.w}분 + 셔틀 ${go.b}분${i[9] != null ? `<br>강남까지 ${i[9]}분` : ''}">${go.t}분</span>` : pNo) : i[9] != null ? i[9] + '분' : pNo}</td>${big ? `<td>${sg(r)}</td>` : ''}<td style="font-weight:700">${eok(r.ref)}${r.est ? '<span class="q">*</span>' : ''}</td><td><button type="button" class="heart" data-s="${r.seq}" aria-pressed="${on}" aria-label="${escA(r.name)} 관심 단지">${on ? '♥' : '♡'}</button></td></tr>`; }).join('')}</tbody></table>`;
   $('#pfFoc').innerHTML = hd('왼쪽 위로 갈수록 싸고 ' + (sh ? '회사(셔틀)' : '강남') + '에서 가까워요. 초록 = 같은 시간이면 가장 싼 곳, 빨강 = 관심 단지, 큰 점 = 세대수 많음') + `<div class="g2" style="--g2:${cw}px ${tw}px;--gg:${gg}px">${g}<div>${tb}</div></div><p class="mr">${S.some(r => r.est) ? '<span class="m">* 다른 평형 시세로 환산한 값</span>' : ''}${L.length > pfShown ? pCp('fmore', `다음 ${Math.min(nr, L.length - pfShown)}곳 보기 ⌄`) : pfShown > nr && L.length > nr ? pCp('fless', '줄여 보기 ⌃') : ''}</p>`; pTips('#pcF');
 }
@@ -4838,19 +4825,21 @@ function pcPlanDraw() {
 /* 고른 단지: 눌러서 고른 것 → 조건이 가장 많이 맞는 곳 */
 const pSel = () => COND.find(r => r.s === condSel) || COND[0] || null;
 function pcWhen() {
-  const big = pBig(), CW = pcCW(), seed = budget.v ? budget.v.seed : budgetIn().seed, sel = pSel(), side = big ? 372 : 308, gg = big ? 56 : 36, foc = CW - side - gg, m = waitM(), wl = { 6: '6개월', 12: '1년', 18: '1년 반', 24: '2년' }[m]; $('#ppWG').style.cssText = `--g2:${foc}px ${side}px;--gg:${gg}px`;
+  const big = pBig(), CW = pcCW(), seed = budget.v ? budget.v.seed : budgetIn().seed, sel = pSel(), side = big ? 372 : 308, gg = big ? 56 : 36, foc = CW - side - gg; $('#ppWG').style.cssText = `--g2:${foc}px ${side}px;--gg:${gg}px`;
   { const c = (store.get('v2-plan', {}) || {}).resp || {}; $('#ppRespS').textContent = c.at ? `${c.at.slice(2).replace(/-/g, '.')} 적음` : '사기 전에 적어 두기'; } $('#ppWN').textContent = '';
   if (!WHEN.length) { $('#ppTab').innerHTML = '<p class="emp">관심 단지(♡)에 기준 시세가 있어야 계산해요.</p>'; $('#ppSel').innerHTML = ''; return ['관심 단지를 담으면 계산해요', '단지마다 필요한 돈과 살 때가 됐는지를 보여 드려요.']; }
-  const C = Object.fromEntries(COND.map(r => [r.s, r])), Wt = Object.fromEntries(waitRows(m).map(x => [x.s, x])), n0 = big ? 23 : 18, cut = !PV.when && WHEN.length > n0 + 2, R = cut ? WHEN.slice(0, n0) : WHEN, cn = big ? 56 : 48, CK = [0, 1, 2, 3, 4].filter(k => k !== 3 || new Set(COND.map(r => !!(r.C[3] || [])[1])).size > 1), cw = [big ? 200 : 168, 72, 0, 98, 18, ...CK.map(() => cn), ...(big ? [76] : []), big ? 92 : 84], ax = foc - 56 - cw.reduce((a, b) => a + b, 0); cw[2] = ax;
+  const C = Object.fromEntries(COND.map(r => [r.s, r])), n0 = big ? 23 : 18, cut = !PV.when && WHEN.length > n0 + 2, R = cut ? WHEN.slice(0, n0) : WHEN, cn = big ? 56 : 48, CK = [0, 1, 2, 3, 4].filter(k => k !== 3 || new Set(COND.map(r => !!(r.C[3] || [])[1])).size > 1), cw = [big ? 226 : 194, 72, 0, 98, 18, ...CK.map(() => cn), ...(big ? [76] : []), big ? 92 : 84], ax = foc - 56 - cw.reduce((a, b) => a + b, 0); cw[2] = ax;
   const mx = Math.max(seed, ...WHEN.map(r => r.need)) * 1.02, X = (v) => Math.max(0, v) / mx * (ax - 34), rh = 34;
   const cell = (r) => { const o = r.need > seed; return `<svg width="${ax - 14}" height="${rh}" style="display:block" role="img" aria-label="필요한 내 돈 ${e2(r.need)}" data-t="필요한 내 돈 <b>${e2(r.need)}</b><br>${r.ask ? '최저 호가' : '시세'} ${eok(r.ref)} + 부대비용 ${man(r.cost)}"><rect x="0" y="${rh / 2 - 7}" width="${pF(X(Math.min(r.need, seed)))}" height="14" rx="4" fill="var(--accent)" opacity="${o ? .28 : .9}"/>${o ? `<rect x="${pF(X(seed))}" y="${rh / 2 - 7}" width="${pF(X(r.need) - X(seed))}" height="14" rx="4" fill="var(--warn)" opacity=".75"/>` : ''}<line x1="${pF(X(seed))}" x2="${pF(X(seed))}" y1="0" y2="${rh}" stroke="var(--ink)" stroke-width="2"/></svg>`; };
-  const sx = X(seed), hd = `<svg width="${ax - 14}" height="16" style="display:block">${sx > 180 ? '<text x="0" y="12">필요한 내 돈</text>' : ''}<text x="${pF(sx + (sx > 90 ? -6 : 6))}" y="12" text-anchor="${sx > 90 ? 'end' : 'start'}" style="font-weight:700;fill:var(--ink)">가진 돈 ${man(seed)}</text></svg>`;
-  $('#ppTab').innerHTML = `<div class="hh"><p class="say">가진 돈으로 어디까지 되나</p><span style="display:flex;align-items:center;gap:10px"><span class="m">기다리면</span>${pSeg('wait', [['6', '6개월'], ['12', '1년'], ['18', '1년 반'], ['24', '2년']], m, '기다리는 기간')}</span></div><table class="wh" style="table-layout:fixed"><colgroup>${cw.map(w => `<col style="width:${w}px">`).join('')}</colgroup><thead><tr><th>단지</th><th style="padding-right:14px">호가</th><th style="text-align:left">${hd}</th><th>더 필요한 돈</th><th></th>${CK.map(k => ['가격', '급매', '거래', '금리', '상환'][k]).map(x => `<th style="text-align:center">${x}</th>`).join('')}${big ? '<th>재산세</th>' : ''}<th>${wl} 뒤</th></tr></thead><tbody>${R.map(r => { const c = C[r.s], w = Wt[r.s], g = gongsiOf(r.s), d = w ? w.fut - w.ref : null; return `<tr class="${sel && r.s === sel.s ? 'on' : ''}"><td class="el" style="height:${rh}px"><button type="button" class="nm" data-a="cond" data-v="${r.s}">${pSh(r.s)}</button></td><td style="font-weight:700;padding-right:14px"${r.ask ? '' : ' class="q" title="저장한 호가가 없어 시세로 계산"'}>${eok(r.ref)}</td><td style="text-align:left">${cell(r)}</td><td>${r.m0 === 0 ? '<b class="ok">살 수 있음</b>' : e2(r.need - seed)}</td><td></td>${CK.map(i => c ? c.C[i] : 0).map(k => `<td style="text-align:center">${k && k[1] ? '<b class="ok">✓</b>' : '<span class="no">·</span>'}</td>`).join('')}${big ? `<td>${g ? Math.round(propTax(g, gongsiOf(r.s, true))) + '만' : pNo}</td>` : ''}<td>${d == null ? pNo : `<span class="${d >= 0 ? 'up' : 'dn'}">${d >= 0 ? '+' : '−'}${e2(Math.abs(d))}</span>`}</td></tr>`; }).join('')}</tbody></table>${WHEN.length > n0 + 2 ? `<p style="margin:8px 0 0">${pCp('whenall', cut ? `나머지 ${WHEN.length - n0}곳 보기 ⌄` : '줄여 보기 ⌃')}</p>` : ''}`;
+  const sx = X(seed), hd = `<svg width="${ax - 14}" height="16" style="display:block">${sx > 156 ? '<text x="0" y="12">필요한 내 돈</text>' : ''}<text x="${pF(sx + (sx > 90 ? -6 : 6))}" y="12" text-anchor="${sx > 90 ? 'end' : 'start'}" style="font-weight:700;fill:var(--ink)">가진 돈 ${man(seed)}</text></svg>`;
+  $('#ppTab').innerHTML = `<div class="hh"><p class="say">가진 돈으로 어디까지 되나</p><span class="m">☆를 누르면 목표 단지</span></div><table class="wh" style="table-layout:fixed"><colgroup>${cw.map(w => `<col style="width:${w}px">`).join('')}</colgroup><thead><tr><th>단지</th><th style="padding-right:14px">호가</th><th style="text-align:left">${hd}</th><th>더 필요한 돈</th><th></th>${CK.map(k => ['가격', '급매', '거래', '금리', '상환'][k]).map(x => `<th style="text-align:center">${x}</th>`).join('')}${big ? '<th>재산세</th>' : ''}<th>${capT()}까지</th></tr></thead><tbody>${R.map(r => { const c = C[r.s], g = gongsiOf(r.s); return `<tr class="${sel && r.s === sel.s ? 'on' : ''}"><td class="el" style="height:${rh}px"><span class="gr">${star(r.s)}<button type="button" class="nm" data-a="cond" data-v="${r.s}">${pSh(r.s)}</button></span></td><td style="font-weight:700;padding-right:14px"${r.ask ? '' : ' class="q" title="저장한 호가가 없어 시세로 계산"'}>${eok(r.ref)}</td><td style="text-align:left">${cell(r)}</td><td>${r.m0 === 0 ? '<b class="ok">살 수 있음</b>' : e2(r.need - seed)}</td><td></td>${CK.map(i => c ? c.C[i] : 0).map(k => `<td style="text-align:center">${k && k[1] ? '<b class="ok">✓</b>' : '<span class="no">·</span>'}</td>`).join('')}${big ? `<td>${g ? Math.round(propTax(g, gongsiOf(r.s, true))) + '만' : pNo}</td>` : ''}<td>${r.dn == null ? pNo : `<b class="dn">${sgn(r.dn, 0)}</b>`}</td></tr>`; }).join('')}</tbody></table>${WHEN.length > n0 + 2 ? `<p style="margin:8px 0 0">${pCp('whenall', cut ? `나머지 ${WHEN.length - n0}곳 보기 ⌄` : '줄여 보기 ⌃')}</p>` : ''}`;
   const w = sel && WHEN.find(r => r.s === sel.s), mo = (x) => x == null ? '6년 넘게 걸려요' : x === 0 ? '지금' : x + '개월 뒤';
-  $('#ppSel').innerHTML = sel ? `<div class="hh"><h2>${pSh(sel.s)}<small>조건 5개 중 ${sel.n}개</small></h2></div><ul class="ls" style="--lc:20px 1fr;--lh:50px">${sel.C.map(([k, y, t]) => `<li><b class="${y ? 'ok' : 'q'}">${y ? '✓' : '–'}</b><span class="l"><b>${k}</b><small${k === '상환' ? ' class="pm"' : ''}>${t.replace(' (세대수 0.5% 이상)', ' (0.5% 이상)').replace('시세 −5% 이하', '급매').replace('주담대 평균', '주담대')}</small></span></li>`).join('')}${w && w.m0 !== 0 ? `<li><b class="q">·</b><span class="l"><b>저축하면</b><small>${mo(w.m0)}${w.m1 !== undefined && w.m1 !== w.m0 ? ` · 집값이 오르면 ${mo(w.m1)}` : ''}</small></span></li>` : ''}</ul><p style="margin:12px 0 34px"><button type="button" class="cp" data-a="gostep">이 단지로 살 때 순서 보기 →</button></p>` : '';
-  $('#ppWN').textContent = `${wl} 뒤 = 지난 1년 흐름이 그대로 이어진다고 가정한 값. ${big ? '재산세는 1주택 실거주 기준. ' : ''}${CK.includes(3) ? '' : '금리 조건은 모든 단지가 같아 오른쪽에만 보여요. '}단지 이름을 누르면 오른쪽 조건이 바뀌어요.`;
-  const ok = WHEN.filter(r => r.m0 === 0).length, go = COND.filter(r => r.n >= 3).length, nr = WHEN[0];
-  return [go ? `지금 움직일 만한 곳은 ${pTx(josa(pSh(COND[0].s), '이에요', '예요'))}` : ok ? `지금 살 수 있는 곳은 ${ok}곳이에요` : '아직은 기다릴 때예요', `관심 단지 ${WHEN.length}곳 가운데 살 수 있는 곳은 ${ok}곳${ok ? '' : `(가장 가까운 ${pSh(nr.s)}까지 ${e2(nr.need - seed)})`}, 조건 5개 중 3개 이상 맞는 곳은 ${go}곳이에요.`];
+  $('#ppSel').innerHTML = sel ? `<div class="hh"><h2>${pSh(sel.s)}<small>조건 5개 중 ${sel.n}개</small></h2></div><ul class="ls" style="--lc:20px 1fr;--lh:50px">${sel.C.map(([k, y, t]) => `<li><b class="${y ? 'ok' : 'q'}">${y ? '✓' : '–'}</b><span class="l"><b>${k}</b><small${k === '상환' ? ' class="pm"' : ''}>${t.replace(' (세대수 0.5% 이상)', ' (0.5% 이상)').replace('시세 −5% 이하', '급매').replace('주담대 평균', '주담대')}</small></span></li>`).join('')}${w && w.m0 !== 0 ? `<li><b class="q">·</b><span class="l"><b>저축하면</b><small>${mo(w.m0)}</small></span></li>` : ''}</ul><p style="margin:12px 0 34px"><button type="button" class="cp" data-a="gostep">이 단지로 살 때 순서 보기 →</button></p>` : '';
+  $('#ppWN').textContent = `${capT()}까지 = 호가가 살 수 있는 집값까지 내려야 하는 폭. ${big ? '재산세는 1주택 실거주 기준. ' : ''}${CK.includes(3) ? '' : '금리 조건은 모든 단지가 같아 오른쪽에만 보여요. '}단지 이름을 누르면 오른쪽 조건이 바뀌어요.`;
+  const ok = WHEN.filter(r => r.m0 === 0).length, go = COND.filter(r => r.n >= 3).length, nr = [...WHEN].sort((a, b) => a.need - b.need)[0];
+  const gl = WHEN.filter(r => r.goal).sort((a, b) => a.need - b.need), g1 = gl.slice(0, 2), sub = `관심 단지 ${WHEN.length}곳 가운데 지금 살 수 있는 곳은 ${ok}곳${ok ? '' : `(가장 가까운 ${pSh(nr.s)}까지 ${e2(nr.need - seed)})`}, 조건 5개 중 3개 이상 맞는 곳은 ${go}곳이에요.`;
+  if (g1.length && (g1[0].m0 === 0 || g1[0].dn != null)) return [g1[0].m0 === 0 ? `목표 ${pTx(josa(pSh(g1[0].s), '은', '는'))} 지금 살 수 있어요` : `${g1.filter(r => r.dn != null).map(r => `${pTx(pSh(r.s))} ${Math.abs(r.dn)}%`).join(', ')} 더 내리면 살 수 있어요`, sub];
+  return [ok ? `지금 살 수 있는 곳은 ${ok}곳이에요` : '아직은 기다릴 때예요', sub];
 }
 /* 살 때 순서: 위 = 단계마다 내 돈이 얼마나 남나(계단), 아래 = 단계별 할 일 한 줄씩(전체 글은 올려 보면 뜸). 말만 줄인 것이고 규칙·출처는 buySteps */
 const STPS = [['대출 미리 보기', '지금', ['은행 2~3곳에서 가심사', '15억 이하면 한도 6억', '지금 대출 상환 수수료']], ['토지거래허가', '계약 전', ['구청에 먼저 신청', '허가 없는 계약은 무효']], ['계약·계약금', '계약일', ['등기부 빚·소유자 확인', '세입자 전세 끝나는 날', '가계약금은 문자로 약정', '단독·공동명의 정하기']],
@@ -4862,11 +4851,12 @@ function pcStep() {
   const ST = $$('#pStepList > div').map((x, i) => { const c = $('input', x), sp = $('label > span', x); return { i, on: c && c.checked, w: sp && $('.num', sp) ? $('.num', sp).textContent : '', d: sp ? escA(($('.muted', sp) || sp).textContent) : '', l: $$('.stk li', x).map(y => y.innerHTML) }; });
   let g = '';
   if (r) { const all = r.ref + r.cost - r.need; r.bw = PV.lnMax ? all : Math.min(all, Math.max(0, r.ref + r.cost - seed)); r.own = r.ref + r.cost - r.bw; const p = r.ref, dep = p * .1, L = r.bw, tax = Calc.acqTax(p), etc = Math.max(0, r.cost - tax), own = Math.max(0, p - dep - L), V = [seed, seed, seed - dep, seed - dep, seed - dep - own - etc, seed - r.own], lo = Math.min(0, ...V), Y = (v) => top + (seed - v) / Math.max(1, seed - lo) * (B - top), z = Y(0), T = (x, y, t, st = '', k = '') => `<text x="${pF(x)}" y="${pF(y)}"${k ? ` class="${k}"` : ''} style="paint-order:stroke;stroke:${k === 'in' ? 'none' : 'var(--sunk)'};stroke-width:4px;stroke-linejoin:round;${st}">${t}</text>`, b = 'font-size:20px;font-weight:700;letter-spacing:-.02em;fill:var(--ink)', c = 'font-size:13.5px;fill:var(--ink-2)';
+    const U = (v) => v < 0 && Y(v) - 52 < z ? z : Y(v);   // 0원 선에 걸리는 글은 통째로 선 위로
     let d = `M0,${pF(Y(V[0]))}`; V.forEach((v, i) => { d += `V${pF(Y(v))}H${pF((i + 1) * u)}`; });
     const out = [null, null, [dep, '계약금 10%'], null, [own + etc, '잔금·중개·이사'], [tax, '취득세']];
     g = `<svg width="${iw}" height="${H}" style="display:block" role="img" aria-label="단계마다 남는 내 돈"><defs>${pGd('psg', '--accent', .26)}<clipPath id="psc"><rect x="0" y="0" width="${iw}" height="${pF(z)}"/></clipPath><clipPath id="psd"><rect x="0" y="${pF(z)}" width="${iw}" height="${H}"/></clipPath></defs>${[1, 2, 3, 4, 5].map(i => `<line x1="${pF(i * u)}" x2="${pF(i * u)}" y1="20" y2="${H}" stroke="var(--line)"/>`).join('')}<path d="${d}V${pF(z)}H0z" fill="url(#psg)" clip-path="url(#psc)"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" clip-path="url(#psc)"/>${lo < 0 ? `<line x1="0" x2="${iw}" y1="${pF(z)}" y2="${pF(z)}" stroke="var(--dot)" stroke-width="1.5"/><path d="${d}" fill="none" stroke="var(--bad)" stroke-width="3" stroke-linejoin="round" clip-path="url(#psd)"/>` : ''}
-      ${V.map((v, i) => { const x = i * u + 16, y = Y(v), o = out[i]; return (i === 0 ? T(x, y - 34, M(seed), b) + T(x, y - 14, '가진 돈', c) : '') + (o ? T(x, y - 34, `−${M(o[0])}`, b) + T(x, y - 14, o[1], c) : '') + (o ? T(x, v < 0 ? y + 24 : z - y < 34 ? z + 20 : y + 26, v < -1 ? `${M(-v)} 모자람` : v < 1 ? '다 씀' : `${M(v)} 남음`, `font-size:14px;font-weight:600;fill:var(${v > -1 ? '--accent' : '--bad'})`, v >= 0 ? 'in' : '') : ''); }).join('')}
-      ${L > 0 ? T(4 * u + 16, Y(V[4]) - 58, `대출 ${M(L)}이 같이 나가요`, c) : ''}${T(5 * u + 16, Y(V[5]) - 58, `그 뒤 매달 ${Math.round(stepPay(r.bw))}만`, c, 'pm')}${lo < 0 ? '' : `<line x1="0" x2="${iw}" y1="${pF(z)}" y2="${pF(z)}" stroke="var(--dot)" stroke-width="1.5"/>`}</svg>`; }
+      ${V.map((v, i) => { const x = i * u + 16, y = Y(v), o = out[i]; return (i === 0 ? T(x, y - 34, M(seed), b) + T(x, y - 14, '가진 돈', c) : '') + (o ? T(x, U(v) - 34, `−${M(o[0])}`, b) + T(x, U(v) - 14, o[1], c) : '') + (o ? T(x, v < 0 ? y + 24 : z - y < 34 ? z + 20 : y + 26, v < -1 ? `${M(-v)} 모자람` : v < 1 ? '다 씀' : `${M(v)} 남음`, `font-size:14px;font-weight:600;fill:var(${v > -1 ? '--accent' : '--bad'})`, v >= 0 ? 'in' : '') : ''); }).join('')}
+      ${L > 0 ? T(4 * u + 16, U(V[4]) - 58, `대출 ${M(L)}이 같이 나가요`, c) : ''}${T(5 * u + 16, U(V[5]) - 58, `그 뒤 매달 ${Math.round(stepPay(r.bw))}만`, c, 'pm')}${lo < 0 ? '' : `<line x1="0" x2="${iw}" y1="${pF(z)}" y2="${pF(z)}" stroke="var(--dot)" stroke-width="1.5"/>`}</svg>`; }
   $('#ppLn').innerHTML = pSeg('lnm', [['need', '필요한 만큼'], ['max', '최대로']], PV.lnMax ? 'max' : 'need', '대출 받는 방법');
   $('#ppStep').innerHTML = `${g}<div class="st7">${STPS.map(([t, w, l], i) => { const x = ST[i] || { d: '', l: [] }, full = [x.d, ...x.l].filter(Boolean).join('<br>').replace(/"/g, '&quot;'); return `<div class="${x.on ? 'on' : ''}" data-t="${full}"><label><input type="checkbox" data-i="${i}"${x.on ? ' checked' : ''}><b>${t}</b></label><p class="${x.w ? 'ok' : ''}">${x.w || w}</p><ul>${l.map(y => `<li>${y}</li>`).join('')}</ul></div>`; }).join('')}</div>`;
   if (!r) return ['집을 살 때는 여섯 단계예요', '관심 단지를 담으면 단계마다 나가는 돈도 보여 드려요.']; const left = seed - r.own, nm = pTx(josa(pSh(r.s), '을', '를')), kd = `${r.ask ? '최저 호가' : '시세'} ${eok(r.ref)}`;
@@ -4922,7 +4912,7 @@ function pcLadder(w) {
     return `<g data-t="${tip}">${i ? `<line x1="${pF(a)}" x2="${pF(a)}" y1="${pF(y + bh)}" y2="${pF(yo(i - 1))}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 4"/>` : ''}<rect x="${pF(a)}" y="${pF(y)}" width="${pF(Math.max(4, e - a))}" height="${bh}" rx="10" fill="var(--accent)" opacity=".16"/><rect x="${pF(a)}" y="${pF(y)}" width="${pF(Math.max(4, k - a))}" height="${bh}" rx="10" fill="var(--accent)" opacity=".9"/>${k - a > 62 ? `<text x="${pF((a + k) / 2)}" y="${pF(y + 27)}" text-anchor="middle" pointer-events="none" style="font-size:13px;font-weight:600;fill:var(--surface)">2년 채움</text>` : ''}${wt && e - k > 130 ? tx(k + 14, y + 27, i < n - 1 ? '돈 모으는 기간' : '다음 집은 아직 어려움', 13, 500, '--ink-2', 'start', 'nh') : ''}
       ${tx(lx, y - 12, `${ymTxt(o.t)} <tspan style="font-weight:700;fill:var(--ink)">${pSh(o.s)}</tspan> ${o.ar}㎡ · ${eok(o.px)}`, 15, 500, '--ink-2', an)}</g>`; }).join('')}</svg><p class="m" style="margin-top:10px">${$('#treeSrc').textContent}${end ? ` · ${end}` : ''}</p>`; pTips('#ppTree');
 }
-Object.assign(PA, { lnm: (v) => { PV.lnMax = v === 'max'; pcPlan(); }, cond: (v) => { condSel = v; drawCond(); }, wait: (v) => $(`#waitSeg [data-v="${v}"]`).click(), aptf: (v) => $(`#aptF [data-v="${v}"]`).click(), gostep: () => { ppTab = 'step'; store.set('v2-pptab', ppTab); pcPlan(); scrollTo(0, 0); } }); [['whenall', 'when'], ['aptall', 'apt'], ['taxall', 'tax']].forEach(([a, k]) => { PA[a] = () => { PV[k] = !PV[k]; pcPlan(); }; });
+Object.assign(PA, { lnm: (v) => { PV.lnMax = v === 'max'; pcPlan(); }, cond: (v) => { condSel = v; drawCond(); }, aptf: (v) => $(`#aptF [data-v="${v}"]`).click(), gostep: () => { ppTab = 'step'; store.set('v2-pptab', ppTab); pcPlan(); scrollTo(0, 0); } }); [['whenall', 'when'], ['aptall', 'apt'], ['taxall', 'tax']].forEach(([a, k]) => { PA[a] = () => { PV[k] = !PV[k]; pcPlan(); }; });
 $('#ppTabs').addEventListener('click', (e) => { const b = e.target.closest('[role="tab"]'); if (b) { ppTab = b.dataset.v; store.set('v2-pptab', ppTab); pcPlan(); } });
 $('#ppSave').addEventListener('input', (e) => { $('#pSave').value = e.target.value; $('#pSave').dispatchEvent(new Event('input', { bubbles: true })); });
 $('#slDate').addEventListener('change', () => pcPlan()); $('#slResp').addEventListener('change', () => pcPlan());
@@ -4936,7 +4926,7 @@ new MutationObserver(() => { if (PCV()) pcHome(); }).observe($('#todayList'), { 
 $('#flMode').addEventListener('click', () => setTimeout(() => { if (PCV()) pcHome(); }, 0));   // 실거래·호가 바꾸면 PC 그림도(2026-12-27 사용자: 둘이 똑같이 나옴)
 { let t = 0, w0 = innerWidth; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (!PCV() || Math.abs(innerWidth - w0) < 16) return; w0 = innerWidth; pcRe(); }, 180); }); }   // 그래프는 칸 폭에 맞춰 그리므로
 REDRAW.push(() => drawMove());
-syncArea(); window.runBudget(); drawWatch(); drawMove(); drawPeriods(); drawWait(); drawToday(); drawWhen(); drawTax(); drawApt();
+syncArea(); window.runBudget(); drawWatch(); drawMove(); drawPeriods(); drawToday(); drawWhen(); drawTax(); drawApt();
 if (location.hash.startsWith('#ask=')) importAskHash(); else go((location.hash || '').slice(1) || store.get('v2-tab', 'home'));
 /* 뒤로 가기(2026-12-26 시안, 두 화면 공용): 화면 = 탭 + 단지 + 열린 창. 바뀔 때만 기록을 남기고, 안쪽 탭은 새 기록 없이 그 화면에 적어 둠(뒤로 한 번 = 앞 화면).
    누르기 전 위치(y)를 적어 두었다가 돌아오면 그 자리로. 창을 ← · ✕ 로 닫으면 기록도 한 칸 되돌림 */

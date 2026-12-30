@@ -330,12 +330,10 @@ json.dump({'monthly': monthly, 'cx': cx, 'today': today,
            'weekly': weekly(), 'signals': {r['key']: r for r in d['signals']},
            'macro': {k: [[r['period'], float(r['value'])] for r in d['macro'] if r['series'] == k] for k in {r['series'] for r in d['macro']}},
            'v2_rates': rates_export((r['series'], r['period'], r['value']) for r in d.get('rates') or []), 'g1': g1(), 'g2': g2(), 'e6': e6(),
-           'unsold': [{k: (float(r[k]) if isinstance(r[k], str) and k in ('r', 'rn') else r[k]) for k in r} for r in d.get('unsold', [])],
            'policy': [[r['d'], r['kind'], r['title']] for r in d.get('policy_events', [])]
                      + [[r['d'], r['kind'], r['title'], 'ok' if r['ok'] in (True, 't', 'true', 1) else 'auto'] for r in d.get('policy_auto', [])
                         if not in_events(r['kind'], r['d'])],   # 자동 추가(0082). 2026-12-12: policy.py 에 넣은 사건과 같은 것(±3일)은 한 번만
            'calc_fx': {f"{k[0].isoformat()}|{k[1]}": v[0] for k, v in CALC_EFFECT.items()},   # 계산기 영향(collector/policy.py)
-           'sentiment': {k: v for (sr, k), v in RM.items() if sr == 'sentiment'},
            'reg_now': regulated_now(TODAY), 'v2_toh': toh_now(TODAY),
            # H4 호재 단계 [이름, 단계, 단계 날짜, 전망, 업무지구, 시군구들, 출처] (collector/projects.py)
            'projects': [[p.name, p.status, p.status_date and p.status_date.isoformat(), p.outlook, list(p.cbd), list(p.region_codes), p.source] for p in PROJECTS],
@@ -344,8 +342,6 @@ json.dump({'monthly': monthly, 'cx': cx, 'today': today,
                                      *[r[k] and float(r[k]) for k in ('chg_now', 'ob', 'oa', 'sb', 'sa')]] for r in d.get('balloon', []) if r['e'] == e],
                            'path': [[r['grp'], r['week'], float(r['m']), r['n']] for r in d.get('balloon_path', []) if r['e'] == e]}
                        for e in sorted({r['e'] for r in d.get('balloon', [])})},
-           'auction': {a: [[r['period_month'].replace('-', ''), float(r['sale_ratio']) * 100] for r in d.get('auction', []) if r['area_code'] == a]
-                       for a in ('서울', '경기', '인천', '전국')},
            # ⑦ 후보 단지: [단지, 시군구, 동, 면적군, 기준 시세(만원), 신뢰도, 국면, 급지, 재건축 기대, 동 안 격차, 신축 대단지, 세대수, 준공, 월 회전율 %, 하락기 거래 시군구 안 분위(C3), 추정가(A5) 여부, 착공·확정 철도 역 700m 안(H4), 용적률, 세대당 대지㎡, 정비 단계, 단계 번호, 일반분양 백분위(H5), …, 용도지역(28)]
            'cand': [[r['apt_name'], r['region_code'], r['umd_name'], r['area_group'], r['ref_10k'], r['confidence'], r['phase'], r['grade'],
                      bool(r['flag_rebuild']), bool(r['flag_gap']), r['new_big_name'] == r['apt_name'] if r['new_big_name'] else False,
