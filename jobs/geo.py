@@ -27,7 +27,7 @@ from collector.archive import open_store
 from collector.db import Db, DbError, connect, lit, select
 from collector.infra import dist_m, nearest
 from collector.regions import REGIONS
-from collector.sgis import Sgis, SgisError, SgisUnreachable, accept, address_candidates, moved_to
+from collector.sgis import Sgis, SgisError, SgisUnreachable, accept, address_candidates, moved_to, probe
 
 KST = ZoneInfo("Asia/Seoul")
 FAIL_STREAK = 20
@@ -236,13 +236,19 @@ def run_lifezone(db: Db) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["geocode", "stations", "boundary", "lifezone"])
+    ap.add_argument("mode", choices=["geocode", "stations", "boundary", "lifezone", "check"])
     ap.add_argument("--archive", default=os.environ.get("HC_ARCHIVE"), help="boundary: 경계 원본을 둘 곳 (gh | dir:경로)")
     ap.add_argument("--limit", type=int, default=5000)
     ap.add_argument("--retry-none", action="store_true")
     ap.add_argument("--db", choices=["api", "psql"])
     a = ap.parse_args(argv)
     t0 = time.monotonic()
+    if a.mode == "check":   # 접속만 확인(DB·키 안 씀). 새 주소·옛 주소·공공데이터포털(견줄 곳)을 20초 간격으로 세 번
+        for i in range(3):
+            for h in ("sgisapi.mods.go.kr", "sgisapi.kostat.go.kr", "apis.data.go.kr"):
+                print(f"  {i + 1}회 {h}: {probe(h, 12)}", flush=True)
+            time.sleep(20 if i < 2 else 0)
+        return 0
     try:
         if a.mode == "boundary":
             rc = run_boundary(connect(a.db), Sgis(), a.archive)

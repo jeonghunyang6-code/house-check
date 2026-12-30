@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 import json
 import os
+import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -48,6 +50,23 @@ def moved_to(base: str = BASE, opener=None) -> str | None:
     except OSError:
         pass
     return None
+
+
+def probe(host: str, timeout: float = 15) -> str:
+    """연결이 어디서 끊기는지(주소 찾기 → 연결 → 보안 연결 → 응답). 키 없이 인증 주소만 부른다(되면 HTTP 상태만). 접속 불가의 원인을 가릴 때만 쓴다."""
+    step, t0 = "주소 찾기", time.monotonic()
+    try:
+        ip = socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        step = "연결"
+        with socket.create_connection((ip, 443), timeout=timeout) as c:
+            step = "보안 연결"
+            with ssl.create_default_context().wrap_socket(c, server_hostname=host) as t:
+                step = "응답"
+                t.sendall(f"GET /OpenAPI3/auth/authentication.json HTTP/1.1\r\nHost: {host}\r\nUser-Agent: house-check\r\nConnection: close\r\n\r\n".encode())
+                line = t.recv(200).split(b"\r\n")[0].decode("latin-1")
+        return f"됨 {line} ({time.monotonic() - t0:.1f}초)"
+    except OSError as e:
+        return f"'{step}'에서 끊김 {type(e).__name__} ({time.monotonic() - t0:.1f}초)"
 
 
 class Sgis:
