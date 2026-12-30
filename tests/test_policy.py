@@ -28,7 +28,7 @@ def test_zones_for():
 
 def test_loan_events_and_regulated_now():
     from collector.policy import DTN3, LOAN_RULES, regulated_now
-    assert sum(1 for e in EVENTS if e[1] == "대출") == 12   # 2026-12-12 2026년 발표 5건 보강
+    assert sum(1 for e in EVENTS if e[1] == "대출") == 13   # 2026-12-12 2026년 발표 5건 · 12-30 DSR 소득 산정 예고 1건
     assert len({(d, k) for d, k, _, _ in EVENTS}) == len(EVENTS)      # policy_events 기본키 (날짜, 종류)
     now = regulated_now(date(2026, 10, 18))
     assert set(SEOUL) | set(GG12) | set(DTN3) == set(now)            # 10·15 서울 전역 + 경기 12곳, 2026-07 동탄·기흥·구리
@@ -49,8 +49,8 @@ def test_upcoming():
     from collector.policy import UPCOMING, upcoming
     assert all(u[3].startswith("https://") for u in UPCOMING)
     got = upcoming(date(2026, 10, 25))
-    assert [u[0] for u in got] == [date(2026, 12, 31)] * 2 + [date(2027, 1, 1)]   # 120일 안만(강남3구 토허 + 스트레스 DSR 기한 + DSR 소득 산정). 서울 전역 토허는 2026-12-18 에 2027-06-30 으로 연장
-    assert [u[0] for u in upcoming(date(2027, 1, 2))] == [date(2027, 4, 30)]      # 공시가격 확정(CALENDAR)
+    assert [u[0] for u in got] == [date(2026, 12, 31)] * 2 + [date(2027, 1, 25)]   # 120일 안만(강남3구 토허 + 스트레스 DSR 기한 + DSR 소득 산정). 서울 전역 토허는 2026-12-18 에 2027-06-30 으로 연장
+    assert [u[0] for u in upcoming(date(2027, 1, 26))] == [date(2027, 4, 30)]      # 공시가격 확정(CALENDAR)
     assert [u[0] for u in upcoming(date(2027, 5, 1))] == [date(2027, 6, 1), date(2027, 6, 30)]
     from collector.deadline import watch_of
     from collector.policy import CALENDAR
@@ -122,7 +122,7 @@ def test_policy_titles_short():
 
 
 def test_dsr_income_average_rule():
-    """화면 Calc.incOk = 2027-01 시행 예정 소득 산정: 20% 초과 2년·30% 초과 3년 평균, 줄면 최근 1년. 숫자는 지어낸 것."""
+    """화면 Calc.incOk = 2027-01-25 시행 예정 소득 산정: 20% 초과 2년 평균, 30% 초과 2년·3년 평균 중 낮은 것, 줄면 최근 1년. 숫자는 지어낸 것."""
     import json
     import re
     import shutil
@@ -133,10 +133,10 @@ def test_dsr_income_average_rule():
         pytest.skip("node 없음")
     t = _tpl()
     body = re.search(r"^  (incOk\(a, b, c\) \{.*\}),$", t, re.M).group(1)
-    cases = [[4500, 4000, 3900], [5000, 4000, 3000], [6500, 4500, 4000], [6500, 4500, 0], [3000, 6500, 4500], [5000, 0, 0]]
+    cases = [[4500, 4000, 3900], [5000, 4000, 3000], [6500, 4500, 4000], [6500, 4500, 0], [3000, 6500, 4500], [5000, 0, 0], [6000, 4000, 9000]]
     got = json.loads(subprocess.run(["node", "-e", f"const o={{{body}}};console.log(JSON.stringify({json.dumps(cases)}.map(c=>o.incOk(...c))))"],
                                     capture_output=True, text=True, check=True, timeout=30).stdout)
-    assert got == [[4500, 1], [4500, 2], [5000, 3], [5500, 2], [3000, 1], [5000, 1]]
+    assert got == [[4500, 1], [4500, 2], [5000, 3], [5500, 2], [3000, 1], [5000, 1], [5000, 2]]
 
 
 def test_other_loan_left():
