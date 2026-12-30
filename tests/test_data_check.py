@@ -113,3 +113,16 @@ def test_health_line(monkeypatch):
     for row, want in (([], "멈췄어요"), ([{"at": "2026-12-20", "n": 0}], "멈췄어요(마지막 12/20)"), ([{"at": "2026-12-25", "n": 0}], "이상 없음"), ([{"at": "2026-12-25", "n": 2}], "2건")):
         monkeypatch.setattr(M, "select", lambda db, q, row=row: row)
         assert want in M.health_line(None, D)
+
+
+def test_price_check_skips_bulk_sales_and_old_baseline(monkeypatch, tmp_path):
+    """2026-12-30: 임대용 새 단지를 통째로 산 거래로 한 구가 +27% 튄 것처럼 알림. 일괄 매매는 빼고, 옛 방식 기준값과는 비교하지 않는다."""
+    from collector.volume import not_bulk
+    from jobs import data_check as J
+    assert not_bulk() in J.PRICE
+    monkeypatch.setattr(J, "select", lambda db, q: [{"r": "99999", "p": 1000.0}] if q == J.PRICE else [])
+    monkeypatch.setattr(J, "by_address", lambda db: [])
+    monkeypatch.setattr(J, "screen_keys", lambda folder: {})
+    found, new = J.check(None, str(tmp_path), {"price": {"99999": 1274.0}}, D)
+    assert found == [] and new["ppm"] == {"99999": 1000.0} and "price" not in new
+    assert [p.key for p in J.check(None, str(tmp_path), {"ppm": {"99999": 1274.0}}, D)[0]] == ["price"]
