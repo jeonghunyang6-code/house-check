@@ -1,0 +1,16 @@
+# 새로 생기는 역 위치 교차검증 자료 받기 (tools/station_check/fetch.py). 비밀 값 없음
+name: station_check
+on:
+  push:
+    branches: [claude/station-check]
+    paths: [tools/station_check/**]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/station_check/fetch.py
