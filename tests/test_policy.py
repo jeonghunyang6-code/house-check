@@ -99,6 +99,8 @@ def test_calculator_covers_and_numbers():
     ft = LOAN_RULES["first_tax"]
     m = re.search(r"FIRST_MAX: (\d+), FIRST_OFF: (\d+)", t)
     assert m and (int(m.group(1)), int(m.group(2))) == (ft["max_price"], ft["off"])
+    m = re.search(r"FIRST_OFF_Y: (\d+)", t)
+    assert m and int(m.group(1)) == ft["off_young"]
     m = re.search(r"DSR: \{ LIMIT: ([\d.]+), STRESS: ([\d.]+), RATIO: \{ var: ([\d.]+), mix: ([\d.]+), cyc: ([\d.]+) \}, OTHER_STRESS: ([\d.]+)", t)
     if m:   # DSR 계산이 화면에 있을 때만(2026-12-12 보류 중)
         d = LOAN_RULES["dsr"]
