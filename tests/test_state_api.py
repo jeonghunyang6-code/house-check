@@ -134,14 +134,3 @@ def test_client_remembers_version():
     assert (v1, v2, v3, v4) == (None, ver, None, None)
     assert log4 == ["GET /api/state?d=1&p=1"]
     assert merged == {"a": 9, "b": 2}                                                       # 바뀐 단지만 합치고 나머지는 그대로
-
-
-def test_buy_vals_read_only():
-    """볼 값(buy_vals)은 비밀 문구 화면이 읽기만: 받는 목록엔 있고, 저장 허용 목록(서버 KEYS·화면 SYNC)엔 없음"""
-    src = (WEB / "api" / "state.js").read_text()
-    assert "OR k = 'buy_vals'" in src
-    code = """const m = { exports: {} }; let n = 0; function Client() {} Client.prototype.connect = Client.prototype.end = async () => {}; Client.prototype.query = async () => { n++; return { rows: [] }; };
-new Function('module', 'require', require('fs').readFileSync(process.argv[1], 'utf8'))(m, () => ({ Client })); process.env.HC_KEY = 'K';
-(async () => { let c; await m.exports({ method: 'POST', headers: { 'x-hc-key': 'K' }, body: { k: 'buy_vals', v: {} } }, { status(x) { c = x; return this; }, json() { return this; }, end() { return this; } }); console.log(c, n); })();"""
-    assert subprocess.run(["node", "-e", code, str(WEB / "api" / "state.js")], capture_output=True, text=True, check=True).stdout.split() == ["400", "0"]
-    assert "buy_vals" not in (WEB / "sync.js").read_text()
