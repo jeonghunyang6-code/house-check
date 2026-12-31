@@ -575,6 +575,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 @media (min-width: 1000px) {   /* 내 원칙: PC 도 접어 둠 */
   .pcv .fold.pcf { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); cursor: pointer; text-align: left; } .pcv .fold.pcf b { font-size: 16px; } .pcv .fold.pcf small { font-size: 13px; color: var(--ink-3); } .pcv .fold.pcf::after { content: "⌄"; margin-left: auto; color: var(--ink-3); } .pcv .fold.pcf[aria-expanded="true"]::after { content: "⌃"; }
   .pcv [data-f="resp"]:not(.op), .pcv [data-f="resp"] > .hh { display: none; } .pcv [data-f="resp"] { padding-top: 16px; }
+  .pcv #phSig em { display: block; font-style: normal; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--ink-2); margin-top: 3px; white-space: nowrap; }
 }
 
 /* ═════ 휴대폰(1000px 미만, 2026-12-30 사용자 승인 시안): 위 규칙을 그대로 쓰고 좁은 폭에서 다른 것만 ═════
@@ -613,7 +614,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv li.a { display: grid; grid-template-columns: 70px 60px minmax(0, 1fr) auto; align-items: center; min-height: 42px; border-top: 1px solid var(--line); white-space: nowrap; } .pcv li.a:first-child { border: 0; } .pcv li.a b { font-weight: 700; }
   /* 시장 */
   .pcv #phMk:not([hidden]) { display: flex !important; flex-direction: column; } .pcv #phMk > section:nth-child(3) { order: 1; margin-top: 0 !important; } .pcv #phMk > section:nth-child(1) { order: 2; } .pcv #phMk > section:nth-child(2) { order: 3; } .pcv .chf { background: var(--sunk); border-radius: 16px; margin: 22px -6px 0; padding: 20px 14px 14px; } #phLow, #phSigS .hh, #phSigN { display: none !important; }
-  .pcv #phSig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px -6px 0; } .pcv #phSig li { display: block; background: var(--sunk); border-radius: 12px; padding: 10px 12px; border: 0; height: auto; white-space: nowrap; } .pcv #phSig li small { display: block; font-size: 12px; color: var(--ink-2); letter-spacing: -.03em; } .pcv #phSig li b { font-size: 15px; font-weight: 700; } .pcv #phSig li.on { background: color-mix(in srgb, var(--bad) 13%, var(--surface)); } .pcv #phSig li.on b { color: var(--bad); } .pcv #phSig li.on.g { background: var(--accent-bg); } .pcv #phSig li.on.g b { color: var(--accent); }
+  .pcv #phSig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px -6px 0; } .pcv #phSig li { display: block; background: var(--sunk); border-radius: 12px; padding: 10px 12px; border: 0; height: auto; white-space: nowrap; } .pcv #phSig li small { display: block; font-size: 12px; color: var(--ink-2); letter-spacing: -.03em; } .pcv #phSig li b { font-size: 15px; font-weight: 700; } .pcv #phSig li em { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-3); letter-spacing: -.03em; margin-top: 2px; } .pcv #phSig li.on { background: color-mix(in srgb, var(--bad) 13%, var(--surface)); } .pcv #phSig li.on b { color: var(--bad); } .pcv #phSig li.on.g { background: var(--accent-bg); } .pcv #phSig li.on.g b { color: var(--accent); }
   .pcv .scr { max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 0; } .pcv .scr thead th { position: static; } .pcv #phReg .rt { width: 100%; table-layout: fixed; } .pcv #phReg .rt :is(th, td):nth-child(2) { width: 84px; } .pcv #phReg .rt :is(th, td):nth-child(3) { width: 66px; } .pcv #phReg .rt :is(th, td):nth-child(4) { width: 70px; } .pcv #phReg .rt td { height: 42px; } .pcv #phReg .rt .nm { height: 40px; }
   .pcv #phMk > * { width: 100%; box-sizing: border-box; } .pcv #slMkMap svg { width: 100%; height: auto; display: block; }
   .pcv .ld { display: block; } .pcv .ld > div { display: grid; grid-template-columns: minmax(0, 1fr) 104px 74px; align-items: center; column-gap: 10px; min-height: 60px; padding: 0; border: 0; border-top: 1px solid var(--line); } .pcv .ld > div:first-child { border: 0; } .pcv .ld p { white-space: nowrap; } .pcv .ld > div > p:nth-of-type(1) { grid-area: 1 / 1; align-self: end; } .pcv .ld > div > svg { grid-area: 1 / 2 / 3 / 3; } .pcv .ld > div > p:nth-of-type(2) { grid-area: 1 / 3 / 3 / 4; display: grid; justify-items: end; text-align: right; line-height: 1.35; } .pcv .ld > div > p:nth-of-type(2) .v { font-size: 15px; } .pcv .ld > div > p.m { grid-area: 2 / 1; margin: 0 !important; align-self: start; overflow: hidden; text-overflow: ellipsis; } .pcv #phF > .hh { margin-top: 30px !important; }
@@ -1280,7 +1281,8 @@ drawMkHero();
 $('#mkRng').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-mkrng', b.dataset.v); drawMkHero(); });
 $('#mkReg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('v2-mkreg', b.dataset.v); drawMkHero(); signals(); });
 
-let SIG_OPEN = null, SIGX = null;   // SIGX = 판정 결과(PC 그리기가 같은 값을 씀)
+let SIG_OPEN = null, SIG_REG = null, SIGX = null;   // SIG_REG = 지역 표에서 고른, 고르기 단추(MK_OPTS)에 없는 지역
+// SIGX = 판정 결과(PC 그리기가 같은 값을 씀)
 function signals() {
   const v = (k) => S[k] && S[k].value != null ? +S[k].value : null;
   const st = (k) => (S[k] || {}).state;
@@ -1300,12 +1302,13 @@ function signals() {
   /* 생활권(위례 등)은 대체 지수: D['v2_lzp'] 시군구(생활권 단지가 그 시군구의 5% 이상 🔧) 부동산원 주간 지수를 단지 수로 가중 평균(2026-12-18 사용자).
      위례 = 성남 수정·하남(1년 +13.0·+16.8%, 위례 실거래 +19.1%; 월별 수준 상관 0.99, 월 변화 상관 0.21) */
   let reg = store.get('v2-mkreg'); if (!MK_OPTS.some(o => o[0] === reg)) reg = 'seoul';
+  if (SIG_REG) reg = SIG_REG;   // 2026-12-31 사용자 '지역을 바꿔도 고정': 표의 다른 지역도 신호가 따라감
   const W8 = D['v2_wkr'] || {}, lzp = /^Z/.test(reg) ? ((D['v2_lzp'] || {})[reg] || []).filter(([rc]) => W8.v && W8.v[rc]) : [];
   const proxy = () => (W8.d || []).map((d, i) => { const xs = lzp.map(([rc, n]) => [W8.v[rc][i], n]); return xs.every(x => x[0] != null) ? [d, xs.reduce((a, x) => a + x[0] * x[1], 0) / xs.reduce((a, x) => a + x[1], 0)] : null; }).filter(Boolean);
   const zsel = /^Z/.test(reg);
   const swPts = zsel ? (lzp.length ? proxy() : []) : mkSeries(reg).pts;
   if (zsel && !swPts.length) reg = 'seoul';
-  const rnm = MK_OPTS.find(o => o[0] === reg)[1];
+  const rnm = (MK_OPTS.find(o => o[0] === reg) || [])[1] || pLab(reg);
   const base = zsel && swPts.length ? lzp.map(([rc]) => rc) : [reg];   // 매수심리·급매 묶음을 정할 시군구
   /* 매수심리 = KB 매수우위지수 4주 전보다 낮음(2026-12-18 사용자 'KB로'. 백테스트: 부동산원 수급<100 은 내림세 3주째면 거의 늘 켜져 효과 없음 34/97,
      KB 4주 하락 38/87·금리↑ 32/33 — indicators.md B1 줄 🔧). 구는 한강 이남 11개 구 = KB 강남11개구, 나머지 서울 구 = 강북14개구, 그 밖은 서울 */
@@ -1322,7 +1325,7 @@ function signals() {
   const runOf = (sg) => { let n = 0; for (let i = c4.length - 1; i >= 4 && Math.sign(c4[i]) === sg; i--) n++; return n; };
   /* 전세 내림세(2026-12-18 사용자 '하락신호 보강'): 전세 4주 변동이 마이너스인 주가 이어진 수. C5 '대세 하락은 전세도 함께 무너짐'(📖 p.434~436).
      생활권은 매매와 같은 시군구 가중 평균. 급매 비중은 하락 쪽 근거·검증이 없어(하락장 2022에 자료 없음, 2025~ 헛경고 107번) 참고 줄로만 */
-  const WJ = D['v2_wkj'] || {}, jser = reg === 'seoul' ? (WJ.v || {}).seoul : zsel && lzp.length ? (WJ.d || []).map((d, i) => { const xs = lzp.map(([rc, n]) => [((WJ.v || {})[rc] || [])[i], n]); return xs.every(x => x[0] != null) ? xs.reduce((a, x) => a + x[0] * x[1], 0) / xs.reduce((a, x) => a + x[1], 0) : null; }) : (WJ.v || {})[reg];
+  const WJ = D['v2_wkj'] || {}, jser = reg === 'seoul' ? (WJ.v || {}).seoul : zsel && lzp.length ? (WJ.d || []).map((d, i) => { const xs = lzp.map(([rc, n]) => [((WJ.v || {})[rc] || [])[i], n]); return xs.every(x => x[0] != null) ? xs.reduce((a, x) => a + x[0] * x[1], 0) / xs.reduce((a, x) => a + x[1], 0) : null; }) : reg === 'sudo' ? (((((D.weekly || {}).tot || {}).sudo_j || {}).c12) || []).reduce((a, x) => [...a, a[a.length - 1] * (1 + x / 100)], [100]) : (WJ.v || {})[reg];   // 수도권 전세 지수는 따로 안 실려 최근 12주 변동으로 이어 만듦
   const jrun = (() => { const a = jser || []; let n = 0; for (let i = a.length - 1; i >= 4 && a[i] != null && a[i - 4] != null && a[i] < a[i - 4]; i--) n++; return a.length ? n : null; })();
   const WV = (D.weekly || {}).v || {}, med = (a) => { a = a.filter(x => x != null).sort((p, q) => p - q); return a.length ? (a.length % 2 ? a[a.length >> 1] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : null; };
   const kbS = (D.v2_kbbuy || {})[kbK] || [], kbL = kbS[kbS.length - 1], kbP = kbS[kbS.length - 5], kbDn = !!(kbL && kbP && kbL[1] < kbP[1]), a4v = a4G ? a4G[0] : v('a4_quick_sale'), a4s = a4G ? (a4G[0] > a4G[1] ? '증가' : a4G[0] < a4G[1] ? '감소' : '유지') : st('a4_quick_sale');
@@ -4297,7 +4300,7 @@ const pDd = (d) => Math.round((pT(d) - pT(D.asof)) / pDay), pUps = () => (D.v2_u
 function pcHead(tb) {
   const X = SIGX, sup = (D.v2_supply || {})['서울'] || [], reg = pcReg || mkPick()[0], name = pLab(reg), W = D.weekly || {}, Y = mkCalc(reg, 'y1'), run = mkRun(reg), w = reg === 'seoul' || reg === 'sudo' ? ((W.tot || {})[reg + '_t'] || {}).w : ((W.v || {})[reg] || {}).t;
   const [sd, sn] = pRun(sup);
-  $('#phSt').innerHTML = pKp([X && [`${X.turn} 신호`, `${X.on} / 3`, X.word, X.c === 'bad' ? 'bad' : X.c === 'warn' ? 'wn' : X.c === 'acc' || X.c === 'good' ? 'ok' : ''], X && X.rate != null && ['주담대 금리', X.rate.toFixed(2) + '%', X.r1y == null ? '' : `1년 새 ${X.r1y > 0 ? '+' : ''}${X.r1y.toFixed(1)}%p`],
+  $('#phSt').innerHTML = pKp([X && [`${X.turn} 신호`, `${X.on} / 3`, X.name === '서울' ? X.word : `${X.name} ${X.word}`, X.c === 'bad' ? 'bad' : X.c === 'warn' ? 'wn' : X.c === 'acc' || X.c === 'good' ? 'ok' : ''], X && X.rate != null && ['주담대 금리', X.rate.toFixed(2) + '%', X.r1y == null ? '' : `1년 새 ${X.r1y > 0 ? '+' : ''}${X.r1y.toFixed(1)}%p`],
     sup.length && ['매수심리', (+sup[sup.length - 1][1]).toFixed(1), sn ? `${sn}주째 ${sd > 0 ? '오름' : '내림'}` : ''], X && ['과열 신호', X.hot.word || '–', `신고가 ${(X.hot.v ?? 0).toFixed(1)}%`, X.hot.c === 'bad' ? 'bad' : X.hot.c === 'warn' ? 'wn' : '']]);
   const T = $$('#todayList > div').map(e => { const c = e.cloneNode(true); $$('.muted', c).forEach(x => x.replaceWith(' · ' + x.textContent)); return c.textContent.replace(/\s+/g, ' ').trim(); }), bn = $('#todayCard').hidden ? [] : T;
   $('#phToday').innerHTML = bn.length ? `<em>오늘 볼 것</em>${bn.slice(0, pBig() ? 3 : 2).map(x => `<span title="${escA(x)}">${escA(x)}</span>`).join('')}` : '';
@@ -4334,7 +4337,7 @@ function pcPrice() {
     return `<svg width="${c}" height="${H}" role="img" aria-label="${name} ${C.per} 매매 흐름">${gr.map(v => `<line x1="${L}" x2="${c - R}" y1="${yy(v)}" y2="${yy(v)}" stroke="var(${v ? '--line' : '--track2'})"/><text x="0" y="${yy(v) + 4}">${v > 0 ? '+' : ''}${v}%</text>`).join('')}${mo.filter((_, i) => i % ev === 0).map(([m, i]) => `<text x="${xx(i)}" y="${H - 5}" text-anchor="middle">${rng === 'y3' ? m.slice(2).replace('-', '.') : +m.slice(5) + '월'}</text>`).join('')}<path d="${(C.mon ? pSm : pPath)(V.slice(0, k0 + 1).map((v, i) => [xx(i), yy(v)]))}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>${C.down ? `<path d="${(C.mon ? pSm : pPath)(V.slice(C.mi).map((v, i) => [xx(i + C.mi), yy(v)]))}" fill="none" stroke="var(--dn2)" stroke-width="3" stroke-linejoin="round"/><circle cx="${lx}" cy="${yy(V[C.mi])}" r="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"/><text x="${lx + (an === 'end' ? -8 : 8)}" y="${yy(V[C.mi]) - 9}" text-anchor="${an}" style="fill:var(--ink);font-weight:600">고점 ${C.md(C.P[C.mi][0])}</text>` : ''}<circle cx="${xx(C.L)}" cy="${yy(V[C.L])}" r="4.5" fill="var(${C.down ? '--dn2' : '--ink'})"/>${C.P.map((p, i) => `<rect class="hit" x="${pF(xx(i) - nx / 2)}" y="0" width="${pF(nx)}" height="${H - B}" fill="transparent" data-t="${dt(p[0])} · <b>${sgn(V[i], 2)}</b>"/>`).join('')}</svg>`; })();
   /* 전환 신호 */
   $('#phSigS').hidden = !X; if (X) { $('#phSigT').innerHTML = `${X.turn} 신호<small>${X.name === '서울' ? '' : X.name + ' · '}3개 중 ${X.on}개 켜짐</small>`;
-    $('#phSig').innerHTML = PH() ? phSigs(X) : X.rows.map(([n, v, on]) => `<li class="${on ? 'on' + (X.falling ? ' g' : '') : ''}"><span><i></i>${n.replace(/ (내림세|오름세)$/, ' 매매 4주').replace(/전세$/, '전세 4주')}</span><b>${sigV(X, n, v)}</b></li>`).join('');
+    $('#phSig').innerHTML = PH() ? phSigs(X) : X.rows.map(([n, v, on]) => `<li class="${on ? 'on' + (X.falling ? ' g' : '') : ''}"><span><i></i>${n.replace(/ (내림세|오름세)$/, ' 매매 4주').replace(/전세$/, '전세 4주').replace(/^상급지/, '강남3구').replace(/급매( 비중)?$/, '싼 거래')}</span><b>${sigV(X, n, v)}<em>${sigM(X, n, v, on)}</em></b></li>`).join('');
     $('#phSigN').textContent = (X.falling ? '4주 변동이 3주 이어서 플러스면 켜짐 🔧' : '4주 변동이 3주 이어서 마이너스거나, KB가 낮아지면 켜짐 🔧') + X.refs.slice(0, 1).map(([n, v]) => ` · ${n.replace(/급매( 비중)?$/, '싼 거래')} ${v}`).join(''); }
   /* 싼 순서 */
   const WL = watchRows().filter(r => r.low && r.g != null).sort((p, q) => p.g - q.g).slice(0, big ? 6 : 4);
@@ -4344,7 +4347,7 @@ $('#phTabs').addEventListener('click', (e) => { const b = e.target.closest('[rol
 Object.assign(PA, {
   mkind: (v) => { $(`#wkKind [data-v="${v}"]`).click(); $(`#perKind [data-v="${v}"]`).click(); pcHome(); },
   mrng: (v) => { store.set('v2-mkrng', v); drawMkHero(); }, mper: (v) => { phPer = v; store.set('v2-phper', v); pcHome(); }, msort: (v) => { phSort = phSort && phSort.k === v ? { k: v, d: -phSort.d } : { k: v, d: v === 'w' && !phSort ? 1 : -1 }; pcHome(); },
-  mreg: (v) => { if (MK_OPTS.some(o => o[0] === v)) { pcReg = null; $(`#mkReg [data-v="${v}"]`) ? $(`#mkReg [data-v="${v}"]`).click() : (store.set('v2-mkreg', v), drawMkHero()); } else { pcReg = v; pcHome(); } } });
+  mreg: (v) => { if (MK_OPTS.some(o => o[0] === v)) { pcReg = SIG_REG = null; $(`#mkReg [data-v="${v}"]`) ? $(`#mkReg [data-v="${v}"]`).click() : (store.set('v2-mkreg', v), drawMkHero(), signals()); } else { pcReg = SIG_REG = v; signals(); } } });
 /* 시장: 흐름 */
 function pcFlow() {
   const CW = pcCW(), big = pBig(), F = (D.v2_flow || {}).lead || [], mode = store.get('v2-flmode', 'd') === 'a' ? 'a' : 'd', w7 = PH() ? 104 : (CW - 6 * (big ? 38 : 26)) / 7;
@@ -5144,7 +5147,7 @@ function phBk(f, t) { const n = watch.size, b = $('#pdPB'); if (!b) return; phBk
 
 /* ─ 시장 ─ */
 function phHead(X, sup, sd, sn, bn) {
-  $('#phSt').innerHTML = pKp([X && [`${X.turn} 신호`, `${X.on} / 3`, X.word, X.c === 'bad' ? 'bad' : X.c === 'warn' ? 'wn' : X.c === 'acc' || X.c === 'good' ? 'ok' : ''], X && X.rate != null && ['주담대 금리', X.rate.toFixed(2) + '%', X.r1y == null ? '' : `1년 ${X.r1y > 0 ? '+' : ''}${X.r1y.toFixed(1)}%p`],
+  $('#phSt').innerHTML = pKp([X && [`${X.turn} 신호`, `${X.on} / 3`, X.name === '서울' ? X.word : `${X.name} ${X.word}`, X.c === 'bad' ? 'bad' : X.c === 'warn' ? 'wn' : X.c === 'acc' || X.c === 'good' ? 'ok' : ''], X && X.rate != null && ['주담대 금리', X.rate.toFixed(2) + '%', X.r1y == null ? '' : `1년 ${X.r1y > 0 ? '+' : ''}${X.r1y.toFixed(1)}%p`],
     sup.length && ['매수심리', (+sup[sup.length - 1][1]).toFixed(1), sn ? `${sn}주째 ${sd > 0 ? '오름' : '내림'}` : ''], X && ['과열', X.hot.word || '–', `신고가 ${(X.hot.v ?? 0).toFixed(1)}%`, X.hot.c === 'bad' ? 'bad' : X.hot.c === 'warn' ? 'wn' : '']]);
   const e = $('#phTdy'), h = bn.map(escA); e.hidden = !h.length; if (!h.length || e._h === h.join()) return; e._h = h.join();
   e.innerHTML = `<summary><b>오늘 볼 것</b><span>${h[0]}</span>${h.length > 1 ? `<i>외 ${h.length - 1}건</i>` : ''}</summary><ul>${h.map(x => `<li>${x}</li>`).join('')}</ul>`;
@@ -5157,7 +5160,10 @@ function phChart(C, name, W, rng) {
 }
 /* 제목의 '몇 주째'(매주)와 헷갈리지 않게 4주 변동 값을 그대로 */
 const sigV = (X, n, v) => /(내림세|오름세)$/.test(n) && X.v4 != null ? sgn(X.v4, 2) : /전세$/.test(n) && X.j4 != null ? sgn(X.j4, 2) : v.replace('→', ' → ').replace(/[↓↑]/, '');
-const phSigs = (X) => X.rows.map(([n, v, on]) => `<li class="${on ? 'on' + (X.falling ? ' g' : '') : ''}"><small>${/KB/.test(n) ? 'KB 매수우위' : `${/전세/.test(n) ? '전세' : '매매'} 4주 변동`}</small><b>${sigV(X, n, v)}</b></li>`).join('');
+/* 2026-12-31 사용자 '신호 전환 캐치에 수치가 더 맞나?': 켜지는 기준은 이어진 주 수라 수치 아래에 함께 적음(3주부터 켜짐 🔧) */
+const sigM = (X, n, v, on) => { if (v === '–') return ''; if (/KB/.test(n)) return '4주 전 → 지금'; if (/^상급지/.test(n)) return on ? '오르는 중' : '오름 없음'; if (/급매/.test(n)) return on ? '줄어드는 중' : '줄지 않음';
+  const k = parseInt(v) || 0; return k >= 3 ? `${k}주 이어짐` : k ? `3주 중 ${k}주` : X.falling ? '오름 없음' : '내림 없음'; };
+const phSigs = (X) => X.rows.map(([n, v, on]) => `<li class="${on ? 'on' + (X.falling ? ' g' : '') : ''}"><small>${/KB/.test(n) ? 'KB 매수우위' : /^상급지/.test(n) ? '강남3구 4주' : /급매/.test(n) ? n.replace(/급매( 비중)?$/, '싼 거래') : `${/전세/.test(n) ? '전세' : '매매'} 4주 변동`}</small><b>${sigV(X, n, v)}</b><em>${sigM(X, n, v, on)}</em></li>`).join('');
 /* 새 입주(파랑)·비우는 집(주황): 한 줄 = 한 지역 */
 function phMv(B, no, W) {
   const R = B.slice(0, Math.max(no + 3, 8)), mx = Math.max(1, ...R.map(r => Math.max(r.i, r.a + r.b))), nw = 66, bw = W - nw - 50, w = (v) => pF(v / mx * bw);
