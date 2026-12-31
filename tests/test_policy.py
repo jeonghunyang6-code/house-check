@@ -28,7 +28,7 @@ def test_zones_for():
 
 def test_loan_events_and_regulated_now():
     from collector.policy import DTN3, LOAN_RULES, regulated_now
-    assert sum(1 for e in EVENTS if e[1] == "대출") == 13   # 2026-12-12 2026년 발표 5건 · 12-30 DSR 소득 산정 예고 1건
+    assert sum(1 for e in EVENTS if e[1] == "대출") == 14   # 2026-12-12 2026년 발표 5건 · 12-30 DSR 소득 산정 예고 1건 · 12-31 비거주 1주택자 전세대출 시행 1건
     assert len({(d, k) for d, k, _, _ in EVENTS}) == len(EVENTS)      # policy_events 기본키 (날짜, 종류)
     now = regulated_now(date(2026, 10, 18))
     assert set(SEOUL) | set(GG12) | set(DTN3) == set(now)            # 10·15 서울 전역 + 경기 12곳, 2026-07 동탄·기흥·구리
@@ -49,9 +49,9 @@ def test_upcoming():
     from collector.policy import UPCOMING, upcoming
     assert all(u[3].startswith("https://") for u in UPCOMING)
     got = upcoming(date(2026, 10, 25))
-    assert [u[0] for u in got] == [date(2026, 12, 31)] * 2 + [date(2027, 1, 25)]   # 120일 안만(강남3구 토허 + 스트레스 DSR 기한 + DSR 소득 산정). 서울 전역 토허는 2026-12-18 에 2027-06-30 으로 연장
+    assert [u[0] for u in got] == [date(2026, 12, 31), date(2027, 1, 25)]   # 120일 안만(강남3구 토허 + DSR 소득 산정). 스트레스 DSR 기한은 2026-12-31 에 2027-06-30 으로 옮김. 서울 전역 토허는 2026-12-18 에 2027-06-30 으로 연장
     assert [u[0] for u in upcoming(date(2027, 1, 26))] == [date(2027, 4, 30)]      # 공시가격 확정(CALENDAR)
-    assert [u[0] for u in upcoming(date(2027, 5, 1))] == [date(2027, 6, 1), date(2027, 6, 30)]
+    assert [u[0] for u in upcoming(date(2027, 5, 1))] == [date(2027, 6, 1)] + [date(2027, 6, 30)] * 2
     from collector.deadline import watch_of
     from collector.policy import CALENDAR
     assert all(watch_of(t) is None for _, _, t, _ in CALENDAR)                      # 날짜만 있는 일정은 마감일 감시 대상이 아님

@@ -1156,7 +1156,7 @@ const rn = (rc) => (D.region_names[rc] || rc || '').replace(/^(서울|경기|인
 /* 대출·세금 규칙 (collector/policy.py LOAN_RULES, 10·15 대책 2025-10-16~, 생애최초 LTV 70% 6·27 대책). 정책 바뀌면 여기만 */
 const RULE = { name: '10·15 대책', from: '2025-10-16', cap: (p) => p <= 150000 ? 60000 : p <= 250000 ? 40000 : 20000, ltv: (reg) => reg ? 0.4 : 0.7, ltvFirst: 0.7,
   // 2026-12-12: 계산에 넣은 정책 사건(날짜|종류). 정책 이력에서 '계산 영향 있음'(D.calc_fx)인데 여기 없으면 예산 카드에 '계산에 안 들어간 발표'로 뜬다
-  covers: ['2025-06-28|대출', '2025-09-08|대출', '2025-10-16|대출', '2026-06-30|대출', '2026-07-15|대출', '2026-12-11|대출', '2025-12-30|세금', '2026-10-01|세금', '2026-12-02|세금'] };
+  covers: ['2025-06-28|대출', '2025-09-08|대출', '2025-10-16|대출', '2026-06-30|대출', '2026-07-15|대출', '2026-12-10|대출', '2026-12-11|대출', '2025-12-30|세금', '2026-10-01|세금', '2026-12-02|세금'] };
 const Calc = {
   payment(pr, rate, yrs) { const r = rate / 100 / 12, n = yrs * 12; return r === 0 ? pr / n : pr * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1); },   // 3억·4.5%·30년 = 1,520,056원
   acqTax(p, first = Calc.first()) { const rate = p <= 60000 ? 1 : p <= 90000 ? (p / 10000 * 2 / 3 - 3) : 3, t = p * rate / 100 * 1.1;   // 1주택·85㎡ 이하, 지방교육세 포함
@@ -1170,7 +1170,7 @@ const Calc = {
   legal(p) { return Math.max(60, p * 0.0015); },   // 🔧 법무사·등기 0.15%(최소 60만)
   costs(p) { return Calc.acqTax(p) + Calc.brokerFee(p) + Calc.legal(p) + 200; },   // 🔧 이사 200만
   /* DSR(2026-12-12 사용자, 리치고 대조 §6 A): 1년 원리금 ÷ 세전 연소득 ≤ 40%(은행권). 수도권·규제지역 주담대는 스트레스 금리 3.0%p를 더해 계산하되
-     금리 방식별로 변동 100%·혼합 80%·주기 40%만 반영(10·15 대책, 금융위 2025-10-15 · 뉴시스 2025-10-17 · 파이낸셜뉴스 2026-06-30 '연말까지 유지').
+     금리 방식별로 변동 100%·혼합 80%·주기 40%만 반영(10·15 대책, 금융위 2025-10-15 · 뉴시스 2025-10-17 · 뉴스핌 2026-12-27 '2027년 상반기 유지').
      그 밖 대출은 만기 일시면 원금을 5년에 나눠 갚는다고 보고, 1억 넘는 신용대출엔 스트레스 1.5%p(3단계). 세전 연소득이 비면 세후 월소득 × 12 ÷ 🔧0.82 로 어림.
      OTHER_YR 🔧 = 실제 금리가 낮아도 심사에선 최소 1억당 1년 1,600만(10년·6% 원금균등, 동료 경험담)으로 봄.
      주담대를 먼저 받으면 두 번 심사(2026-12-22 사용자): 은행 주담대 40% → 2금융권(사내대출 협약 금고)은 주담대까지 합쳐 50%(LIMIT2). 이미 받은 주담대도 받을 때의 가산금리로 계산(2025-10 관계기관 FAQ 의 중도금 사례를 따름, 주담대로 명시되진 않음) */
@@ -1544,7 +1544,7 @@ const PSHORT = { '2026-10-01|세금': '조정지역 일시적 2주택 처분 3�
   '2025-10-20|토허': '서울 전역·경기 12곳 토허제', '2025-10-16|규제지역': '서울 전역·경기 12곳 규제지역', '2025-10-16|대출': '10·15 주담대 한도 축소·LTV 40%',
   '2025-09-08|대출': '9·7 규제지역 LTV 40%·전세대출 2억', '2025-07-01|대출': '스트레스 DSR 3단계', '2025-06-28|대출': '6·27 수도권 주담대 6억 한도', '2025-03-24|토허': '강남3구·용산 토허제', '2025-02-13|토허': '잠실·삼성·대치·청담 토허 해제',
   '2026-04-01|대출': '다주택자 주담대 만기연장 제한', '2026-06-30|대출': '수도권 스트레스 금리 3% 유지', '2026-07-15|대출': 'DSR 소득 산정 변경(27년 1월)',
-  '2026-08-13|대출': '비거주 1주택자 전세보증 제한', '2026-12-10|대출': '고위험 주담대 은행 자본규제', '2026-12-11|대출': 'DSR 소득 산정 1월 25일부터', '2025-12-30|세금': '생애최초 취득세 감면 28년 말까지',
+  '2026-08-13|대출': '비거주 1주택자 전세보증 제한', '2026-12-10|대출': '스트레스 3% 유지·은행 자본규제', '2027-01-01|대출': '비거주 1주택자 전세대출 제한 시작', '2027-01-01|세금': '생애최초 취득세 감면 300만', '2026-12-11|대출': 'DSR 소득 산정 1월 25일부터', '2025-12-30|세금': '생애최초 취득세 감면 28년 말까지',
   '2026-08-26|세금': '지방세 개편안: 청년 생애최초 300만', '2026-12-18|토허': '서울·경기 12곳 토허 6개월 연장', '2022-11-14|규제지역': '서울·과천 등 외 규제지역 해제' };
 // 짧은 이름이 없으면 첫 쉼표·괄호·쌍점 앞까지, 그래도 길면 22자(2026-12-18 사용자: 한 건만 제목이 본문처럼 길었음)
 const pShort = (p) => { if (PSHORT[p[0] + '|' + p[1]]) return PSHORT[p[0] + '|' + p[1]]; const t = p[2].split(/[:(,]/)[0].trim(); return t.length > 24 ? t.slice(0, 22) + '…' : t; };
@@ -4455,7 +4455,7 @@ function pcPolicy() {
     <section><div class="hh"><h2>토허제로 묶은 뒤 15주<small>매매지수</small></h2></div>${dot}<p class="m" style="margin:2px 0 26px"><i class="d" style="background:var(--up2)"></i>묶인 곳 <i class="d" style="background:var(--c2);margin-left:10px"></i>붙은 바깥 <i class="d" style="background:var(--ink-3);margin-left:10px"></i>먼 바깥</p>${NW.length ? `<div class="hh" style="margin-bottom:4px"><h2>새 발표 후보<small>뉴스에서 찾음 · 확인 전</small></h2></div><ul class="ls" style="--lh:50px;--lc:1fr auto">${NW.slice(0, PV.nw ? 12 : 3).map(x => `<li><span>${x.a.u ? `<a class="nm" style="display:block;height:auto;font-weight:600;text-decoration:none" href="${escA(x.a.u)}" target="_blank" rel="noopener noreferrer" title="${escA(x.a.t)}">${escA(x.a.t)}</a>` : `<b>${escA(x.a.t)}</b>`}<small>${dt(x.d)} · ${x.kind}</small></span><span class="q" style="font-size:13px">${x.n}곳 보도</span></li>`).join('')}</ul>${NW.length > 3 ? pCp('nwall', PV.nw ? '줄여 보기 ⌃' : `나머지 ${Math.min(12, NW.length) - 3}건 보기 ⌄`) : ''}` : ''}</section></div>`;
   const nx = U[0], fin = P.filter(p => p.post != null && p.ing == null).slice(0, 3), dnN = fin.filter(p => p.post < -0.004).length, dd = nx && pDd(nx[0]), ev = nx && pUp(nx[2]).replace('수도권 주담대 ', '');
   if (ph) setTimeout(() => { if (nx && pcTb() === 'g') { const w = dd ? dd + '일 뒤' : '오늘', e0 = ev.replace(/\s*끝$/, ''); $('#phH').textContent = e0 !== ev || /(기한|기간|마감일?)$/.test(ev) ? `${e0.replace(/\s*(기한|기간|마감일?)$/, '')}, ${w} 끝` : `${w} ${ev}`; phFitQ(); } }, 0);
-  $('#phH').textContent = nx ? `${dd ? `${dd}일 뒤` : '오늘'} ${/(기한|기간|마감일?)$/.test(ev) ? josa(ev, '이', '가') + ' 끝나요' : /끝$/.test(ev) ? josa(ev.replace(/\s*끝$/, ''), '이', '가') + ' 끝나요' : ev + ' 예정'}` : '앞으로 정해진 일정이 없어요';
+  $('#phH').textContent = nx ? `${dd ? `${dd}일 뒤` : '오늘'} ${/(기한|기간|마감일?)$/.test(ev) ? josa(ev, '이', '가') + ' 끝나요' : /끝$/.test(ev) ? josa(ev.replace(/\s*끝$/, ''), '이', '가') + ' 끝나요' : ev + (/예정$/.test(ev) ? '' : ' 예정')}` : '앞으로 정해진 일정이 없어요';
   $('#phS').innerHTML = `${nx ? us(nx).replace(/^\S+ · /, '').replace(/^\d\d\.\d\d\.\d\d$/, '') + '. ' : ''}${fin.length ? `8주가 지난 최근 발표 ${fin.length}건 중 ${dnN ? `${dnN}건 뒤에 서울 집값이 <b class="dn">내렸어요</b>` : '서울 집값이 내린 적은 없어요'}.` : ''}`.replace(/^\. /, '');
   $$('#phG [data-pol]').forEach(el => { const f = (on) => () => { $$(`#phG tr[data-pol="${el.dataset.pol}"]`).forEach(x => x.classList.toggle('hl', on)); $$('#phG g[data-pol]').forEach(x => { x.style.opacity = on && x.dataset.pol !== el.dataset.pol ? .25 : ''; }); }; el.addEventListener('pointerenter', f(true)); el.addEventListener('pointerleave', f(false)); });
 }
