@@ -52,3 +52,24 @@ def test_cycle():
     assert cyc(R[:2], {}) == {}                       # 3건이 안 되면 고점 없음
     far = cyc([["250101", 59, 5, 100, 0], ["250201", 59, 5, 100, 0], ["261201", 59, 5, 100, 0]], {})
     assert far == {}                                 # 3건이 240일 안에 없으면 안 셈
+
+
+OLD = r"""
+const zlib = require('zlib'), src = require('fs').readFileSync(process.argv[1], 'utf8'), m = {}, seen = []; process.env.HC_KEY = 'K'; let st = 200;
+const H = 'deal_key,apt_seq,apt_name,region_code,contract_month,contract_date,area_m2,floor,price_10k,deal_type,is_cancelled';
+const T = [H, 'a,99999-1,"가,나",99999,202001,2020-01-05,59.99,3,100,중개,0', 'b,99999-1,다,99999,202203,2022-03-02,84.9,-1,200,직거래,0', 'c,99999-1,다,99999,202203,2022-03-03,59.9,4,300,중개,1',
+  'd,99999-11,다,99999,202203,2022-03-04,59.9,4,400,중개,0', 'e,99999-1,다,99999,202204,2022-04-04,150.1,4,500,중개,0', ''].join('\r\n');
+global.fetch = async (u) => { seen.push(u); return { status: st, ok: st === 200, arrayBuffer: async () => zlib.gzipSync(T) }; };
+new Function('module', 'require', src)(m, (k) => (k === 'pg' ? { Client: function () { throw new Error('db'); } } : require(k)));
+(async () => { const out = []; for (const [q, key, s] of [[{ old: '1', s: '99999-1' }, 'K', 200], [{ old: '1', s: '99999-1' }, 'x', 200], [{ old: '1', ss: '99999-1,99999-2' }, 'K', 200], [{ old: '1', s: '99999-1' }, 'K', 404], [{ old: '1', s: '99999-1' }, 'K', 500]]) {
+  st = s; let c, b; const res = { setHeader() {}, status(x) { c = x; return this; }, json(x) { b = x; return this; } }; await m.exports({ headers: { 'x-hc-key': key }, query: q }, res); out.push([c, b]); }
+  console.log(JSON.stringify([out, seen])); })();
+"""
+
+
+def test_old_deals():
+    """실거래 '3년·2020년부터': DB 를 열지 않고 시군구 과거 파일에서 그 단지만. 취소·큰 평형은 빼고, 밖으로는 시군구 번호만 나간다"""
+    out, seen = json.loads(subprocess.run(["node", "-e", OLD, str(JS)], capture_output=True, text=True, check=True).stdout)
+    assert out[0] == [200, {"d": [["220302", 84, -1, 200, 1, None, 0, None], ["200105", 59, 3, 100, 0, None, 0, None]]}]
+    assert [o[0] for o in out[1:]] == [401, 400, 200, 502] and out[3][1] == {"d": []}
+    assert len(seen) == 3 and all(u.endswith("/deals_hist_99999.csv.gz") and "99999-1" not in u for u in seen)

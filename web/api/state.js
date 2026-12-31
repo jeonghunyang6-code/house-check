@@ -49,7 +49,7 @@ module.exports = async (req, res) => {
       }
       // 2026-12-19: Supabase 전송량(egress) 초과 → 키별 수정 시각만 먼저(작음) 보고, 지난번 받은 뒤 바뀐 키만 값을 받는다.
       // 호가(v2-naver)가 약 1.8MB 라 사이트를 열 때마다 통째로 받던 것이 컸다
-      const meta = await db.query(`SELECT k, ${VER_SQL} u FROM user_state WHERE k LIKE 'v2-%' OR k = 'buy_vals'`);   // buy_vals = 단지별 볼 값(관심 탭 '하락'). 읽기만: KEYS 에 없어 화면에서 못 고침
+      const meta = await db.query(`SELECT k, ${VER_SQL} u FROM user_state WHERE k LIKE 'v2-%'`);
       const since = String(q.since || ''), P = pickKeys(meta.rows, since), { ver, all } = P;
       let need = P.need, np;
       if (q.p && need.includes('v2-naver') && VER_RE.test(since)) {   // p=1: 호가를 단지 단위로 받을 줄 아는 화면

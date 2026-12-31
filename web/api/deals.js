@@ -22,11 +22,30 @@ function cycle(rows, past, today) {   // rows = [YYMMDD, 평형, 층, 가격, �
   return out;
 }
 
+// 단지 화면 실거래 '3년·2020년부터'(2026-12-31 사용자): DB 는 최근 25개월만(500MB 한도)이라, 그 앞은 GitHub Releases 의 시군구 과거 파일
+// (jobs/deal_archive.py hist, 매달 이어 붙음)에서 그 단지 줄만 꺼낸다. 밖으로 나가는 요청에는 시군구 번호만 들어간다
+const HIST = 'https://github.com/jeonghunyang6-code/house-check/releases/download/raw-data/deals_hist_';
+const cells = (l) => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map(x => x.replace(/,$/, '').replace(/^"|"$/g, ''));
+function oldRows(text, seq) {   // csv 글 → [YYMMDD, 평형, 층, 가격(만), 직거래, null, 0, null] 새 것부터(취소·40~135㎡ 밖 뺌)
+  const L = text.split(/\r?\n/), H = cells(L[0]), I = (k) => H.indexOf(k), [s, d, a, f, p, t, c] = ['apt_seq', 'contract_date', 'area_m2', 'floor', 'price_10k', 'deal_type', 'is_cancelled'].map(I);
+  if ([s, d, a, f, p, t, c].some(i => i < 0)) throw new Error('columns');
+  return L.slice(1).filter(l => l.includes(',' + seq + ',')).map(cells).filter(x => x[s] === seq && x[c] !== '1').map(x => [x[d].slice(2).replace(/-/g, ''), Math.floor(+x[a]), +x[f], +x[p], x[t] === '직거래' ? 1 : 0, null, 0, null])
+    .filter(x => x[1] >= 40 && x[1] <= 135).sort((x, y) => (x[0] < y[0] ? 1 : -1));
+}
+async function old(seq, res) {
+  try {
+    const r = await fetch(HIST + seq.slice(0, 5) + '.csv.gz'); if (r.status === 404) return res.status(200).json({ d: [] }); if (!r.ok) throw new Error(String(r.status));
+    const d = oldRows(require('zlib').gunzipSync(Buffer.from(await r.arrayBuffer())).toString('utf8'), seq);
+    res.setHeader('Cache-Control', 'private, max-age=86400'); return res.status(200).json({ d });
+  } catch (e) { return res.status(502).json({ error: 'hist' }); }
+}
+
 module.exports = async (req, res) => {
   if (!process.env.HC_KEY || req.headers['x-hc-key'] !== process.env.HC_KEY) return res.status(401).json({ error: 'key' });
   // 2026-12-28: 화면을 열 때 단지마다 따로 부르면 DB 접속 수를 넘겨 일부가 실패 → ss=단지,단지,…(최대 40곳)로 한 번에. s=단지 하나는 옛 화면용
   const q = req.query || {}, many = !!q.ss, L = String(q.ss || q.s || '').split(','), s = many ? L : L.slice(0, 1);
   if (!s.length || L.length > (many ? 40 : 1) || !s.every(x => /^\d{5}-\d{1,8}$/.test(x))) return res.status(400).json({ error: 's' });
+  if (q.old) return many ? res.status(400).json({ error: 's' }) : old(s[0], res);
   const db = new Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
   try {
     await db.connect();
@@ -52,3 +71,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.cycle = cycle;
+module.exports.oldRows = oldRows;
