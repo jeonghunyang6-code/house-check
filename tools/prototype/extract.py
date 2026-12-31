@@ -370,7 +370,7 @@ def _flow():
       AND apt_seq IN ({','.join("'" + s + "'" for s in seqs)}) AND contract_month >= '{w['y'][0]}'""")
     return {'lead': _F.lead_rows(lead, today), 'w': w}
 out['v2_flow'] = _flow()
-# 상세 탭 '주변 하락 레이스'(2026-12-02, collector/race.py): {단지: [면적군, 변화 %, 최고가, 최고 YYMM, 최근가, 최근 YYMMDD]}
+# 상세 탭 '주변 하락 레이스'(2026-12-02, collector/race.py): {단지: [[면적군, 변화 %, 최고가, 최고 YYMM, 최근가, 최근 YYMMDD], …]} 59㎡·84㎡ 무리마다 한 줄(2026-12-31)
 from collector import race as _race
 from datetime import datetime as _dtr
 from zoneinfo import ZoneInfo as _Zr
