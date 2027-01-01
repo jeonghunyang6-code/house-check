@@ -591,6 +591,7 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
   .pcv #fmC .b { display: flex; align-items: center; gap: 4px; } .pcv #fmC .go { background: #15212b; color: #fff; font-size: 13px; font-weight: 600; padding: 9px 14px; border-radius: 9px; white-space: nowrap; } .pcv #fmC .heart { font-size: 19px; padding: 4px 8px; } .pcv #fmC .x { color: #6b7686; font-size: 14px; padding: 6px 8px; background: none; }
   .pcv .fmlg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0 !important; font-size: 12.5px; color: var(--ink-2); } .pcv .fmlg span { white-space: nowrap; } .pcv .fmlg .d { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; } .pcv .fmlg .ln { display: inline-block; width: 20px; height: 5px; border-radius: 3px; margin-right: 6px; vertical-align: 2px; } .pcv .fmlg .ln.e { box-sizing: border-box; border: 1.5px solid var(--c); background: var(--surface); }
 }
+.fmd.o { width: 7px; height: 7px; border-width: 1.5px; } .pcv .fmlg [hidden] { display: none; } .pcv #fmB { flex-wrap: wrap; max-width: calc(100% - 70px); }
 
 /* ═════ 휴대폰(1000px 미만, 2026-12-30 사용자 승인 시안): 위 규칙을 그대로 쓰고 좁은 폭에서 다른 것만 ═════
    위아래 여백은 기기 여백(safe-area)을 더해서 */
@@ -668,6 +669,8 @@ details .body { display: grid; gap: 8px; padding-top: 8px; font-size: 14px; }
 
 @media (max-width: 999.98px) { .pcv #fmB { left: 8px; top: 8px; gap: 5px; } .pcv #fmB button { font-size: 12.5px; padding: 9px 10px; } .pcv .fmw #fmB #fmN { margin-left: 0; } .pcv #fmC { bottom: 10px; display: block; width: calc(100% - 16px); max-width: none; padding: 12px 14px; } .pcv #fmC .t { padding-right: 142px; overflow: hidden; text-overflow: ellipsis; } .pcv #fmC .t b { font-size: 15.5px; } .pcv #fmC .v { gap: 14px; padding: 8px 0 5px; } .pcv #fmC .v b { font-size: 15.5px; } .pcv #fmC i:not(.lnb) { font-size: 12px; margin-right: 4px; } .pcv #fmC .s { letter-spacing: -.03em; } .pcv #fmC .b { position: absolute; right: 6px; top: 8px; gap: 0; } .pcv #fmC .go { padding: 8px 10px; font-size: 12.5px; } .pcv .fmlg { gap: 4px 11px; font-size: 12px; letter-spacing: -.02em; } }
 @media (max-width: 380px) { .pcv #fmC { padding: 11px 11px; } .pcv #fmC .s { font-size: 11.5px; letter-spacing: -.05em; } .pcv #fmC .v { gap: 10px; } }
+@media (max-width: 999.98px) { .pcv #fmB { max-width: calc(100% - 52px); } .pcv .fmlg #fmLx { display: none; } }
+@media (max-width: 999.98px) { .pcv #fmC .s { overflow-x: clip; text-overflow: ellipsis; } }
 /* 셔틀 줄(PC): 긴 정류장 이름만 줄이고 시각은 남김 */
 #pdLoc3 .sl { display: flex; justify-content: flex-end; align-items: center; gap: 5px; } #pdLoc3 .sl > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #pdLoc3 .sl > :not(b) { flex: none; } #pdLoc3 .sl + br { display: none; } #pdLoc3 .muted { font-weight: 400; }
 /* 노선 동그라미(노선 공식 색) */
@@ -1992,19 +1995,20 @@ const shutDist = (seq) => { if (seq in SHD) return SHD[seq]; const d = SHT.d, in
 const STF = { '역 거리 무관': () => true, '역 700m 이내': (m) => m != null && m <= 700, '역 1km 이내': (m) => m != null && m <= 1000 };
 const SORTF = { '급지순': (a, c) => (a.grade || 9) - (c.grade || 9) || (c.newbig - a.newbig) || c.ref - a.ref, '싼 순': (a, c) => a.ref - c.ref, '새 아파트순': (a, c) => (c.by || 0) - (a.by || 0), '역 가까운 순': (a, c) => ((INFO[a.seq] || [])[6] ?? 9e9) - ((INFO[c.seq] || [])[6] ?? 9e9), '셔틀 가까운 순': (a, c) => ((shutGo(a.seq) || {}).t ?? 9e9) - ((shutGo(c.seq) || {}).t ?? 9e9) };
 const phPill = (p) => p ? `<span class="pill ${p === '상승장' ? 'warn' : p === '하락장' ? 'bad' : 'none'}">지역 ${p}</span>` : '';
-let candList = [];
+let candList = [], candOut = () => [];   // candOut = 가격 조건만 뺀 나머지(찾기 지도의 '예산 밖')
 function drawCand() {
   { const n = (hhAll() ? 0 : 1) + [['age', '연식 전체'], ['work', '직장 무관'], ['st', '역 거리 무관'], ['phase', '지역 국면 전체'], ['shut', '셔틀 무관'], ['sort', '급지순']].filter(([k, d]) => cst[k] !== d).length;
     $('#moreN').innerHTML = n ? `<span class="pill acc" style="font-size:11px;padding:0 7px">${n}개 적용</span>` : ''; $('#moreSub').hidden = !!n; }   // 2026-11-26: 좁은 화면에서 제목이 두 줄로 넘어가 아래 칩이 밀림 → 적용 중이면 설명 대신 개수만   // 접힌 안에 고른 조건이 있으면 보이게
   const b = budget.price, wmin = MINF[cst.min], car = Array.isArray(WORK[cst.work]);
   const shutOn = SHF[cst.shut] != null && !SHT.err;   // 셔틀 정류장을 못 받았으면 셔틀 조건은 빼고 보여 줌(아래 안내)
-  if (shutOn && !SHT.d) { $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; $('#cList').innerHTML = ''; $('#cMore').hidden = true; candList = []; pcFind(); shuttleData(() => drawCand()); return; }
+  if (shutOn && !SHT.d) { $('#cCount').textContent = '셔틀 정류장 불러오는 중…'; $('#cList').innerHTML = ''; $('#cMore').hidden = true; candList = []; candOut = () => []; pcFind(); shuttleData(() => drawCand()); return; }
   // 2026-11-26 사용자: 직장·출퇴근 시간 조건 삭제(셔틀 조건으로 충분) — cst.work 는 '직장 무관' 고정
-  candList = CAND.filter(r => r.ref <= b && r.ref >= b * 0.8 && REGF[cst.region](r.rc) && AREAF[cst.area](r.ag) && (cst.phase === '지역 국면 전체' || r.phase === cst.phase)
+  const inB = (r) => r.ref <= b && r.ref >= b * 0.8, ok = (r) => REGF[cst.region](r.rc) && AREAF[cst.area](r.ag) && (cst.phase === '지역 국면 전체' || r.phase === cst.phase)
     && hhOk(r.hh) && (cst.age === '연식 전체' || (r.by && AGEF[cst.age](YEAR - r.by)))
     && (WORK[cst.work] == null || (workMin(r.seq) != null && workMin(r.seq) <= wmin)) && STF[cst.st]((INFO[r.seq] || [])[6])
     && (!shutOn || (shutDist(r.seq) != null && shutDist(r.seq) <= SHF[cst.shut]))
-    && (!cst.rec || ((r.ab & 3) !== 3 && !(r.ab & 4)))).sort(SORTF[cst.sort]);   // 작가: 회복 지연·2023년 초 대비 반등 없음 = 사면 안 되는 단지
+    && (!cst.rec || ((r.ab & 3) !== 3 && !(r.ab & 4)));
+  candList = CAND.filter(r => inB(r) && ok(r)).sort(SORTF[cst.sort]); candOut = () => { const s = new Set(candList.map(r => r.seq)); return CAND.filter(r => r.ref && !inB(r) && !s.has(r.seq) && ok(r) && s.add(r.seq)).sort((x, y) => (y.hh || 0) - (x.hh || 0)); };   // 작가: 회복 지연·2023년 초 대비 반등 없음 = 사면 안 되는 단지
   $('#cCount').textContent = `${candList.length.toLocaleString()}곳`;
   $('#cList').innerHTML = candList.slice(0, cst.shown).map((r, i) => {
     const inf = INFO[r.seq] || [], wm = workMin(r.seq);
@@ -5033,27 +5037,29 @@ Object.assign(PA, { bedit: () => $('#bEdit').click(), frec: () => $('#fRec butto
 /* ═ 찾기 지도 ═ (2027-01-01 사용자 '찾기 탭 왼쪽을 탭으로, 기본은 네이버 지도')
    후보 단지 = 값 이름표(겹치면 점), 관심 = 빨강, 같은 시간이면 가장 싼 곳 = 초록. 켜고 끄기: 시설(마트·병원·학교)·셔틀(비밀 문구 화면만)·새 철도. 지금 다니는 지하철은 네이버 지도 바탕 그대로(2026-10-25 사용자: 역 핀이 오히려 가림).
    지도는 한 번만 만들어 옮겨 붙여 씀. 키가 없거나 못 불러오면 전처럼 시세×시간 그래프만 */
-const FM = { el: null, map: null, box: null, mk: {}, ov: [], L: [], sel: null, key: '', fr: new Set(), ym: null };
+const FM = { el: null, map: null, box: null, mk: {}, ov: [], L: [], X: [], sel: null, key: '', fr: new Set(), ym: null };
 const fmOk = () => !!window.HC_MAPKEY && !NMAPS.fail && !FM.fail, fmOn = () => fmOk() && store.get('v2-fview', 'map') !== 'plot';
-const FMC = { c: '#2468c0', w: '#c0392b', f: '#1f7a45', rail: '#d9561f' }, FML = { fac: ['시설', 14], sh: ['셔틀', 13], dev: ['새 철도', 0] }, fmLay = () => ({ fac: true, sh: true, dev: true, ...store.get('v2-flay', {}) });
+const FMC = { c: '#2468c0', w: '#c0392b', f: '#1f7a45', o: '#66717f', rail: '#d9561f' }, FML = { fac: ['시설', 14], sh: ['셔틀', 13], dev: ['새 철도', 0], out: ['예산 밖', 0] }, fmLay = () => ({ fac: true, sh: true, dev: true, out: false, ...store.get('v2-flay', {}) });
 const fmPx = (la, lo, z) => { const s = 256 * 2 ** z, q = Math.sin(la * Math.PI / 180); return [(lo + 180) / 360 * s, (.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * s]; };   // 화면 좌표(웹 메르카토르)
 const fmLast = (r) => (DEALS[r.seq] || []).filter(x => Math.abs(x[2] - r.ag) <= 1 && !x[5]).sort((a, b) => b[1].localeCompare(a[1]))[0];   // 90일 안 같은 평형 마지막 중개 거래
 const fmAsk = (r) => { if (!watch.has(r.seq)) return null; const a = asksOf(r.seq, r.ag), p = a ? a.xs.map(x => x.p) : []; return p.length ? Math.min(...p) : null; };
 const fmNm = (n) => escA(n.replace(/\(.*?\)/g, '').replace(/\s*아파트$/, '').trim()), fmE = (v) => (v / 1e4).toFixed(1) + '억', fmSeg = () => fmOk() ? pSeg('fview', [['map', '지도'], ['plot', '가격·시간']], fmOn() ? 'map' : 'plot', '보기') : '';
 const fmTag = (r, k, big, on) => { const c = FMC[k], a = fmAsk(r), d = fmLast(r); return big ? `<div class="fma fmt${on ? ' on' : ''}" style="--c:${c}"><b>${k === 'w' ? '♥ ' : ''}${fmNm(r.name)}</b><span>${a ? `<i>호가</i>${fmE(a)}` : `<i>시세</i>${fmE(r.ref)}`}</span>${d ? `<span class="ds"><i>실거래</i>${fmE(d[4])}</span>` : ''}</div>` : `<div class="fma fmt s${on ? ' on' : ''}" style="--c:${c}"><span>${fmE(a || r.ref)}</span></div>`; };
-const fmDot = (k, on) => `<span class="fma fmd${on ? ' on' : ''}" style="--c:${FMC[k]}"></span>`;
-function fmKind(s) { return watch.has(s) ? 'w' : FM.fr.has(s) ? 'f' : 'c'; }
+const fmDot = (k, on) => `<span class="fma fmd${k === 'o' ? ' o' : ''}${on ? ' on' : ''}" style="--c:${FMC[k]}"></span>`;
+function fmKind(s) { return watch.has(s) ? 'w' : FM.fr.has(s) ? 'f' : FM.xs && FM.xs.has(s) ? 'o' : 'c'; }
+/* '예산 밖' = 가격 조건만 뺀 나머지 단지(2027-01-01 사용자 '내가 보는 가격대 외에도 참고'). 회색, 멀리서는 작은 점, 목록·후보 수에는 안 들어감 */
+function fmOut() { FM.X = fmLay().out ? candOut() : []; FM.xs = new Set(FM.X.map(r => r.seq)); if (![...FM.L, ...FM.X].some(r => r.seq === FM.sel)) FM.sel = null; }
 /* 후보 이름표: 중요한 순(고른 곳 → 관심 → 초록 → 목록 순)으로 자리를 잡고, 겹치는 곳은 점 */
 function fmTags(M) {
-  const z = FM.map.getZoom(), B = FM.map.getBounds(), rk = (r) => r.seq === FM.sel ? 0 : watch.has(r.seq) ? 1 : FM.fr.has(r.seq) ? 2 : 3, used = [], seen = new Set();
-  FM.L.map((r, i) => [r, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).forEach(([r]) => {
+  const z = FM.map.getZoom(), B = FM.map.getBounds(), rk = (r) => r.seq === FM.sel ? 0 : FM.xs.has(r.seq) && !watch.has(r.seq) ? 4 : watch.has(r.seq) ? 1 : FM.fr.has(r.seq) ? 2 : 3, used = [], seen = new Set();
+  [...FM.L, ...FM.X].map((r, i) => [r, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).forEach(([r]) => {
     const i = INFO[r.seq] || []; if (i[3] == null) return; const ll = new M.LatLng(i[3], i[4]); if (!B.hasLatLng(ll) && r.seq !== FM.sel) return;
-    const on = r.seq === FM.sel, k = fmKind(r.seq), [x, y] = fmPx(i[3], i[4], z), bx = (g) => { const w = g ? Math.max(92, [...fmNm(r.name)].length * 12 + (k === 'w' ? 34 : 20)) : 56, h = g ? fmLast(r) ? 66 : 47 : 24; return [x - w / 2 - 2, y - h - 9, x + w / 2 + 2, y + 1]; }, free = (q) => !used.some(u => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), big = z >= 14 && (on || free(bx(true))), hit = !on && !big && !free(bx(false)); used.push(hit ? [x - 7, y - 7, x + 7, y + 7] : bx(big));
-    const key = [hit, big, on, k].join(), html = hit ? fmDot(k, on) : fmTag(r, k, big, on), anc = new M.Point(0, 0), zi = on ? 90 : k === 'w' ? 60 : k === 'f' ? 55 : hit ? 40 : 50; seen.add(r.seq);
+    const on = r.seq === FM.sel, k = fmKind(r.seq), [x, y] = fmPx(i[3], i[4], z), bx = (g) => { const w = g ? Math.max(92, [...fmNm(r.name)].length * 12 + (k === 'w' ? 34 : 20)) : 56, h = g ? fmLast(r) ? 66 : 47 : 24; return [x - w / 2 - 2, y - h - 9, x + w / 2 + 2, y + 1]; }, free = (q) => !used.some(u => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1]), big = z >= (k === 'o' ? 15 : 14) && (on || free(bx(true))), hit = !on && !big && ((k === 'o' && z < 13) || !free(bx(false))); if (k === 'o' && hit && !free([x - 5, y - 5, x + 5, y + 5])) return; used.push(hit ? [x - 7, y - 7, x + 7, y + 7] : bx(big));
+    const key = [hit, big, on, k].join(), html = hit ? fmDot(k, on) : fmTag(r, k, big, on), anc = new M.Point(0, 0), zi = on ? 90 : k === 'o' ? 35 : k === 'w' ? 60 : k === 'f' ? 55 : hit ? 40 : 50; seen.add(r.seq);
     let m = FM.mk[r.seq]; if (!m) { m = FM.mk[r.seq] = new M.Marker({ map: FM.map, position: ll, zIndex: zi, icon: { content: html, anchor: anc } }); M.Event.addListener(m, 'click', () => fmPick(r.seq)); m.k = key; } else if (m.k !== key) { m.setIcon({ content: html, anchor: anc }); m.setZIndex(zi); m.k = key; }
   });
   FM.used = used; Object.keys(FM.mk).forEach(s => { if (!seen.has(s)) { FM.mk[s].setMap(null); delete FM.mk[s]; } });
-  const n = $('#fmN'); if (n) { const t = FM.L.filter(r => { const i = INFO[r.seq] || []; return i[3] != null && B.hasLatLng(new M.LatLng(i[3], i[4])); }).length; n.innerHTML = PH() ? `<b>${t}곳</b>${t < FM.L.length * .9 ? ' · 전체' : ''}` : `이 지도에 <b>${t}곳</b>${t < FM.L.length * .9 ? ' · 전체 보기' : ''}`; n.disabled = t >= FM.L.length * .9; }
+  const n = $('#fmN'); if (n) { const cnt = (A) => A.filter(r => { const i = INFO[r.seq] || []; return i[3] != null && B.hasLatLng(new M.LatLng(i[3], i[4])); }).length, t = cnt(FM.L), o = cnt(FM.X), all = t >= FM.L.length * .9; n.innerHTML = PH() ? `<b>${t}곳</b>${o ? ` +${o}` : ''}${all ? '' : ' · 전체'}` : `이 지도에 <b>${t}곳</b>${o ? ` · 예산 밖 ${o}곳` : ''}${all ? '' : ' · 전체 보기'}`; n.disabled = all; }
 }
 /* 시설·셔틀·새 철도 */
 function fmLayers(M) {
@@ -5073,9 +5079,9 @@ function fmLayers(M) {
 }
 /* 고른 단지 요약(지도 아래쪽 카드) */
 function fmCard() {
-  const c = $('#fmC'), r = FM.L.find(x => x.seq === FM.sel); if (!c) return; c.hidden = !r; $$('#pfTab tr, #pfTab li').forEach(t => { const b = $('.nm', t); t.classList.toggle('on', !!b && !!r && b.dataset.s === r.seq); }); if (!r) return;
-  const i = INFO[r.seq] || [], a = fmAsk(r), d = fmLast(r), t = FM.ym && FM.ym(r.seq), on = watch.has(r.seq);
-  c.innerHTML = `<div><p class="t"><b>${fmNm(r.name)}</b><small>${PH() ? [...fmNm(r.name)].length > 7 ? '' : r.umd || snm(r.rc) : `${snm(r.rc)} ${r.umd || ''}`}</small></p><p class="v">${[a ? `<span><i>호가</i><b>${eok(a)}</b></span>` : '', `<span><i>시세</i><b>${eok(r.ref)}${r.est ? '*' : ''}</b></span>`, d ? `<span><i>실거래${PH() ? '' : ` ${+d[1].slice(2, 4)}.${+d[1].slice(4)}`}</i><b>${eok(d[4])}</b></span>` : ''].join('')}</p><p class="s">${[r.by ? `${YEAR - r.by}년` : '', r.hh ? `${r.hh.toLocaleString()}세대` : '', i[6] != null ? `${i[5]} ${Number(i[6]).toLocaleString()}m ${lnB(near2(r.seq).all, PH() ? 1 : 2)}` : '', t != null ? `${SHT.d ? '셔틀' : '강남'} ${t}분` : ''].filter(Boolean).join(' · ')}</p></div><div class="b"><button type="button" class="nm go" data-s="${r.seq}">단지 보기</button><button type="button" class="heart" data-s="${r.seq}" aria-pressed="${on}" aria-label="${fmNm(r.name)} 관심 단지">${on ? '♥' : '♡'}</button><button type="button" class="x" data-a="fmx" aria-label="닫기">✕</button></div>`;
+  const c = $('#fmC'), r = [...FM.L, ...FM.X].find(x => x.seq === FM.sel); if (!c) return; c.hidden = !r; $$('#pfTab tr, #pfTab li').forEach(t => { const b = $('.nm', t); t.classList.toggle('on', !!b && !!r && b.dataset.s === r.seq); }); if (!r) return;
+  const i = INFO[r.seq] || [], a = fmAsk(r), d = fmLast(r), t = FM.ym && FM.ym(r.seq), on = watch.has(r.seq), ox = FM.xs.has(r.seq), gap = r.ref - budget.price;
+  c.innerHTML = `<div><p class="t"><b>${fmNm(r.name)}</b><small>${PH() ? [...fmNm(r.name)].length > 7 ? '' : r.umd || snm(r.rc) : `${snm(r.rc)} ${r.umd || ''}`}</small></p><p class="v">${[a ? `<span><i>호가</i><b>${eok(a)}</b></span>` : '', `<span><i>시세</i><b>${eok(r.ref)}${r.est ? '*' : ''}</b></span>`, d && !(PH() && ox && a) ? `<span><i>실거래${PH() ? '' : ` ${+d[1].slice(2, 4)}.${+d[1].slice(4)}`}</i><b>${eok(d[4])}</b></span>` : '', ox ? `<span><i>${PH() ? '예산' : '예산보다'}</i><b>${gap > 0 ? '+' : '−'}${fmE(Math.abs(gap))}</b></span>` : ''].join('')}</p><p class="s">${[r.by ? `${YEAR - r.by}년` : '', r.hh ? `${r.hh.toLocaleString()}세대` : '', i[6] != null ? `${i[5]} ${Number(i[6]).toLocaleString()}m ${PH() && i[5].length > 6 ? '' : lnB(near2(r.seq).all, PH() ? 1 : 2)}` : '', t != null ? `${SHT.d ? '셔틀' : '강남'} ${t}분` : ''].filter(Boolean).join(' · ')}</p></div><div class="b"><button type="button" class="nm go" data-s="${r.seq}">단지 보기</button><button type="button" class="heart" data-s="${r.seq}" aria-pressed="${on}" aria-label="${fmNm(r.name)} 관심 단지">${on ? '♥' : '♡'}</button><button type="button" class="x" data-a="fmx" aria-label="닫기">✕</button></div>`;
 }
 function fmPick(s) { FM.sel = FM.sel === s ? null : s; if (FM.iw) FM.iw.close(); if (window.naver && naver.maps && FM.map) { const M = naver.maps, i = FM.sel && INFO[FM.sel]; fmTags(M);
     if (i && i[3] != null) { const z = FM.map.getZoom(), c = FM.map.getCenter(), p = fmPx(i[3], i[4], z), q = fmPx(c.lat(), c.lng(), z), w = FM.el.clientWidth, h = FM.el.clientHeight, x = p[0] - q[0] + w / 2, y = p[1] - q[1] + h / 2; if (y < 135 || y > h - 150 || x < 75 || x > w - 75) FM.map.panTo(new M.LatLng(i[3], i[4])); } }   /* 단추·요약 카드에 가리면 가운데로 */
@@ -5083,18 +5089,18 @@ function fmPick(s) { FM.sel = FM.sel === s ? null : s; if (FM.iw) FM.iw.close();
 /* 모든 후보가 들어오게(처음·조건이 바뀌었을 때만). 사용자가 옮긴 자리는 그대로 둠 */
 function fmFit(M) { const P = FM.L.map(r => INFO[r.seq] || []).filter(i => i[3] != null); if (!P.length) return; const A = (k, q) => P.map(i => i[k]).sort((a, b) => a - b)[Math.round(q * (P.length - 1))], e = P.length > 20 ? .04 : 0; FM.map.fitBounds(new M.LatLngBounds(new M.LatLng(A(3, e), A(4, e)), new M.LatLng(A(3, 1 - e), A(4, 1 - e)))); if (FM.map.getZoom() > 16) FM.map.setZoom(16); }
 const fmHtml = (w, h) => `<div class="fmw" style="width:${w}px;--fh:${h}px"><div id="fmHost"></div><div id="fmB" role="group" aria-label="지도에 보일 것">${Object.entries(FML).filter(([k]) => k !== 'sh' || (window.HC_WEB && HC_WEB.ok)).map(([k, v]) => `<button type="button" data-a="flay" data-k="${k}" data-v="${k}" aria-pressed="true">${v[0]}</button>`).join('')}<button type="button" id="fmN" data-a="fall"></button></div><div id="fmC" hidden></div></div>`;
-const fmLg = () => `<p class="fmlg"><span><i class="d" style="background:${FMC.w}"></i>관심</span><span><i class="d" style="background:${FMC.f}"></i>같은 시간이면 가장 싼 곳</span><span><i class="ln" style="background:${FMC.rail}"></i>공사 중</span><span><i class="ln e" style="--c:${FMC.rail}"></i>착공 전</span></p>`;
+const fmLg = () => `<p class="fmlg"><span><i class="d" style="background:${FMC.w}"></i>관심</span><span><i class="d" style="background:${FMC.f}"></i>같은 시간이면 가장 싼 곳</span><span id="fmLx"${fmLay().out ? '' : ' hidden'}><i class="d" style="background:${FMC.o}"></i>예산 밖</span><span><i class="ln" style="background:${FMC.rail}"></i>공사 중</span><span><i class="ln e" style="--c:${FMC.rail}"></i>착공 전</span></p>`;
 function fmDraw(L, fr, ym) {
-  const host = $('#fmHost'); if (!host) return; if (!FM.el) { FM.el = document.createElement('div'); FM.el.className = 'nmap fm'; if (window.ResizeObserver) { let w0 = 0; new ResizeObserver(() => { const w = FM.el.clientWidth; if (w === w0) return; w0 = w; if (w && $('#fmHost')) fmShow(); }).observe(FM.el); } }   /* 숨었다 보일 때·창 폭이 바뀔 때 */ host.replaceChildren(FM.el); FM.L = L; FM.fr = fr; FM.ym = ym; if (!L.some(r => r.seq === FM.sel)) FM.sel = null; fmShow();
+  const host = $('#fmHost'); if (!host) return; if (!FM.el) { FM.el = document.createElement('div'); FM.el.className = 'nmap fm'; if (window.ResizeObserver) { let w0 = 0; new ResizeObserver(() => { const w = FM.el.clientWidth; if (w === w0) return; w0 = w; if (w && $('#fmHost')) fmShow(); }).observe(FM.el); } }   /* 숨었다 보일 때·창 폭이 바뀔 때 */ host.replaceChildren(FM.el); FM.L = L; FM.fr = fr; FM.ym = ym; fmOut(); fmShow();
 }
 function fmShow() {
-  const L = FM.L; nmapLoad().then(M => { if (!FM.el.clientWidth) return; const key = cst.region, p0 = store.get('v2-fpos', null); FM.el.style.width = FM.el.style.height = '';
+  nmapLoad().then(M => { if (!FM.el.clientWidth) return; const key = cst.region, p0 = store.get('v2-fpos', null); FM.el.style.width = FM.el.style.height = '';
     if (!FM.map) { FM.map = new M.Map(FM.el, { center: new M.LatLng(...(p0 && p0.k === key ? p0.c : [37.53, 127.08])), zoom: p0 && p0.k === key ? p0.z : 12, scaleControl: true, mapDataControl: false, zoomControl: true, zoomControlOptions: { position: M.Position.TOP_RIGHT } }); M.Event.addListener(FM.map, 'idle', () => { fmAll(); const c = FM.map.getCenter(); if (FM.key) store.set('v2-fpos', { c: [c.lat(), c.lng()], z: FM.map.getZoom(), k: FM.key }); }); if (p0 && p0.k === key) FM.key = key; }
-    FM.map.setSize(new M.Size(FM.el.clientWidth, FM.el.clientHeight)); const B = FM.map.getBounds(), any = L.some(r => { const i = INFO[r.seq] || []; return i[3] != null && B.hasLatLng(new M.LatLng(i[3], i[4])); }); if (FM.key !== key || !any) { FM.key = key; fmFit(M); } fmAll(); fmCard();
+    FM.map.setSize(new M.Size(FM.el.clientWidth, FM.el.clientHeight)); const B = FM.map.getBounds(), any = [...FM.L, ...FM.X].some(r => { const i = INFO[r.seq] || []; return i[3] != null && B.hasLatLng(new M.LatLng(i[3], i[4])); }); if (FM.key !== key || !any) { FM.key = key; fmFit(M); } fmAll(); fmCard();
   }).catch((e) => { FM.fail = true; console.warn('찾기 지도', e && e.message); pcFind(); });
 }
 function fmAll() { const M = window.naver && naver.maps; if (!M || !FM.map || !FM.el.clientWidth) return; fmTags(M); fmLayers(M); }
-Object.assign(PA, { fview: (v) => { store.set('v2-fview', v); pcFind(); }, flay: (k) => { store.set('v2-flay', { ...fmLay(), [k]: !fmLay()[k] }); fmAll(); }, fmx: () => fmPick(FM.sel), fall: () => { if (FM.map) fmFit(naver.maps); } });
+Object.assign(PA, { fview: (v) => { store.set('v2-fview', v); pcFind(); }, flay: (k) => { store.set('v2-flay', { ...fmLay(), [k]: !fmLay()[k] }); if (k === 'out') { fmOut(); fmCard(); const g = $('#fmLx'); if (g) g.hidden = !fmLay().out; } fmAll(); }, fmx: () => fmPick(FM.sel), fall: () => { if (FM.map) fmFit(naver.maps); } });
 
 /* ═ 계획 ═ */
 let ppTab = store.get('v2-pptab', 'when');
