@@ -125,6 +125,11 @@ out['cand'] = select(db, f"""SELECT m.apt_seq, m.area_group, coalesce(m.ref_10k,
                     WHERE r.apt_seq = m.apt_seq ORDER BY z.stage_no DESC NULLS LAST LIMIT 1) rz ON true
  LEFT JOIN {G} g ON g.region_code = c.region_code AND g.umd_name = c.umd_name
  WHERE (m.ref_10k IS NOT NULL OR m.a5_est_10k IS NOT NULL) AND m.area_group BETWEEN 40 AND 135""")
+# D4. 거래가 뜸해 기준 시세도 추정도 없는 단지·평형(2027-01-01): 최근 6개월 실거래 중간값(C12, 중개·1층 제외)으로 찾기 목록·지도에만
+out['v2_thin'] = [[r['apt_seq'], r['area_group'], r['m6_10k'], r['m6_n'], r['phase'], r['grade']] for r in select(db, f"""SELECT m.apt_seq, m.area_group, m.m6_10k, m.m6_n, rp.phase, g.grade
+ FROM complex_metrics m JOIN complexes c USING (apt_seq) LEFT JOIN kapt_complexes k ON k.kapt_code = c.kapt_code
+ LEFT JOIN complex_region_phase rp ON rp.apt_seq = m.apt_seq LEFT JOIN {G} g ON g.region_code = c.region_code AND g.umd_name = c.umd_name
+ WHERE m.ref_10k IS NULL AND m.a5_est_10k IS NULL AND m.m6_10k IS NOT NULL AND m.area_group BETWEEN 40 AND 135 AND k.households >= 100""")]
 # E. R-ONE 주간 지수 (rone_weekly, jobs/rone.py)
 out['rone'] = select(db, """SELECT w.stat, w.cls_id, r.full_name, r.region_code, w.week_id, w.week_date::text d, w.value
  FROM rone_weekly w JOIN rone_regions r USING (cls_id)
