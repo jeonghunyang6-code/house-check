@@ -62,9 +62,13 @@ PLACES = " UNION ALL ".join([
       for t, n in (("complexes", "아파트 단지"), ("presale", "분양 공고"), ("ipju_plan", "입주 예정 단지"), ("presale_react", "과거 입주 반응"))),
 ])
 
+# 2027-01-01: 전월세 원본은 달이 바뀌면 지난달 것만 남기고 파일로 옮겨서, 매달 1일에 DB 줄 수가 반 토막 난 것처럼 보여 배포가 막혔다.
+# → 옮기지 않는 월별 요약의 지난 4개월로 센다. 원본이 통째로 비면 아래 FRESH('전월세')가 알린다. 기준값 이름이 바뀌어 첫날은 비교 없이 저장만
+RENTM = "rent_monthly WHERE contract_month >= to_char(current_date - interval '4 months', 'YYYYMM') AND contract_month < to_char(current_date, 'YYYYMM')"
+
 ROWS = " UNION ALL ".join(f"SELECT '{k}' k, count(*) n FROM {q}" for k, q in {
     "complexes": "complexes", "ref": "complex_metrics WHERE ref_10k IS NOT NULL", "geo": "complexes WHERE lat IS NOT NULL", "zoned": "complexes WHERE lifezone_id IS NOT NULL",
-    "lifezone": "lifezone", "deals": "deals WHERE contract_date > current_date - 90", "rents": "rents WHERE contract_date > current_date - 60", "presale": "presale",
+    "lifezone": "lifezone", "deals": "deals WHERE contract_date > current_date - 90", "rentm": RENTM, "presale": "presale",
     "ipju": "ipju_plan", "redev": "redev_zone", "kapt": "kapt_complexes", "rone": "rone_weekly", "kb": "kb_weekly", "region_monthly": "region_monthly",
     "macro": "macro_monthly", "right": "right_deals", "drive": "complex_drive", "gongsi": "complex_gongsi"}.items())
 
@@ -142,7 +146,7 @@ def check(db: Db, folder: str, old: dict, today: date) -> tuple[list[C.Problem],
     keys = screen_keys(folder)
     fr = select(db, " UNION ALL ".join(f"SELECT {lit(k)} k, {lit(n)} AS name, {q} last, {d} days" for k, n, q, d in FRESH))
     found = (C.places(select(db, PLACES) + by_address(db)) + C.zones(old.get("zones") or {}, zone, picked, old.get("picked") or {})
-             + C.screen(old.get("keys") or {}, keys, TEMPLATE.read_text(encoding="utf-8")) + C.counts(old.get("rows") or {}, rows)
+             + C.screen(old.get("keys") or {}, keys, TEMPLATE.read_text(encoding="utf-8")) + C.counts({k: v for k, v in (old.get("rows") or {}).items() if k in rows}, rows)
              + C.prices(old.get("ppm") or {}, price, REGIONS) + C.index_jumps([{**r, "name": STAT.get(r["k"], r["k"])} for r in select(db, JUMPS)])
              + C.fresh(fr, today))
     new = {"at": today.isoformat(), "rows": rows, "keys": keys, "ppm": price, "zones": {k: v[:6] for k, v in zone.items()},

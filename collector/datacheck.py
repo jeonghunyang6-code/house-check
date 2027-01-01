@@ -25,7 +25,7 @@ ZONE_RENAMED = 0.30                    # 🔧 같은 번호의 동네 이름이 
 REPEAT_DAYS = 7                        # 안 풀린 문제는 이만큼 지나야 다시 알림
 
 LABEL = {"complexes": "아파트 단지", "ref": "단지 기준 시세", "geo": "단지 좌표", "zoned": "생활권 붙은 단지", "lifezone": "생활권", "deals": "최근 90일 실거래",
-         "rents": "최근 60일 전월세", "presale": "분양 공고", "ipju": "입주 예정", "redev": "재건축·재개발 구역", "kapt": "단지 기본정보", "rone": "부동산원 지수",
+         "rentm": "최근 넉 달 전월세", "presale": "분양 공고", "ipju": "입주 예정", "redev": "재건축·재개발 구역", "kapt": "단지 기본정보", "rone": "부동산원 지수",
          "kb": "KB 매수심리", "region_monthly": "지역 월별 자료", "macro": "금리·통화량", "right": "분양권·입주권", "drive": "출퇴근 시간", "gongsi": "공시가격"}
 
 

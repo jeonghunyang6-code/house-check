@@ -126,3 +126,16 @@ def test_price_check_skips_bulk_sales_and_old_baseline(monkeypatch, tmp_path):
     found, new = J.check(None, str(tmp_path), {"price": {"99999": 1274.0}}, D)
     assert found == [] and new["ppm"] == {"99999": 1000.0} and "price" not in new
     assert [p.key for p in J.check(None, str(tmp_path), {"ppm": {"99999": 1274.0}}, D)[0]] == ["price"]
+
+
+def test_rent_rows_ignore_monthly_archive(monkeypatch, tmp_path):
+    """2027-01-01: 매달 1일 전월세 원본을 파일로 옮긴 것을 '반 토막'으로 보고 배포를 막음. 옮기지 않는 월별 요약으로 세고, 옛 이름 기준값과는 비교하지 않는다."""
+    from jobs import data_check as J
+    assert "FROM rents " not in J.ROWS and "'rentm'" in J.ROWS
+    now = [{"k": "rentm", "n": 65005}]
+    monkeypatch.setattr(J, "select", lambda db, q: now if q == J.ROWS else [])
+    monkeypatch.setattr(J, "by_address", lambda db: [])
+    monkeypatch.setattr(J, "screen_keys", lambda folder: {})
+    go = lambda rows: [(p.key, p.block) for p in J.check(None, str(tmp_path), {"rows": rows}, D)[0]]
+    assert go({"rents": 90000}) == [] and go({"rentm": 66221}) == []
+    assert go({"rentm": 140000}) == [("rows:rentm", True)]      # 진짜로 반 토막이면 여전히 막음
