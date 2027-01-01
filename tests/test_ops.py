@@ -113,8 +113,8 @@ def test_outage_waits_for_retry_then_says_nothing_to_fix(monkeypatch):
     for k, v in (("GITHUB_TOKEN", "t"), ("GITHUB_REPOSITORY", "o/r"), ("GITHUB_REF_NAME", "main")):
         monkeypatch.setenv(k, v)
     bad = [{"id": 1, "name": "geo", "created_at": "2027-01-01T00:42:00Z"}, {"id": 2, "name": "daily-snapshot", "created_at": "2027-01-01T01:41:00Z"}]
-    going = [{"id": 3, "name": "retry", "display_title": "retry geo", "created_at": "2027-01-01T00:57:30Z"},
-             {"id": 4, "name": "retry", "display_title": "retry daily-snapshot", "created_at": "2027-01-01T02:42:00Z"}]
+    going = [{"id": 3, "name": "retry geo", "created_at": "2027-01-01T00:57:30Z"},
+             {"id": 4, "name": "retry daily-snapshot", "created_at": "2027-01-01T02:42:00Z"}]
     steps = [{"name": "수집", "conclusion": "failure"}, {"name": ops.DOWN_STEP, "conclusion": "success"}]
 
     def opener(req, timeout=30):

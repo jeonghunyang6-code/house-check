@@ -96,7 +96,7 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
         except OpsError:
             pass
         name = run.get("name", "")
-        out.append({"name": name, "label": LABEL.get(name, name), "important": name in IMPORTANT, "step": step,
+        out.append({"name": name, "label": LABEL.get("retry" if name.startswith("retry ") else name, name), "important": name in IMPORTANT, "step": step,
                     "at": datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")), "url": run.get("html_url", "")})
     # 시간 초과: 취소 목록에서 오래 돈 것만. 못 받으면 실패 목록만 알린다
     try:
@@ -117,7 +117,8 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
             qp = urllib.parse.urlencode({"status": st, "branch": branch, "per_page": 50})
             for run in _get(f"/repos/{repo}/actions/runs?{qp}", token, opener).get("workflow_runs", []):
                 # 2027-01-01: 1시간 기다리는 중(retry.yml)인 것도 다시 받는 중으로 본다. 어떤 작업인지는 실행 이름 'retry <작업>'
-                name = (run.get("display_title") or "").removeprefix("retry ") if run.get("name") == "retry" else run.get("name")
+                # (run-name 을 쓰면 API 의 name 에도 그 이름이 온다 — 2027-01-01 실제 실행으로 확인)
+                name = (run.get("name") or "").removeprefix("retry ")
                 for r in out:
                     if r["name"] == name and _t(run["created_at"]) > r["at"]:
                         r["retry_at"] = min(r.get("retry_at") or _t(run["created_at"]), _t(run["created_at"]))
