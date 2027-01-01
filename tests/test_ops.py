@@ -99,39 +99,52 @@ def test_retry_in_progress_waits_for_result(monkeypatch):
     real = ops.failures
     monkeypatch.setattr(ops, "failures", lambda since: real(since, opener))
     monkeypatch.setattr(N, "select", lambda db, q: [{"v": "2026-12-29T03:55:00+00:00"}])
-    lines, at = N.ops_lines(None)
+    lines, at = N.ops_lines(None, datetime(2026, 12, 30, 3, 0, tzinfo=timezone.utc))
     assert len(lines) == 2 and "1건" in lines[0] and "단지 좌표" in lines[1] and "2번" in lines[1]
     assert at.startswith("2026-12-30T02:38:59")
     going.clear()                                    # 다시 받는 중이 아니면 그대로 알림
-    lines, at = N.ops_lines(None)
+    lines, at = N.ops_lines(None, datetime(2026, 12, 30, 3, 0, tzinfo=timezone.utc))
     assert len(lines) == 3 and "2건" in lines[0] and not at.startswith("2026-12-30T02:38")
 
 
-def test_outage_waits_for_retry_then_says_nothing_to_fix(monkeypatch):
-    """2027-01-01: 상대 서버 무응답이면 1시간 뒤 다시 받기(retry.yml)가 도는 동안 알리지 않고, 그것도 실패하면 '고칠 것 없음'으로 알린다."""
+def test_outage_told_only_when_it_lasts(monkeypatch):
+    """2027-01-01: 상대 서버 무응답은 그날 안에 받으면 알리지 않고, 하루 가까이 이어지면 하루 한 번. 다른 까닭의 실패는 전처럼 바로."""
+    from datetime import timedelta
     from jobs import notify as N
     for k, v in (("GITHUB_TOKEN", "t"), ("GITHUB_REPOSITORY", "o/r"), ("GITHUB_REF_NAME", "main")):
         monkeypatch.setenv(k, v)
-    bad = [{"id": 1, "name": "geo", "created_at": "2027-01-01T00:42:00Z"}, {"id": 2, "name": "daily-snapshot", "created_at": "2027-01-01T01:41:00Z"}]
-    going = [{"id": 3, "name": "retry geo", "created_at": "2027-01-01T00:57:30Z"},
-             {"id": 4, "name": "retry daily-snapshot", "created_at": "2027-01-01T02:42:00Z"}]
-    steps = [{"name": "수집", "conclusion": "failure"}, {"name": ops.DOWN_STEP, "conclusion": "success"}]
+    T = lambda s: datetime.fromisoformat(s + ":00+00:00")
+    row = lambda i, name, at: {"id": i, "name": name, "created_at": at + ":00Z"}
+    bad = [row(1, "daily-snapshot", "2027-01-01T01:41"), row(2, "daily-snapshot", "2027-01-01T03:06")]
+    good, why = [], {"1": ops.DOWN_STEP, "2": ops.DOWN_STEP, "3": ops.DOWN_STEP}
+    seen = ["2026-12-31T02:21:00+00:00"]
 
     def opener(req, timeout=30):
         u = req.full_url
-        rows = bad if "status=failure" in u else going if "status=in_progress" in u else []
-        return io.BytesIO(json.dumps({"jobs": [{"steps": steps}]} if "/jobs" in u else {"workflow_runs": rows}).encode())
+        if "/jobs" in u:
+            d = why.get(u.split("/runs/")[1].split("/")[0])
+            return io.BytesIO(json.dumps({"jobs": [{"steps": [{"name": "수집", "conclusion": "failure"}, {"name": ops.DOWN_STEP, "conclusion": "success" if d else "skipped"}]}]}).encode())
+        rows = bad if "status=failure" in u else good if "status=success" in u else []
+        return io.BytesIO(json.dumps({"workflow_runs": rows}).encode())
     real = ops.failures
     monkeypatch.setattr(ops, "failures", lambda since: real(since, opener))
-    monkeypatch.setattr(N, "select", lambda db, q: [{"v": "2026-12-31T02:21:00+00:00"}])
-    lines, at = N.ops_lines(None)
-    assert lines == [] and at.startswith("2027-01-01T00:57:29")      # 다음 알림은 다시 받은 결과부터 본다
-    going.clear()
-    lines, _ = N.ops_lines(None)
-    assert "2건" in lines[0] and "실패 확인" not in lines[0] and all(ops.DOWN_STEP in x for x in lines[1:3]) and "고칠 것은 없어요" in lines[3]
-    steps[1]["conclusion"] = "skipped"                               # 다른 까닭의 실패면 전처럼
-    lines, _ = N.ops_lines(None)
-    assert "실패 확인" in lines[0] and "수집" in lines[1] and len(lines) == 3
+    monkeypatch.setattr(N, "select", lambda db, q: [{"v": seen[0]}])
+
+    def go(at):
+        lines, s = N.ops_lines(None, T(at))
+        seen[0] = s
+        return lines
+    assert go("2027-01-01T02:43") == [] and go("2027-01-01T03:57") == []            # 아침·낮 실패: 조용히
+    bad.append(row(4, "redev", "2027-01-01T05:00"))                                  # 다른 까닭의 실패는 바로, 한 번만
+    lines = go("2027-01-01T06:00")
+    assert len(lines) == 2 and "1건" in lines[0] and "실패 확인" in lines[0] and go("2027-01-01T07:00") == []
+    bad.append(row(3, "daily-snapshot", "2027-01-02T01:40"))                         # 다음 날 아침에도 실패 → 한 번
+    lines = go("2027-01-02T02:40")
+    assert len(lines) == 2 and "하루째" in lines[0] and "01/01 10:41부터" in lines[0] and "고칠 것은 없어요" in lines[1]
+    assert go("2027-01-02T04:00") == [] and go("2027-01-02T20:00") == [] and len(go("2027-01-03T02:40")) == 2   # 하루 한 번
+    good.append(row(5, "daily-snapshot", "2027-01-03T04:00"))                        # 받았으면 끝
+    assert go("2027-01-04T02:40") == []
+    assert N.DOWN_LOOK > timedelta(days=1) + N.DOWN_HOLD
 
 
 def test_retry_workflow_matches_callers():

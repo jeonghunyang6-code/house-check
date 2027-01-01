@@ -222,19 +222,39 @@ def apt_lines(rows: list[dict], seqs: list[str], ag: int, today: date, picked: l
 OPS_SEEN = "ops_seen"   # user_state: 마지막으로 실패를 알린 때(UTC ISO)
 
 
-def ops_lines(db: Db) -> tuple[list[str], str | None]:
+DOWN_HOLD, DOWN_LOOK = timedelta(hours=20), timedelta(days=3)   # 🔧 상대 서버 무응답은 스무 시간 넘게 이어질 때만, 사흘 앞까지 본다
+
+
+def down_line(runs: list[dict], since: datetime, now: datetime) -> str | None:
+    """상대 서버 무응답으로 아직 못 받은 한 작업 → 알릴 줄. 그날 안에 다시 받으면 알리지 않고, 하루 가까이 이어지면 하루 한 번.
+    2027-01-01 사용자: 아침 실패·낮 다시 받기 실패가 모두 알림으로 와서 고칠 것 없는 알림이 하루에 두 번 왔다."""
+    first = min(r["at"] for r in runs)
+    n = lambda t: (t - first - DOWN_HOLD) // timedelta(days=1)
+    if now - first < DOWN_HOLD or n(now) == n(since):
+        return None
+    r = runs[-1]
+    return f"{'⚠️' if r['important'] else '▫️'} {r['label']} 하루째 못 받음 · {first.astimezone(KST):%m/%d %H:%M}부터 · 상대 서버 무응답"
+
+
+def ops_lines(db: Db, now: datetime | None = None) -> tuple[list[str], str | None]:
     """지난번 알린 뒤 실패한 자동 작업(collector/ops.py). (줄들, 이번에 저장할 시각). Actions 밖·API 실패면 ([], None)."""
     from collector import ops
-    now = datetime.now(ZoneInfo("UTC"))
+    now = now or datetime.now(ZoneInfo("UTC"))
     got = select(db, f"SELECT v #>> '{{}}' v FROM user_state WHERE k = {lit(OPS_SEEN)}")
     try:
         since = datetime.fromisoformat(got[0]["v"]) if got and got[0]["v"] else ops.default_since(now)
-        runs = ops.failures(since)
+        runs = ops.failures(min(since, now - DOWN_LOOK))   # 그 뒤에 성공한 작업은 빠져서 온다
     except (ops.OpsError, ValueError) as e:
         print(f"  작업 실패 확인 못 함: {e}", file=sys.stderr)
         return [], None
     if runs is None:
         return [], None
+    down: dict[str, list[dict]] = {}
+    for r in runs:
+        if r["step"] == ops.DOWN_STEP:
+            down.setdefault(r["name"], []).append(r)
+    dl = [x for v in down.values() if (x := down_line(v, since, now))]
+    runs = [r for r in runs if r["step"] != ops.DOWN_STEP and r["at"] > since]
     # 2026-12-30: 다시 받는 중인 것은 빼고, 다음 알림이 그 결과부터 보게 저장 시각을 다시 받기 시작 직전으로 되돌린다. 같은 작업은 한 줄로
     wait = [r["retry_at"] for r in runs if r.get("retry_at")]
     if wait:
@@ -247,9 +267,8 @@ def ops_lines(db: Db) -> tuple[list[str], str | None]:
     runs = list(last.values())
     lines = [f"{'⚠️' if r['important'] else '▫️'} {r['label']} 실패 · {r['at'].astimezone(KST):%m/%d %H:%M}" + (f" · {html.escape(r['step'])}" if r["step"] else "")
              + (f" · {times[r['name']]}번" if times[r["name"]] > 1 else "") for r in runs]
-    if runs and all(r["step"] == ops.DOWN_STEP for r in runs):   # 2027-01-01: 고칠 것이 없는 실패면 그렇다고 알린다
-        return [f"🛠️ <b>자동 작업 실패 {len(runs)}건</b>", *lines, "고칠 것은 없어요. 다음 예약 때 다시 받아요."], now.isoformat()
-    return ([f"🛠️ <b>자동 작업 실패 {len(runs)}건</b>(Claude 에게 '실패 확인')", *lines] if lines else []), now.isoformat()
+    head = [f"🛠️ <b>자동 작업 실패 {len(runs)}건</b>(Claude 에게 '실패 확인')", *lines] if lines else []
+    return head + ([*dl, "고칠 것은 없어요. 서버가 돌아오면 자동으로 받아요."] if dl else []), now.isoformat()
 
 
 def mark_ops(db: Db, at: str | None) -> None:
