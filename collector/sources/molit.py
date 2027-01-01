@@ -190,6 +190,14 @@ def _down_file() -> str:
     return os.environ.get(DOWN_ENV, "")
 
 
+def mark_seen(why: str = "") -> None:
+    """이 작업에서 접속 불가를 겪었다고 남긴다(HC_DOWN_SEEN). 뒤 단계가 성공해도 지우지 않는다 → 워크플로 마지막 단계가 1시간 뒤 다시 받기를 부른다(2027-01-01)."""
+    f = os.environ.get("HC_DOWN_SEEN", "")
+    if f:
+        with open(f, "w") as fh:
+            fh.write(why or "connection failed")
+
+
 def _down_before() -> bool:
     f = _down_file()
     return bool(f) and os.path.exists(f)
@@ -231,6 +239,7 @@ def conn_failed(why: str = "") -> ApiError:
     if _down_before():
         return Unreachable(f"connection failed{w}, 앞 단계도 접속 못 함")
     if _conn_fails >= UNREACHABLE_AFTER:
+        mark_seen(why)
         if _down_file():
             with open(_down_file(), "w") as fh:
                 fh.write(why or "connection failed")

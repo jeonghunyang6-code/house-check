@@ -28,6 +28,7 @@ from collector.db import Db, DbError, connect, lit, select
 from collector.infra import dist_m, nearest
 from collector.regions import REGIONS
 from collector.sgis import Sgis, SgisError, SgisUnreachable, accept, address_candidates, moved_to, probe
+from collector.sources.molit import mark_seen
 
 KST = ZoneInfo("Asia/Seoul")
 FAIL_STREAK = 20
@@ -86,6 +87,8 @@ def run_geocode(db: Db, sg: Sgis, limit: int, retry_none: bool, today) -> int:
             new = moved_to()
             if new:
                 print(f"::error::SGIS 서버 주소가 {new} 로 바뀐 듯 → collector/sgis.py BASE 를 확인하고 고칠 것", flush=True)
+            else:   # 주소가 바뀐 것이면 다시 받아도 같으니 고쳐야 한다. 그냥 응답이 없는 것만 1시간 뒤 다시
+                mark_seen("SGIS")
             return 2
         except SgisError as e:
             err += 1

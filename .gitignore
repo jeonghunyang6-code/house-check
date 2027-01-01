@@ -43,3 +43,4 @@ data/private/
 # 비평·점검 보고서는 공개 저장소에 올리지 않는다(내 단지·금액이 들어갈 수 있음)
 .impeccable/critique/
 .impeccable/audit/
+.hc_down_seen

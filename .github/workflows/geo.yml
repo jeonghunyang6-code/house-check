@@ -17,9 +17,18 @@ on:
       retry_none:
         description: "못 찾은 단지(geo_method=none)도 다시 (true/false)"
         default: "false"
+      retry:
+        description: "접속 불가로 실패한 수집을 다시 받는 실행(retry.yml 이 부름)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # boundary: 경계 원본을 Releases raw-data 에 올린다
+  actions: write    # 접속 불가면 1시간 뒤 다시 받기(retry.yml)를 부름
+
+env:
+  # 접속 불가를 한 번이라도 겪었다는 표시(뒤 단계가 성공해도 지우지 않음) → 마지막 단계가 1시간 뒤 다시 받기를 부른다
+  HC_DOWN_SEEN: .hc_down_seen   # 저장소 폴더 기준(hashFiles 로 봄)
 
 concurrency:
   group: geo-${{ inputs.mode || 'geocode' }}
@@ -55,3 +64,14 @@ jobs:
         run: |
           if [ "$MODE" = "boundary" ] || [ "$MODE" = "lifezone" ] || [ "$MODE" = "stations" ] || [ "$MODE" = "check" ]; then python -m jobs.geo "$MODE"; exit $?; fi
           if [ "$RETRY" = "true" ]; then python -m jobs.geo geocode --limit "$LIMIT" --retry-none; else python -m jobs.geo geocode --limit "$LIMIT"; fi
+      - name: 상대 서버 무응답
+        # 2027-01-01: 이 단계가 돌았으면 실패 원인이 접속 불가라는 뜻(알림 글, collector/ops.py). 아침 예약 실행이면 1시간 뒤 다시 받기(retry.yml)를 부른다
+        if: ${{ failure() && hashFiles('.hc_down_seen') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          FIRST: ${{ github.event_name == 'schedule' }}
+        run: |
+          if [ "$FIRST" != "true" ]; then echo "다시 받은 실행 → 또 부르지 않음"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/retry.yml/dispatches" -f ref="$REF" -f "inputs[target]=geo"

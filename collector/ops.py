@@ -19,7 +19,8 @@ API = "https://api.github.com"
 LABEL = {"daily-snapshot": "실거래 수집", "morning": "새벽 수집(분양권·건축물대장·K-apt)", "site": "사이트 배포", "notify": "텔레그램 알림", "backup": "개인 기록 백업", "rights": "분양권·입주권 수집",
          "redev": "정비구역", "policy_news": "정책 발표 감지", "rone": "부동산원 지수", "presale": "청약·입주 예정", "kapt": "K-apt 단지 정보",
          "geo": "단지 좌표", "drive": "출퇴근 차 시간", "bldg": "건축물대장", "infra": "생활 인프라", "searchtrend": "검색량",
-         "lifezone": "생활권", "deal-archive": "거래 보관", "auction": "경매", "b5-history": "B5 이력", "maint": "DB 정리", "backfill": "과거 자료 채우기"}
+         "lifezone": "생활권", "deal-archive": "거래 보관", "auction": "경매", "b5-history": "B5 이력", "retry": "1시간 뒤 다시 받기", "maint": "DB 정리", "backfill": "과거 자료 채우기"}
+DOWN_STEP = "상대 서버 무응답"   # daily.yml·geo.yml 의 마지막 단계 이름: 이 단계가 돌았으면 코드가 아니라 상대 서버 탓
 IMPORTANT = {"daily-snapshot", "site", "notify", "backup", "rights", "morning"}
 
 
@@ -89,7 +90,8 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
             for job in _get(f"/repos/{repo}/actions/runs/{run['id']}/jobs", token, opener).get("jobs", []):
                 bad = [s["name"] for s in job.get("steps", []) if s.get("conclusion") == "failure"]
                 if bad:
-                    step = bad[0]
+                    down = any(s["name"] == DOWN_STEP and s.get("conclusion") in ("success", "failure") for s in job.get("steps", []))
+                    step = DOWN_STEP if down else bad[0]
                     break
         except OpsError:
             pass
@@ -114,8 +116,10 @@ def failures(since: datetime, opener=urllib.request.urlopen) -> list[dict] | Non
         for st in ("in_progress", "queued") if out else ():
             qp = urllib.parse.urlencode({"status": st, "branch": branch, "per_page": 50})
             for run in _get(f"/repos/{repo}/actions/runs?{qp}", token, opener).get("workflow_runs", []):
+                # 2027-01-01: 1시간 기다리는 중(retry.yml)인 것도 다시 받는 중으로 본다. 어떤 작업인지는 실행 이름 'retry <작업>'
+                name = (run.get("display_title") or "").removeprefix("retry ") if run.get("name") == "retry" else run.get("name")
                 for r in out:
-                    if r["name"] == run.get("name") and _t(run["created_at"]) > r["at"]:
+                    if r["name"] == name and _t(run["created_at"]) > r["at"]:
                         r["retry_at"] = min(r.get("retry_at") or _t(run["created_at"]), _t(run["created_at"]))
     except OpsError:
         pass   # 모르면 그대로 알린다
