@@ -247,6 +247,8 @@ def ops_lines(db: Db) -> tuple[list[str], str | None]:
     runs = list(last.values())
     lines = [f"{'⚠️' if r['important'] else '▫️'} {r['label']} 실패 · {r['at'].astimezone(KST):%m/%d %H:%M}" + (f" · {html.escape(r['step'])}" if r["step"] else "")
              + (f" · {times[r['name']]}번" if times[r["name"]] > 1 else "") for r in runs]
+    if runs and all(r["step"] == ops.DOWN_STEP for r in runs):   # 2027-01-01: 고칠 것이 없는 실패면 그렇다고 알린다
+        return [f"🛠️ <b>자동 작업 실패 {len(runs)}건</b>", *lines, "고칠 것은 없어요. 다음 예약 때 다시 받아요."], now.isoformat()
     return ([f"🛠️ <b>자동 작업 실패 {len(runs)}건</b>(Claude 에게 '실패 확인')", *lines] if lines else []), now.isoformat()
 
 

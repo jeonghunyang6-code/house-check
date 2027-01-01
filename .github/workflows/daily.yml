@@ -28,6 +28,10 @@ on:
       months:
         description: "기간을 정해 다시 받기(예: 202412-202511, 매매만). 비우면 평소대로. 2026-12-06 동(apt_dong) 채우기용"
         default: ""
+      retry:
+        description: "접속 불가로 실패한 수집을 다시 받는 실행(retry.yml 이 부름)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write  # 릴리스 자산(원본 보관 파일) 업로드
@@ -36,6 +40,8 @@ permissions:
 env:
   # 앞 단계가 공공데이터포털에 접속 못 하고 멈췄다는 표시. 뒤 단계는 같은 22분을 또 기다리지 않는다(collector/sources/molit.py)
   HC_DOWN_FILE: /tmp/hc_datagokr_down
+  # 접속 불가를 한 번이라도 겪었다는 표시(뒤 단계가 성공해도 지우지 않음) → 마지막 단계가 1시간 뒤 다시 받기를 부른다
+  HC_DOWN_SEEN: .hc_down_seen   # 저장소 폴더 기준(hashFiles 로 봄)
 
 concurrency:
   group: daily-snapshot
@@ -175,3 +181,16 @@ jobs:
             if [ $w = morning ]; then set -- -f "inputs[retry]=true"; else set --; fi
             gh api -X POST "repos/$REPO/actions/workflows/$w.yml/dispatches" -f ref="$REF" "$@" && echo "$w 다시 받기 시작"
           done
+      - name: 상대 서버 무응답
+        # 2027-01-01: 이 단계가 돌았으면 실패 원인이 접속 불가라는 뜻(알림 글, collector/ops.py). 아침 예약 실행이면 1시간 뒤 다시 받기(retry.yml)를 부른다. 밤(22~07시)에 돌게 되면 부르지 않고 예약에 맡긴다
+        if: ${{ failure() && hashFiles('.hc_down_seen') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          FIRST: ${{ github.event_name == 'schedule' && github.event.schedule == '47 20 * * *' }}
+        run: |
+          h=$(TZ=Asia/Seoul date +%-H)
+          if [ "$h" -lt 7 ] || [ "$h" -ge 20 ]; then echo "밤 → 예약된 다시 받기에 맡김"; exit 0; fi
+          if [ "$FIRST" != "true" ]; then echo "다시 받은 실행 → 또 부르지 않음"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/retry.yml/dispatches" -f ref="$REF" -f "inputs[target]=daily-snapshot"

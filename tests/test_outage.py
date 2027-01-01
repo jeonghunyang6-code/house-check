@@ -247,3 +247,23 @@ def test_geo_bad_address_error_goes_on(monkeypatch):
         raise sgis.SgisError("errCd=-200")
     rc, calls, _ = _geo(monkeypatch, g)
     assert rc == 1 and len(calls) == 5
+
+
+def test_outage_mark_stays_and_not_for_limits(monkeypatch, tmp_path):
+    """2027-01-01: 접속 불가를 겪으면 표시를 남기고(뒤 단계가 성공해도 그대로), 호출 한도(429)로는 남기지 않는다 → 다시 받기는 무응답일 때만."""
+    seen = tmp_path / "seen"
+    monkeypatch.setenv("HC_DOWN_SEEN", str(seen))
+    monkeypatch.delenv(M.DOWN_ENV, raising=False)
+    monkeypatch.setattr(M, "_conn_fails", 0)
+    monkeypatch.setattr(M, "_pause_i", 0)
+
+    def limit(*a, **k):
+        raise urllib.error.HTTPError("u", 429, "x", {}, io.BytesIO())
+    monkeypatch.setattr(M.urllib.request, "urlopen", limit)
+    with pytest.raises(M.QuotaExceeded):
+        M._get("https://example.invalid", {})
+    assert not seen.exists()
+    for _ in range(M.UNREACHABLE_AFTER):
+        M.conn_failed("TimeoutError")
+    M.note_ok()
+    assert seen.read_text() == "TimeoutError"

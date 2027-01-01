@@ -1,0 +1,45 @@
+# 상대 서버(공공데이터포털·SGIS)가 응답하지 않아 실패한 수집을 1시간 뒤 한 번 다시 받는다(2027-01-01 사용자 '재발방지').
+# 왜: 다시 받기 예약(14:17·20:17 KST)은 GitHub 가 7~8시간 늦게 돌려 실제로는 밤 9시~새벽 3시에 시작했다 → 그날 거래가 밤에야 들어옴.
+# 부르는 쪽(daily.yml·geo.yml)이 아침 예약 실행에서만, '응답 없음'일 때만 부른다(403·429 는 부르지 않음). 다시 받은 실행은 또 부르지 않는다.
+# 이 실행이 기다리는 동안 첫 실패는 알리지 않고, 다시 받은 것도 실패하면 알린다(collector/ops.py)
+name: retry
+run-name: retry ${{ inputs.target }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "daily-snapshot | geo"
+        required: true
+      wait:
+        description: "기다릴 분"
+        default: "60"
+
+permissions:
+  actions: write
+
+concurrency:
+  group: retry-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: 기다렸다가 다시 받기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          TARGET: ${{ inputs.target }}
+          WAIT: ${{ inputs.wait }}
+        run: |
+          case "$TARGET" in daily-snapshot) f=daily.yml ;; geo) f=geo.yml ;; *) echo "모르는 작업"; exit 1 ;; esac
+          sleep "$((WAIT * 60))"
+          last=$(gh api "repos/$REPO/actions/workflows/$f/runs?per_page=30&branch=$REF" \
+            --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | "\(.status) \(.conclusion)"')
+          echo "$TARGET 마지막 실행: ${last:-없음}"
+          case "$last" in "completed failure"|"completed timed_out") ;; *) echo "그사이 다시 받았거나 받는 중 → 끝"; exit 0 ;; esac
+          gh api -X POST "repos/$REPO/actions/workflows/$f/dispatches" -f ref="$REF" -f "inputs[retry]=true"
+          echo "$TARGET 다시 받기 시작"
